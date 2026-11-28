@@ -1,6 +1,16 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "9x9 facility · 3 completed customer leases · 3200 RPS · 80 reputation · 5 profitable days at 99% uptime": ["9×9 시설 · 고객 계약 3건 완료 · 3200 RPS · 평판 80 · 가용성 99%에서 흑자 5일","9×9施設・顧客契約3件完了・3200 RPS・評判80・稼働率99%で黒字5日","9×9设施 · 完成3份客户合同 · 3200 RPS · 声誉80 · 可用性99%下盈利5天"],
+ "Win a competitive customer bid": ["고객 입찰 수주","顧客入札を受注","赢得客户竞标"],
+ "Open Clients, prepare capacity and win a customer bid.": ["고객 메뉴에서 용량을 준비하고 입찰을 수주하세요.","顧客メニューで容量を確保し入札を受注しましょう。","打开客户菜单，准备容量并赢得竞标。"],
+ "Cloud market access %.0f%% · Completed leases %d": ["클라우드 시장 접근 %.0f%% · 완료 계약 %d건","クラウド市場アクセス%.0f%%・完了契約%d件","云市场准入%.0f%% · 已完成合同%d份"],
+ "Forecast peak %d RPS · Available %d RPS": ["예상 최대 %d RPS · 가용 %d RPS","予測ピーク%d RPS・利用可能%d RPS","预计峰值%d RPS · 可用%d RPS"],
+ "Add connected capacity before bidding.": ["입찰 전 연결된 처리 용량을 확충하세요.","入札前に接続済み容量を増やしましょう。","竞标前增加已连接的容量。"],
+ "Prepare required security or GPU equipment.": ["필요한 보안 또는 GPU 장비를 준비하세요.","必要なセキュリティ・GPU設備を準備しましょう。","准备所需安全或GPU设备。"],
+ "First customer milestone · $1800": ["첫 고객 목표 · $1800","初顧客目標・$1800","首个客户里程碑 · $1800"],
+ "Hire one employee": ["직원 한 명 고용","社員1人を雇用","雇用一名员工"],
+ "Complete one customer lease": ["고객 계약 한 건 완료","顧客契約1件を完了","完成一份客户合同"],
  "Tender expires on day %d · Specialization bid points %+d": ["입찰 마감 %d일차 · 특화 입찰 점수 %+d","入札期限%d日目・専門入札点 %+d","招标截止第%d天 · 专精竞标分 %+d"],
  "Tender expired": ["입찰 기간 만료","入札期限切れ","招标已过期"],
  "Missed tenders %d": ["놓친 입찰 %d건","逃した入札%d件","错过招标%d次"],

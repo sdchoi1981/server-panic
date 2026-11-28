@@ -14,6 +14,9 @@ const STORIES = [
 ]
 const REGIONS = {"Europe":{"tariff":1.30,"capacity":1.05},"Asia Pacific":{"tariff":0.85,"capacity":0.95},"North America":{"tariff":1.0,"capacity":1.10}}
 var enabled: bool=false
+# Versioned opt-in: old strategic companies do not silently change economics.
+var customer_driven: bool=false
+var starter_rewarded: bool=false
 var profile: int=0
 var last_switch: int=-10
 var certifications: Dictionary={}
@@ -42,6 +45,24 @@ func activate(model) -> bool:
 	enabled=true
 	story_due=model.day+3
 	return true
+func enable_customer_growth(model) -> bool:
+	if not enabled or customer_driven or not allowed(model) or model.day!=1 or not model.contracts.has(0):
+		return false
+	customer_driven=true
+	return true
+
+func legacy_contract_allowed(index: int) -> bool:
+	return not customer_driven or index==0
+
+func cloud_access_factor(model) -> float:
+	if not customer_driven:
+		return 1.0
+	# A growing client base earns credibility in the cloud marketplace.
+	return minf(1.0,0.20+float(model.customer_market.expired)*0.20+float(model.customer_market.leases.size())*0.15)
+
+func starter_complete(model) -> bool:
+	return model.customer_market.expired>=1 and model.staff.size()>=1
+
 func metrics(model) -> Dictionary:
 	if not enabled:
 		return {"heat":1.0,"power":1.0,"hotspots":0,"cooled":0,"racks":0,"cells":{}}
@@ -198,6 +219,10 @@ func finish_day(model) -> void:
 			story_due=model.day+5
 	elif model.day>=story_due:
 		pending=true
+	if customer_driven and not starter_rewarded and starter_complete(model):
+		starter_rewarded=true
+		model.cash+=1800
+		model.log_event("First customer milestone: $1800.")
 	var stable: bool=model.daily_profit>0 and model.uptime>=98.0 and model.market_economy.loan_balance==0
 	stable_days=stable_days+1 if stable else 0
 	if stable:
@@ -219,13 +244,15 @@ func regional_cost(region: String,level: int) -> int:
 func regional_capacity(region: String) -> float:
 	return float(REGIONS.get(region,{"capacity":1.0}).capacity) if enabled else 1.0
 func snapshot() -> Dictionary:
-	return {"enabled":enabled,"profile":profile,"last_switch":last_switch,"certifications":certifications.duplicate(),"training":training.duplicate(),"story_index":story_index,"story_due":story_due,"pending":pending,"active_story":active_story,"story_choice":story_choice,"story_remaining":story_remaining,"story_days_ok":story_days_ok,"story_success":story_success,"story_fail":story_fail,"story_result":story_result,"last_day":last_day,"stable_days":stable_days,"total_stable":total_stable,"milestones":milestones.duplicate()}
+	return {"enabled":enabled,"customer_driven":customer_driven,"starter_rewarded":starter_rewarded,"profile":profile,"last_switch":last_switch,"certifications":certifications.duplicate(),"training":training.duplicate(),"story_index":story_index,"story_due":story_due,"pending":pending,"active_story":active_story,"story_choice":story_choice,"story_remaining":story_remaining,"story_days_ok":story_days_ok,"story_success":story_success,"story_fail":story_fail,"story_result":story_result,"last_day":last_day,"stable_days":stable_days,"total_stable":total_stable,"milestones":milestones.duplicate()}
 func restore(data) -> void:
 	if not data is Dictionary:
 		return
 	enabled=bool(data.get("enabled",false))
 	if not enabled:
 		return
+	customer_driven=bool(data.get("customer_driven",false))
+	starter_rewarded=bool(data.get("starter_rewarded",false))
 	profile=clampi(int(data.get("profile",0)),0,PROFILES.size()-1)
 	last_switch=int(data.get("last_switch",-10))
 	var certs=data.get("certifications",{})

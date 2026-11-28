@@ -69,8 +69,11 @@ func quote(model,tier: int) -> Dictionary:
 	var score: int=roundi(model.reputation*0.35+model.uptime*0.20+capacity_ratio*25.0+(1.2-PRICES[tier])*48.0+(competition-1.0)*12.0)+model.strategy.bid_bonus(offer)
 	var ready: bool=requirements(model,item)
 	var eligible: bool=model.reputation>=float(item.rep) and ready and leases.size()<MAX_LEASES
+	# New companies must have realistic headroom before a bid can bind them.
+	if model.strategy.customer_driven:
+		eligible=eligible and capacity_ratio>=0.90
 	var rival: Dictionary=model.market_economy.competing_bid(model,item)
-	return {"fee":fee,"peak":roundi(peak),"score":score,"threshold":int(rival.score),"rival":rival,"ready":ready,"eligible":eligible,"wins":eligible and score>=int(rival.score),"penalty":roundi(fee*0.40)}
+	return {"fee":fee,"peak":roundi(peak),"score":score,"threshold":int(rival.score),"rival":rival,"ready":ready,"capacity_ready":capacity_ratio>=0.90,"eligible":eligible,"wins":eligible and score>=int(rival.score),"penalty":roundi(fee*0.40)}
 
 func advance_offer(model) -> void:
 	offer=(offer+1)%SECTORS.size()

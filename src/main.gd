@@ -132,6 +132,9 @@ var strategy_story: Label
 var strategy_choices: Array[Button]=[]
 var strategy_goals: Label
 var guide_text: Label
+var starter_progress: Label
+var mission_details: Dictionary={}
+var market_help: Label
 var guide_button: Button
 var guide_target: String="Clients"
 var sidebar_group_buttons: Dictionary = {}
@@ -225,6 +228,7 @@ func _ready() -> void:
 		sim.customer_market.activate(sim)
 		sim.market_economy.activate(sim)
 		sim.strategy.activate(sim)
+		sim.strategy.enable_customer_growth(sim)
 	var theme_data := Theme.new()
 	game_theme = theme_data
 	font_regular = ThemeDB.fallback_font
@@ -727,6 +731,7 @@ func new_game(scenario_id: String = "") -> void:
 		sim.customer_market.activate(sim)
 		sim.market_economy.activate(sim)
 		sim.strategy.activate(sim)
+		sim.strategy.enable_customer_growth(sim)
 	map_view.model = sim
 	map_view.floating_effects.clear()
 	map_view.cancel_selection()
@@ -795,7 +800,8 @@ func refresh() -> void:
 		var btn: Button = contract_buttons[i]
 		var active: bool = sim.contracts.has(i)
 		btn.text = t("%s  %s\n%d RPS  /  $%d daily") % [t(contract.name), t("[ACTIVE]") if active else (t("[REP %d]") % contract.rep if sim.reputation < contract.rep else t("[SIGN]")), contract.demand, contract.income]
-		btn.disabled = i == 0 or (not active and sim.reputation < float(contract.rep))
+		btn.visible = active or sim.strategy.legacy_contract_allowed(i)
+		btn.disabled = i == 0 or (not active and (sim.reputation < float(contract.rep) or not sim.strategy.legacy_contract_allowed(i)))
 		btn.modulate = Color("#bcf5d5") if active else Color.WHITE
 	utility_status.text = t("Power %.1f / %.1f kW  |  Cooling %.1f / %.1f kW  |  %.1f °C  |  %d cables") % [sim.power_draw()/1000.0,sim.power_supply()/1000.0,sim.heat_output()/1000.0,sim.cooling_supply()/1000.0,sim.temperature(),sim.links.size()]
 	utility_status.add_theme_color_override("font_color", RED if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else GREEN)
@@ -1209,7 +1215,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC38  /  Strategy Balance", 12, MUTED)
+	var version := label("v1.0 RC39  /  Customer Growth", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1555,6 +1561,7 @@ func setup_goals(parent: VBoxContainer) -> void:
 		var detail := label(item.goal,12,MUTED)
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(detail)
+		mission_details[index]=detail
 		var button := action("",func(): sim.claim_mission(index); refresh())
 		card.add_child(button)
 		mission_buttons[i] = button
@@ -1593,6 +1600,10 @@ func refresh_goals() -> void:
 	if not is_instance_valid(tutorial_label):
 		return
 	victory_label.text = t("Champion achieved!") if sim.victory else t("9x9 facility · 4 clients · 3200 RPS · 80 reputation · 5 profitable days at 99% uptime") + "\n" + t("Stable days: %d/5") % mini(sim.stable_days,5)
+	if sim.strategy.customer_driven and not sim.victory:
+		victory_label.text=t("9x9 facility · 3 completed customer leases · 3200 RPS · 80 reputation · 5 profitable days at 99% uptime")+"\n"+t("Stable days: %d/5") % mini(sim.stable_days,5)
+	if mission_details.has(1):
+		mission_details[1].text=t("Win a competitive customer bid" if sim.strategy.customer_driven else str(Simulation.MISSIONS[1].goal))
 	var item: Dictionary = ScenarioCatalog.find(sim.scenario_id)
 	scenario_header.visible = not item.is_empty()
 	scenario_label.visible = not item.is_empty()
@@ -1616,6 +1627,8 @@ func refresh_goals() -> void:
 		scenario_label.add_theme_color_override("font_color",GREEN if sim.scenario_state=="won" else (RED if sim.scenario_state=="failed" else INK))
 	var done: bool = sim.tutorial_step>=Simulation.TUTORIAL.size()
 	var message: String = t("Tutorial complete!") if done else "%d/%d · %s" % [sim.tutorial_step+1,Simulation.TUTORIAL.size(),t(Simulation.TUTORIAL[sim.tutorial_step])]
+	if sim.strategy.customer_driven and sim.tutorial_step==3 and not done:
+		message="%d/%d · %s" % [sim.tutorial_step+1,Simulation.TUTORIAL.size(),t("Open Clients, prepare capacity and win a customer bid.")]
 	tutorial_label.text = message
 	tutorial_button.text = t("Review" if done or sim.tutorial_skipped else "Skip")
 	tutorial_button.disabled = done and not sim.tutorial_skipped
@@ -2061,6 +2074,9 @@ func setup_overview(parent: VBoxContainer) -> void:
 	guide_text=label("",13,INK)
 	guide_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	guide.add_child(guide_text)
+	starter_progress=label("",13,BLUE)
+	starter_progress.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	guide.add_child(starter_progress)
 	guide_button=action("Inspect",go_to_recommended)
 	guide.add_child(guide_button)
 	var meter_card := panel_box(overview_panel)
@@ -2575,7 +2591,7 @@ func capture_checkpoint(stage: String, panel: String, outside: bool = false) -> 
 	var filename: String = "%s-%s-D%03d.png" % [playthrough_id,stage,sim.day]
 	if img==null or img.is_empty() or img.save_png("res://build/playthrough/"+filename)!=OK:
 		return false
-	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal,"decision_active":sim.decisions.active,"decision_successes":sim.decisions.successes,"decision_failures":sim.decisions.failures,"market_leases":sim.customer_market.leases.size(),"market_won":sim.customer_market.won,"market_churn":sim.customer_market.churn,"market_expired":sim.customer_market.expired,"market_net":sim.customer_market.total_net,"debt":sim.market_economy.loan_balance,"tariff":sim.market_economy.tariff(sim.day),"loan_interest":sim.market_economy.total_interest,"rival_wins":sim.market_economy.rival_wins.duplicate(),"strategy_profile":sim.strategy.profile,"layout_heat":sim.strategy.metrics(sim).heat,"certified":sim.strategy.active_certifications(sim),"story_pending":sim.strategy.pending,"story_success":sim.strategy.story_success,"story_fail":sim.strategy.story_fail})
+	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal,"decision_active":sim.decisions.active,"decision_successes":sim.decisions.successes,"decision_failures":sim.decisions.failures,"market_leases":sim.customer_market.leases.size(),"market_won":sim.customer_market.won,"market_churn":sim.customer_market.churn,"market_expired":sim.customer_market.expired,"market_net":sim.customer_market.total_net,"debt":sim.market_economy.loan_balance,"tariff":sim.market_economy.tariff(sim.day),"loan_interest":sim.market_economy.total_interest,"rival_wins":sim.market_economy.rival_wins.duplicate(),"strategy_profile":sim.strategy.profile,"layout_heat":sim.strategy.metrics(sim).heat,"certified":sim.strategy.active_certifications(sim),"story_pending":sim.strategy.pending,"story_success":sim.strategy.story_success,"story_fail":sim.strategy.story_fail,"customer_driven":sim.strategy.customer_driven,"starter_rewarded":sim.strategy.starter_rewarded,"cloud_access":sim.strategy.cloud_access_factor(sim)})
 	print("PLAYTHROUGH %s %s day=%d state=%s cash=%d" % [playthrough_id,stage,sim.day,sim.scenario_state,sim.cash])
 	return true
 
@@ -2816,6 +2832,44 @@ func capture_playthrough() -> void:
 	while sim.strategy.active_story>=0 and sim.cash>=0:
 		sim.tick()
 	if not await capture_checkpoint("04-outcome","Strategy"):
+		get_tree().quit(1)
+		return
+	playthrough_id="first-customer"
+	if not reset_playthrough("","Relaxed"):
+		get_tree().quit(1)
+		return
+	sim.strategy.activate(sim)
+	sim.customer_market.activate(sim)
+	sim.market_economy.activate(sim)
+	sim.strategy.enable_customer_growth(sim)
+	if not await capture_checkpoint("01-start","Overview"):
+		get_tree().quit(1)
+		return
+	if not PlaythroughRoutes.build_to(sim,{"server":2,"database":2,"network":2,"cooler":2,"generator":1}) or not sim.hire_staff():
+		get_tree().quit(1)
+		return
+	if not await capture_checkpoint("02-tender","Clients"):
+		get_tree().quit(1)
+		return
+	if not sim.customer_market.bid(sim,0) or sim.customer_market.leases.size()!=1:
+		get_tree().quit(1)
+		return
+	sim.tick()
+	if not await capture_checkpoint("03-payment","Clients"):
+		get_tree().quit(1)
+		return
+	while not sim.customer_market.leases.is_empty() and sim.cash>=0 and sim.day<15:
+		if sim.cyber_active():
+			if not sim.infected.is_empty():
+				sim.respond("restore")
+			elif sim.incident=="DDoS":
+				sim.respond("mitigate")
+			else:
+				sim.respond("contain")
+		if sim.wear>20.0:
+			sim.repair_facility()
+		sim.tick()
+	if not await capture_checkpoint("04-outcome","Overview"):
 		get_tree().quit(1)
 		return
 	var manifest := FileAccess.open("res://build/playthrough/manifest.json",FileAccess.WRITE)
@@ -3107,6 +3161,9 @@ func setup_customer_market(parent: VBoxContainer) -> void:
 	market_offer=label("",14,INK)
 	market_offer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	market_card.add_child(market_offer)
+	market_help=label("",13,MUTED)
+	market_help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	market_card.add_child(market_help)
 	for tier in range(3):
 		var choice: int=tier
 		var btn:=action("",func():
@@ -3148,6 +3205,16 @@ func refresh_customer_market() -> void:
 		if int(q.rival.index)>=0:
 			btn.tooltip_text+="\n"+t("Competing bid: %s · $%d/day") % [Enterprise.RIVALS[int(q.rival.index)],int(q.rival.fee)]
 		btn.modulate=Color("#a8efca") if q.wins else Color.WHITE
+	market_help.visible=sim.strategy.customer_driven
+	if sim.strategy.customer_driven:
+		market_help.text=t("Cloud market access %.0f%% · Completed leases %d") % [sim.strategy.cloud_access_factor(sim)*100.0,market.expired]
+		if not item.is_empty():
+			var forecast: Dictionary=market.quote(sim,0)
+			market_help.text+="\n"+t("Forecast peak %d RPS · Available %d RPS") % [int(forecast.peak),roundi(sim.capacity())]
+			if not forecast.capacity_ready:
+				market_help.text+="\n"+t("Add connected capacity before bidding.")
+			elif not forecast.ready:
+				market_help.text+="\n"+t("Prepare required security or GPU equipment.")
 	market_skip.visible=not item.is_empty()
 	market_status.visible=market.enabled
 	market_status.text=t(market.last_result)+"\n"+t("Won %d · Lost %d · Churn %d") % [market.won,market.lost,market.churn] if market.enabled else ""
@@ -3314,7 +3381,7 @@ func refresh_next_action() -> void:
 	elif sim.strategy.enabled and int(sim.strategy.metrics(sim).hotspots)>0:
 		guide_target="Strategy"
 		key="Hot racks detected. Inspect the local heat map."
-	elif sim.capacity()<sim.demand()*1.15:
+	elif sim.capacity()<sim.demand()*1.15 or (sim.strategy.customer_driven and sim.customer_market.leases.size()<3 and not sim.customer_market.current(sim).is_empty() and sim.capacity()<float(sim.customer_market.quote(sim,0).peak)*0.90):
 		var online: Dictionary=sim.online_counts()
 		var compute: float=float(online.server)*850.0*(1.0+int(sim.tech.compute)*0.20)
 		var database: float=float(online.database)*900.0*(1.0+int(online.cache)*0.22)
@@ -3331,6 +3398,9 @@ func refresh_next_action() -> void:
 		guide_target="Team"
 		key="Hire staff to reduce wear and prepare for research."
 	guide_text.text=t(key)
+	starter_progress.visible=sim.strategy.customer_driven and not sim.strategy.starter_rewarded
+	if starter_progress.visible:
+		starter_progress.text=t("First customer milestone · $1800")+"\n"+("✓ " if sim.customer_market.won>0 else "○ ")+t("Win a competitive customer bid")+"\n"+("✓ " if sim.staff.size()>0 else "○ ")+t("Hire one employee")+"\n"+("✓ " if sim.customer_market.expired>0 else "○ ")+t("Complete one customer lease")
 	guide_button.text=t("Inspect")+" · "+t(guide_target.capitalize())
 	guide_button.disabled=Simulation.EQUIPMENT.has(guide_target) and (not sim.can_buy(guide_target) or not sim.valid_cell(sim.first_free()))
 
