@@ -842,7 +842,13 @@ const WORDS = {
 "Hide equipment": ["장비 목록 접기","機器一覧を隠す","隐藏设备"],
 "Show equipment": ["장비 목록 펼치기","機器一覧を表示","显示设备"],
 "Focus": ["집중 보기","集中表示","专注视图"],
-"Exit focus": ["집중 보기 종료","集中表示終了","退出专注"]
+"Exit focus": ["집중 보기 종료","集中表示終了","退出专注"],
+"Overview": ["종합","概要","总览"],
+"Operations overview": ["통합 운영 현황","運用ダッシュボード","运营总览"],
+"Overhead trays": ["천장 케이블 트레이","天井ケーブルトレイ","顶部线槽"],
+"Capacity": ["처리 용량","処理容量","处理容量"],
+"Availability": ["가용성","稼働率","可用性"],
+"Incident": ["장애","障害","事件"]
 }
 
 static func phrase(key: String, locale: String) -> String:

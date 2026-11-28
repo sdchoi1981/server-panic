@@ -32,3 +32,12 @@ City scenery, roads and cars have been removed from both title and gameplay. The
 
 ## RC8 Studio Edition
 The isolated RC7 diorama remains. A narrower icon-first construction rail, compact equipment dock and two-column facility status rows make more room for the game view. Hover an icon for its localized label; shop cards retain names, counts and prices. Wheel zoom holds the world position beneath the cursor; plus/minus zoom about the viewport center. Reset returns to default framing. Updated rack panels, SOC displays, office details, night lighting and roof penthouse are visual enhancements. The existing game rules, v9 save format, worker navigation and audio are unchanged. Generate assets with `node tools/generate_rc8_assets.js` after RC6 assets exist. CI requires 25 actual game captures, including StudioDay and StudioNight, and a cursor-anchored zoom regression. Build and visual inspection are required before release.
+
+## RC9 Architecture Edition
+- Taller and thicker modular walls, glass entrance, raised roof parapets and existing studio diorama; no city, roads or vehicles.
+- Parallel rack rows and larger 10×10 live showroom for title and new captures only. Existing saved layouts and the new-company starting layout are not rearranged. Rack IDs are derived from actual cell coordinates. Colored aisle indicators are visual hints, not physical thermal simulation.
+- Overhead cable tray view follows actual network links. Toggle from the view bar; hidden automatically during construction, wiring, heat, movement and isolation modes. Floor links remain visible.
+- Role-based animated work gestures face nearby real devices or furniture. Existing navigation and worker sprites are preserved. SOC displays use current uptime, traffic/capacity and power usage.
+- Operations overview: capacity, power, cooling, availability, finance, payroll, contracts, research, incident and profit history. Existing detailed tabs remain accessible.
+- Default camera fit reserves more vertical space for the taller architecture. Zoom can still intentionally crop for close inspection; reset fits the facility.
+- CI requires 28 real captures including Architecture, ArchitectureExterior and Overview. New framing and overlay nonmutation tests supplement previous tests. Visual inspection and manual Windows testing are pending.

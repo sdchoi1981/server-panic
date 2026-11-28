@@ -84,7 +84,7 @@ jobs:
             timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-$scenario
             test -s build/DataCenterTycoon-${scenario^}.png
           done
-          for scenario in pixel-campus pixel-night premium-focus diorama-day diorama-detail studio-day studio-night; do
+          for scenario in pixel-campus pixel-night premium-focus diorama-day diorama-detail studio-day studio-night architecture architecture-exterior overview; do
             timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-$scenario 2>&1 | tee /tmp/$scenario.log
             if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/$scenario.log; then exit 1; fi
           done
@@ -95,6 +95,9 @@ jobs:
           test -s build/DataCenterTycoon-DioramaDetail.png
           test -s build/DataCenterTycoon-StudioDay.png
           test -s build/DataCenterTycoon-StudioNight.png
+          test -s build/DataCenterTycoon-Architecture.png
+          test -s build/DataCenterTycoon-ArchitectureExterior.png
+          test -s build/DataCenterTycoon-Overview.png
       - name: Package release notes and checksum
         run: |
           cp RELEASE_README.md build/README.txt

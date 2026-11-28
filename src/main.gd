@@ -97,6 +97,11 @@ var tech_status: Label
 var tech_buttons: Dictionary = {}
 var sidebar_tabs: Dictionary = {}
 var current_sidebar: String = "Clients"
+var overview_panel: VBoxContainer
+var overview_values: Dictionary = {}
+var overview_meters: Dictionary = {}
+var overview_chart: HistoryChart
+var overhead_button: Button
 var soc_panel: VBoxContainer
 var clients_panel: VBoxContainer
 var soc_status: Label
@@ -229,6 +234,8 @@ func _ready() -> void:
 	view_bar.add_child(exterior_button)
 	light_button = studio_tool("Auto light",7,func(): map_view.lighting_mode = (map_view.lighting_mode+1)%3; refresh())
 	view_bar.add_child(light_button)
+	overhead_button = studio_tool("Overhead trays",2,func(): map_view.overhead_visible = not map_view.overhead_visible; refresh())
+	view_bar.add_child(overhead_button)
 	var map_row := HBoxContainer.new()
 	map_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_row.add_theme_constant_override("separation",8)
@@ -312,7 +319,9 @@ func _ready() -> void:
 	right.add_child(side_tabs)
 	var second_tabs := HBoxContainer.new()
 	right.add_child(second_tabs)
-	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms","Stats","Device"]:
+	var third_tabs := HBoxContainer.new()
+	right.add_child(third_tabs)
+	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms","Stats","Device","Overview"]:
 		var key: String = tab
 		var button := action(key,func(): open_sidebar(key))
 		if key=="Stats" or key=="Rooms":
@@ -320,7 +329,7 @@ func _ready() -> void:
 		button.add_theme_font_size_override("font_size",14)
 		button.custom_minimum_size.x = 50
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		(second_tabs if key in ["Goals","Rooms","Stats","Device"] else side_tabs).add_child(button)
+		(third_tabs if key=="Overview" else (second_tabs if key in ["Goals","Rooms","Stats","Device"] else side_tabs)).add_child(button)
 		sidebar_tabs[key] = button
 	soc_tab = sidebar_tabs["SOC"]
 	clients_panel = VBoxContainer.new()
@@ -352,6 +361,7 @@ func _ready() -> void:
 	setup_rooms(right)
 	setup_analytics(right)
 	setup_inspector(right)
+	setup_overview(right)
 	open_sidebar("Clients")
 	var build_panel := panel_box(root)
 	var shop_header := HBoxContainer.new()
@@ -402,7 +412,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -569,6 +579,9 @@ func refresh() -> void:
 	refresh_goals()
 	refresh_rooms()
 	refresh_analytics()
+	refresh_overview()
+	if is_instance_valid(overhead_button):
+		overhead_button.modulate = Color("#e4c57b") if map_view.overhead_visible else Color.WHITE
 	refresh_soc()
 	refresh_staff()
 	refresh_tech()
@@ -641,6 +654,9 @@ func capture_preview() -> void:
 	var diorama_detail := OS.get_cmdline_user_args().has("--capture-diorama-detail")
 	var studio_day := OS.get_cmdline_user_args().has("--capture-studio-day")
 	var studio_night := OS.get_cmdline_user_args().has("--capture-studio-night")
+	var architecture_capture := OS.get_cmdline_user_args().has("--capture-architecture")
+	var arch_exterior := OS.get_cmdline_user_args().has("--capture-architecture-exterior")
+	var overview_capture := OS.get_cmdline_user_args().has("--capture-overview")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -720,15 +736,26 @@ func capture_preview() -> void:
 		map_view.lighting_mode = 2 if studio_night else 1
 		toggle_focus()
 		if diorama_detail:
-			map_view.zoom = 1.12
-			map_view.pan = Vector2(0,0)
+			map_view.reset_camera()
+		refresh()
+	if architecture_capture or arch_exterior or overview_capture:
+		populate_architecture_showroom(sim)
+		map_view.exterior = arch_exterior
+		map_view.lighting_mode = 2 if arch_exterior else 1
+		if overview_capture:
+			for i in range(12):
+				sim.tick()
+			open_sidebar("Overview")
+			set_shop_visible(false)
+		else:
+			toggle_focus()
 		refresh()
 	if market_capture:
 		inspect_equipment(Vector2i(0,0))
 		refresh()
 	if settings_capture:
 		show_settings()
-	await get_tree().create_timer(3.0 if diorama_detail or studio_day or studio_night else 1.0).timeout
+	await get_tree().create_timer(8.0 if architecture_capture else (3.0 if diorama_detail or studio_day or studio_night or arch_exterior or overview_capture else 1.0)).timeout
 	await RenderingServer.frame_post_draw
 	if not title_capture and not hud_fits():
 		push_error("HUD layout exceeds the visible viewport")
@@ -777,6 +804,12 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-StudioDay.png"
 	elif studio_night:
 		filename = "DataCenterTycoon-StudioNight.png"
+	elif architecture_capture:
+		filename = "DataCenterTycoon-Architecture.png"
+	elif arch_exterior:
+		filename = "DataCenterTycoon-ArchitectureExterior.png"
+	elif overview_capture:
+		filename = "DataCenterTycoon-Overview.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -813,21 +846,7 @@ func show_title() -> void:
 	right_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	split.add_child(right_space)
 	var demo := Simulation.new()
-	demo.cash = 100000
-	demo.buy_at("server",Vector2i(1,2))
-	demo.buy_at("firewall",Vector2i(0,2))
-	demo.buy_at("switch",Vector2i(2,2))
-	demo.buy_at("cooler",Vector2i(3,3))
-	for i in range(3):
-		demo.hire_staff()
-	demo.assign_staff(2,"Security")
-	demo.assign_staff(3,"Research")
-	populate_campus(demo)
-	demo.buy_at("siem",Vector2i(3,6))
-	build_demo_rooms(demo)
-	for pos in [Vector2i(1,2),Vector2i(0,2),Vector2i(2,2),Vector2i(3,6)]:
-		demo.connect_at(Vector2i(2,0),pos)
-	populate_diorama_showroom(demo)
+	populate_architecture_showroom(demo)
 	var title_map := ConstructionMap.new()
 	title_map.model = demo
 	title_map.locale = locale
@@ -915,7 +934,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC8  /  Studio Edition", 12, MUTED)
+	var version := label("v1.0 RC9  /  Architecture Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -999,6 +1018,7 @@ func open_sidebar(key: String) -> void:
 	rooms_panel.visible = key == "Rooms"
 	analytics_panel.visible = key == "Stats"
 	inspector_panel.visible = key == "Device"
+	overview_panel.visible = key == "Overview"
 	if key!="Device":
 		sale_armed = false
 	for tab in sidebar_tabs:
@@ -1622,3 +1642,95 @@ func studio_tool(value: String,index: int,callback: Callable) -> Button:
 	button.set_meta("icon_l10n",value)
 	button.tooltip_text = t(value)
 	return button
+
+# Dedicated showroom uses only public simulation placement APIs. Never changes a saved company.
+func populate_architecture_showroom(model: Simulation) -> void:
+	model.cash = 160000
+	while model.grid_size<10:
+		if not model.expand():
+			break
+	# Keep two parallel rack rows, with a continuous service aisle between them.
+	for x in range(4):
+		for y in [0,2]:
+			var cell := Vector2i(x,y)
+			if not model.layout.has(model.cell_id(cell)):
+				var key := "database" if y==2 and x%2==1 else "server"
+				if model.buy_at(key,cell):
+					model.connect_at(Vector2i(2,0),cell)
+	# Utility row stays behind the staff entrance.
+	for x in range(4):
+		model.buy_at("cooler" if x%2==0 else "generator",Vector2i(x,4))
+	model.buy_at("ups",Vector2i(3,5))
+	model.buy_at("switch",Vector2i(4,2))
+	model.connect_at(Vector2i(2,0),Vector2i(4,2))
+	model.construct_room(Vector2i(5,0),Vector2i(8,3),"SOC")
+	model.construct_room(Vector2i(5,5),Vector2i(8,7),"Office")
+	model.construct_room(Vector2i(0,6),Vector2i(3,8),"Break")
+	while model.staff.size()<6:
+		if not model.hire_staff():
+			break
+	model.assign_staff(2,"Security")
+	model.assign_staff(3,"Research")
+	model.assign_staff(5,"Security")
+	model.assign_staff(6,"Research")
+	model.sign_contract(1)
+	model.update_tutorial()
+
+func setup_overview(parent: VBoxContainer) -> void:
+	overview_panel = VBoxContainer.new()
+	parent.add_child(overview_panel)
+	overview_panel.add_child(label("Operations overview",20,BLUE))
+	for key in ["Capacity","Power","Cooling","Availability"]:
+		var row := HBoxContainer.new()
+		overview_panel.add_child(row)
+		var name_label := label(key,13,MUTED)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_label)
+		var value := label("",13,INK)
+		row.add_child(value)
+		overview_values[key] = value
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size.y = 7
+		style_meter(bar)
+		overview_panel.add_child(bar)
+		overview_meters[key] = bar
+	for key in ["Finance","Crew","Contracts","Research","Incident"]:
+		var value := label("",13,INK)
+		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		overview_panel.add_child(value)
+		overview_values[key] = value
+	overview_panel.add_child(label("DAILY PROFIT",13,BLUE))
+	overview_chart = HistoryChart.new()
+	overview_chart.model = sim
+	overview_chart.field = "profit"
+	overview_chart.period = 30
+	overview_panel.add_child(overview_chart)
+	overview_panel.add_child(action("Company analytics",func(): open_sidebar("Stats")))
+	overview_panel.hide()
+
+func overview_meter(key: String,value: float,limit: float,display_text: String) -> void:
+	var ratio := value/maxf(limit,0.01)
+	var item: Label = overview_values[key]
+	item.text = display_text
+	item.add_theme_color_override("font_color",RED if ratio>1.0 else GREEN)
+	var meter: ProgressBar = overview_meters[key]
+	meter.value = clampf(ratio*100.0,0.0,100.0)
+	meter.modulate = Color("#f5a4a0") if ratio>1.0 else Color.WHITE
+
+func refresh_overview() -> void:
+	if not is_instance_valid(overview_panel):
+		return
+	overview_meter("Capacity",sim.traffic,sim.capacity(),"%d / %d RPS" % [roundi(sim.traffic),roundi(sim.capacity())])
+	overview_meter("Power",sim.power_draw(),sim.power_supply(),"%.1f / %.1f kW" % [sim.power_draw()/1000.0,sim.power_supply()/1000.0])
+	overview_meter("Cooling",sim.heat_output(),sim.cooling_supply(),"%.1f / %.1f kW" % [sim.heat_output()/1000.0,sim.cooling_supply()/1000.0])
+	overview_meter("Availability",sim.uptime,100.0,"%.1f%%" % sim.uptime)
+	overview_values["Availability"].add_theme_color_override("font_color",GREEN if sim.uptime>=98.0 else RED)
+	overview_values["Finance"].text = t("CASH")+" $%d  |  " % sim.cash+t("DAILY PROFIT")+" $%d" % sim.daily_profit
+	overview_values["Crew"].text = t("Team")+" %d / %d  |  $%d/day" % [sim.staff.size(),Simulation.MAX_STAFF,sim.payroll()]
+	overview_values["Contracts"].text = t("Clients")+" %d / %d" % [sim.contracts.size(),Simulation.CONTRACTS.size()]
+	overview_values["Research"].text = t("Research")+"  "+(t(sim.research_job)+" %d" % sim.research_progress if not sim.research_job.is_empty() else "—")
+	overview_values["Incident"].text = t("Incident")+"  "+t(sim.incident)
+	overview_values["Incident"].add_theme_color_override("font_color",RED if sim.incident!="None" else GREEN)
+	overview_chart.model = sim
+	overview_chart.queue_redraw()

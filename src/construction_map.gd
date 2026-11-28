@@ -32,6 +32,7 @@ var heat_view := false
 var zone_mode: String = ""
 var room_mode: String = ""
 var walls_visible := true
+var overhead_visible := true
 const ZONE_COLORS = {"SOC":Color("#b8bce8"),"Office":Color("#b8dce9"),"Break":Color("#f4d6a6")}
 var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
@@ -188,13 +189,13 @@ func cancel_selection() -> void:
 func tile_size() -> Vector2:
 	var n: float = float(model.grid_size)
 	var usable_width := size.x*(0.67 if cinematic else 1.0)
-	var fit := minf((usable_width - 38.0) / (2.0 * n + 0.9), (size.y - 20.0) / (n + 2.05)) * zoom
+	var fit := minf((usable_width - 38.0) / (2.0 * n + 0.9), (size.y - 24.0) / (n + 3.0)) * zoom
 	var half_width := maxf(12.0,floorf(fit/2.0)*2.0)
 	return Vector2(half_width,half_width*0.5)
 
 func origin() -> Vector2:
 	var tile := tile_size()
-	return (Vector2(size.x * (0.67 if cinematic else 0.5), (size.y - float(model.grid_size) * tile.y * 2.0) * 0.5 + tile.x * 0.20) + pan).round()
+	return (Vector2(size.x * (0.67 if cinematic else 0.5), (size.y - float(model.grid_size) * tile.y * 2.0) * 0.5 + tile.x * 0.47) + pan).round()
 
 func project_cell(x: float, y: float) -> Vector2:
 	var tile := tile_size()
@@ -313,6 +314,8 @@ func _draw() -> void:
 			dest.position.y = points[0].y
 			draw_texture_rect_region(TILE_ART,dest,Rect2(index*128,0,128,64),tile_tint)
 			draw_floor_detail(Vector2i(i,j),tile,zone)
+			if zone=="Server":
+				draw_aisle_markings(Vector2i(i,j),tile,font)
 			if zone=="Server" and model.layout.has(model.cell_id(Vector2i(i,j))):
 				var border := points[3].lerp(points[0],0.10)
 				draw_line(border,points[0].lerp(points[1],0.90),Color("#cad4cb65"),1.0,false)
@@ -371,6 +374,8 @@ func _draw() -> void:
 				draw_room_edges(Vector2i(x,y),tile,false)
 			if model.layout.has(id):
 				draw_rack(project_cell(x+0.5,y+0.5), str(model.layout[id]), tile, x+y,model.rotation_at(Vector2i(x,y)))
+				if str(model.layout[id]) in ["server","database","backup"]:
+					draw_rack_number(Vector2i(x,y),tile,font,model.rotation_at(Vector2i(x,y)))
 				if id in model.infected or id in model.isolated:
 					var marker := project_cell(x+0.5,y+0.5)-Vector2(0,tile.x*1.25)
 					var marker_color := Color("#b26ac9") if id in model.infected else Color("#edaa4b")
@@ -388,8 +393,13 @@ func _draw() -> void:
 		for agent in navigation.agents:
 			var pos: Vector2 = navigation.position(agent)
 			if floori(pos.x+pos.y+0.5)==depth:
-				draw_staff(project_cell(pos.x+0.5,pos.y+0.5),tile,int(agent.index),bool(agent.working),agent.cell!=agent.next,Vector2(agent.next-agent.cell))
+				var motion: Vector2 = Vector2(agent.next-agent.cell)
+				if bool(agent.working):
+					motion = work_direction(Vector2i(agent.cell),int(agent.index))
+				draw_staff(project_cell(pos.x+0.5,pos.y+0.5),tile,int(agent.index),bool(agent.working),agent.cell!=agent.next,motion)
 
+	if overhead_visible and not heat_view and not wiring and selected.is_empty() and not moving and not rotating and room_mode.is_empty() and zone_mode.is_empty() and not isolating:
+		draw_overhead_network(tile,active)
 	draw_sleeping_cat(project_cell(float(n)-0.5,float(n)-0.15),tile.x)
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
 		var p := project_cell(hover.x+0.5,hover.y+0.5)
@@ -467,8 +477,8 @@ func draw_room(n: int,tile: Vector2) -> void:
 	draw_line(d+thickness,c+thickness,Color("#17273d"),3.0,false)
 	draw_line(c+thickness,b+thickness,Color("#17273d"),3.0,false)
 	for i in range(n):
-		draw_pixel_wall(project_cell(i,0),project_cell(i+1,0),0)
-		draw_pixel_wall(project_cell(0,i),project_cell(0,i+1),3 if i%3==2 else 1)
+		draw_arch_wall(project_cell(i,0),project_cell(i+1,0),tile,0)
+		draw_arch_wall(project_cell(0,i),project_cell(0,i+1),tile,3 if i%3==2 else 1)
 		if i%2==0:
 			draw_line(project_cell(i,0)-Vector2(0,tile.x*0.36),project_cell(i+1,0)-Vector2(0,tile.x*0.36),Color("#e9b649"),2.0,false)
 	for i in range(0,n,3):
@@ -521,6 +531,14 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walk
 		if frame==5:
 			draw_rect(Rect2(marker,Vector2(2,2)),work_color)
 			draw_rect(Rect2(marker+Vector2(4,-3),Vector2(2,2)),work_color)
+		var arm := p+Vector2(dims.x*(0.38 if facing.x-facing.y>=0 else -0.38),-dims.y*0.40)
+		var reach := arm+Vector2(3.0*sin(phase*9.0),-2.0-absf(sin(phase*9.0))*4.0)
+		draw_line(arm,reach,Color("#d4b08a"),maxf(2.0,dims.x*0.12),false)
+		if role==0:
+			draw_line(reach,reach+Vector2(3,-4),Color("#bed4d7"),2.0,false)
+		else:
+			draw_rect(Rect2(reach-Vector2(3,3),Vector2(6,5)),Color("#243f50"))
+			draw_line(reach-Vector2(2,1),reach+Vector2(2,-1),work_color,1.0,false)
 	if not cinematic and idx<model.staff.size() and (tile.x>=34.0 or working):
 		var font := get_theme_default_font()
 		var name_text: String = model.staff[idx].name
@@ -663,13 +681,13 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 	var b := project_cell(n,0)
 	var c := project_cell(n,n)
 	var d := project_cell(0,n)
-	var h := Vector2(0,-tile.x)
+	var h := Vector2(0,-tile.x*1.42)
 	var base := Vector2(0,tile.y*0.4)
 	poly([d,c,c+base,d+base],Color("#354d62"))
 	poly([c,b,b+base,c+base],Color("#24394f"))
 	for i in range(n):
-		draw_pixel_wall(project_cell(i,n),project_cell(i+1,n),2)
-		draw_pixel_wall(project_cell(n,i),project_cell(n,i+1),0)
+		draw_arch_wall(project_cell(i,n),project_cell(i+1,n),tile,2,1.42)
+		draw_arch_wall(project_cell(n,i),project_cell(n,i+1),tile,0,1.42)
 	poly([a+h,b+h,c+h,d+h],Color("#6c8198"))
 	for x in range(n):
 		for y in range(n):
@@ -694,6 +712,11 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 	draw_line(a+h,b+h,Color("#b9d1d3"),5.0,false)
 	draw_line(a+h,d+h,Color("#b9d1d3"),5.0,false)
 	draw_roof_service_block(n,tile,h)
+	var parapet := Vector2(0,-tile.x*0.13)
+	poly([d+h,c+h,c+h+parapet,d+h+parapet],Color("#728c9d"))
+	poly([c+h,b+h,b+h+parapet,c+h+parapet],Color("#425e72"))
+	draw_line(d+h+parapet,c+h+parapet,Color("#d8e4df"),2.0,false)
+	draw_line(c+h+parapet,b+h+parapet,Color("#a6c0c9"),2.0,false)
 	for i in range(0,n,2):
 		var pillar := project_cell(i,n)
 		draw_line(pillar,pillar+h,Color("#b2c5c8"),maxf(2.0,tile.x*0.07),false)
@@ -701,7 +724,7 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 		draw_line(side_pillar,side_pillar+h,Color("#7895a4"),maxf(2.0,tile.x*0.07),false)
 	var door_a := project_cell(n/2.0-0.5,n)
 	var door_b := project_cell(n/2.0+0.5,n)
-	draw_door(door_a,door_b,h)
+	draw_arch_entrance(door_a,door_b,h,tile)
 	var canopy := h*0.82
 	var outward := project_cell(0,n+0.48)-project_cell(0,n)
 	poly([door_a+canopy,door_b+canopy,door_b+canopy+outward,door_a+canopy+outward],Color("#9fb9c1"))
@@ -785,6 +808,8 @@ func draw_zone_detail(p: Vector2, tile: Vector2, art_index: int) -> void:
 	var side := tile.x*2.05
 	var region := Rect2((art_index%3)*128,floori(art_index/3.0)*128,128,128)
 	draw_texture_rect_region(INTERIOR_ART,Rect2((p-Vector2(side*0.5,side*0.91)).round(),Vector2.ONE*side),region)
+	if art_index==1:
+		draw_soc_display(p,tile)
 	if art_index==0 or art_index==1:
 		draw_detail_art(p+Vector2(tile.x*0.20,tile.y*0.33),tile.x*0.56,0)
 	elif art_index==2:
@@ -811,7 +836,7 @@ func draw_room_edges(cell: Vector2i,tile: Vector2,front: bool) -> void:
 			draw_partition(points[3],points[2],tile,true,false)
 
 func draw_partition(a: Vector2,b: Vector2,tile: Vector2,front: bool,door: bool) -> void:
-	var h := Vector2(0,-tile.x*(0.32 if front else 0.92))
+	var h := Vector2(0,-tile.x*(0.37 if front else 1.05))
 	if door:
 		draw_partition(a,a.lerp(b,0.16),tile,front,false)
 		draw_partition(a.lerp(b,0.84),b,tile,front,false)
@@ -830,6 +855,9 @@ func draw_partition(a: Vector2,b: Vector2,tile: Vector2,front: bool,door: bool) 
 	draw_line(a,b,Color("#405c6a"),2.0,false)
 	draw_line(a,a+h,Color("#9ebfc6"),2.0,false)
 	draw_line(b,b+h,Color("#7297a8"),2.0,false)
+	var cap := Vector2(0,-maxf(2.0,tile.x*0.055))
+	poly([a+h,b+h,b+h+cap,a+h+cap],Color("#d8e4df"))
+	poly([b,b+Vector2(3,0),b+h+Vector2(3,0),b+h],Color("#587482"))
 	var mid := a.lerp(b,0.5)
 	draw_line(mid+h*0.23,mid+h,Color("#a5c4c6"),1.0,false)
 	draw_line(a.lerp(b,0.18)+h*0.75,a.lerp(b,0.72)+h*0.53,Color("#e3f5e882"),2.0,false)
@@ -902,3 +930,127 @@ func draw_roof_service_block(n: int,tile: Vector2,roof: Vector2) -> void:
 	var pad := project_cell(x+0.5,y+0.85)+roof+h
 	draw_line(pad,pad-Vector2(0,tile.x*0.25),Color("#e1e9d9"),2.0,false)
 	draw_rect(Rect2((pad-Vector2(1,tile.x*0.25+2)).round(),Vector2(3,3)),Color("#e6b978"))
+
+# Thick modular architecture, preserving the simulation's existing cell boundary.
+func draw_arch_wall(a: Vector2,b: Vector2,tile: Vector2,kind: int,height: float = 1.20) -> void:
+	var up := Vector2(0,-tile.x*height)
+	var normal := (b-a).normalized().orthogonal()*maxf(2.0,tile.x*0.10)
+	if normal.y>0.0:
+		normal = -normal
+	poly([a,b,b+up,a+up],Color("#8ba6b4") if kind!=1 else Color("#a6b8bc"))
+	poly([a+up,b+up,b+up+normal,a+up+normal],Color("#d0dedb"))
+	poly([b,b+normal,b+normal+up,b+up],Color("#496477"))
+	var sill := up*0.19
+	var head := up*0.83
+	var left := a.lerp(b,0.10)
+	var right := a.lerp(b,0.90)
+	if kind==1:
+		poly([left+sill,right+sill,right+head,left+head],Color("#657f8e"))
+		draw_line(left+up*0.48,right+up*0.48,Color("#d9b56d"),3.0,false)
+	else:
+		poly([left+sill,right+sill,right+head,left+head],Color("#d2ac6e") if is_night() else Color("#416c83"))
+		for i in range(3):
+			var l := left.lerp(right,float(i)/3.0+0.035)
+			var r := left.lerp(right,float(i+1)/3.0-0.035)
+			poly([l+sill,r+sill,r+head,l+head],Color("#efd08d") if is_night() else Color("#76a8b9"))
+			draw_line(l+head*0.91,r+head*0.64,Color("#e0f1e45c"),2.0,false)
+		draw_line(left+sill,right+sill,Color("#d1dbd5"),2.0,false)
+	draw_line(a,a+up,Color("#637f8e"),3.0,false)
+	draw_line(a+up,b+up,Color("#e0e9df"),2.0,false)
+	draw_line(a,b,Color("#344f62"),3.0,false)
+
+func draw_aisle_markings(cell: Vector2i,tile: Vector2,font: Font) -> void:
+	if model.layout.has(model.cell_id(cell)):
+		return
+	var neighbors := 0
+	for offset in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+		var key: String = str(model.layout.get(model.cell_id(cell+offset),""))
+		if key in ["server","database","backup"]:
+			neighbors += 1
+	if neighbors==0:
+		return
+	var p := project_cell(cell.x+0.5,cell.y+0.5)
+	var cold := cell.x%2==0
+	var tint := Color("#82cbe53a") if cold else Color("#f2c67b38")
+	draw_colored_polygon(tile_points(cell.x,cell.y),tint)
+	var a := project_cell(cell.x+0.13,cell.y+0.14)
+	var b := project_cell(cell.x+0.87,cell.y+0.14)
+	draw_line(a,b,Color("#7ed8e8") if cold else Color("#e4bb6a"),2.0,false)
+	if tile.x>=40.0 and neighbors>=2:
+		draw_string(font,p+Vector2(-6,4),"C" if cold else "H",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#345467"))
+
+func draw_rack_number(cell: Vector2i,tile: Vector2,font: Font,orientation: int) -> void:
+	if tile.x<30.0:
+		return
+	var p := project_cell(cell.x+0.5,cell.y+0.5)+Vector2(tile.x*(0.32 if orientation==1 else -0.32),-tile.x*0.40)
+	var tag := "%s%02d" % [char(65+cell.y),cell.x+1]
+	var width := font.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,9).x
+	draw_rect(Rect2(p-Vector2(width/2+2,9),Vector2(width+4,11)),Color("#dae3db"))
+	draw_string(font,p-Vector2(width/2,0),tag,HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("#203b4c"))
+
+func draw_overhead_network(tile: Vector2,active: Dictionary) -> void:
+	# Elevated trays follow real links; no extra cables or network capacity.
+	var lift := Vector2(0,-tile.x*1.12)
+	var seen: Dictionary = {}
+	for edge in model.links:
+		var a: Vector2i = model.parse_cell(edge[0])
+		var b: Vector2i = model.parse_cell(edge[1])
+		var p := project_cell(a.x+0.5,a.y+0.5)+lift
+		var q := project_cell(b.x+0.5,b.y+0.5)+lift
+		var mid := project_cell(b.x+0.5,a.y+0.5)+lift
+		var live: bool = active.has(edge[0]) and active.has(edge[1]) and model.power_factor()>0.0
+		for pair in [[p,mid],[mid,q]]:
+			var start: Vector2 = pair[0]
+			var finish: Vector2 = pair[1]
+			if start.distance_squared_to(finish)<1.0:
+				continue
+			var k := str(start)+":"+str(finish) if str(start)<str(finish) else str(finish)+":"+str(start)
+			if seen.has(k):
+				continue
+			seen[k] = true
+			draw_cable_segment(start,finish,tile,Color("#e9bd6b") if live else Color("#64788a"))
+		for end in [p,q]:
+			draw_line(end,end+Vector2(0,tile.x*0.13),Color("#a4b9ba"),2.0,false)
+			draw_rect(Rect2(end-Vector2(2,2),Vector2(4,4)),Color("#e4d1a0"))
+
+func work_direction(cell: Vector2i,idx: int) -> Vector2:
+	if idx>=model.staff.size():
+		return Vector2.ZERO
+	var role: String = model.staff[idx].role
+	for step in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]:
+		var neighbor: Vector2i = cell+Vector2i(step)
+		if not model.valid_cell(neighbor):
+			continue
+		if role=="Operations" and model.layout.has(model.cell_id(neighbor)):
+			return Vector2(step)
+		if role!="Operations" and model.furniture_at(neighbor)>=0 and model.zone_at(neighbor)==model.zone_at(cell):
+			return Vector2(step)
+	return Vector2.ZERO
+
+func draw_soc_display(p: Vector2,tile: Vector2) -> void:
+	# Live values from the model, not decorative fabricated telemetry.
+	if tile.x<27.0:
+		return
+	var w := tile.x*1.08
+	var h := tile.x*0.44
+	var pos := p-Vector2(w*0.5,tile.x*1.64)
+	draw_rect(Rect2(pos-Vector2(2,2),Vector2(w+4,h+4)),Color("#182b3b"))
+	draw_rect(Rect2(pos,Vector2(w,h)),Color("#123b50"))
+	var values := [clampf(model.uptime/100.0,0.0,1.0),clampf(model.traffic/maxf(1.0,model.capacity()),0.0,1.0),clampf(model.power_draw()/maxf(1.0,model.power_supply()),0.0,1.0)]
+	for i in range(3):
+		var y := pos.y+3.0+float(i)*h/3.0
+		draw_rect(Rect2(Vector2(pos.x+3,y),Vector2(w-6,2)),Color("#36576a"))
+		draw_rect(Rect2(Vector2(pos.x+3,y),Vector2((w-6)*float(values[i]),2)),Color("#78e4c2") if float(values[i])<0.92 or i==0 else Color("#ffb376"))
+	draw_line(pos+Vector2(w*0.5,h),pos+Vector2(w*0.5,h+tile.x*0.17),Color("#879fa9"),2.0,false)
+
+func draw_arch_entrance(a: Vector2,b: Vector2,h: Vector2,tile: Vector2) -> void:
+	var l := a.lerp(b,0.05)
+	var r := a.lerp(b,0.95)
+	poly([l,r,r+h*0.92,l+h*0.92],Color("#213d52"))
+	for i in range(2):
+		var u := l.lerp(r,float(i)*0.5+0.04)
+		var v := l.lerp(r,float(i)*0.5+0.46)
+		poly([u+h*0.06,v+h*0.06,v+h*0.83,u+h*0.83],Color("#e4b974") if is_night() else Color("#83b3c7"))
+		draw_line(u+h*0.70,v+h*0.53,Color("#edf3de80"),3.0,false)
+		draw_line(u+h*0.31,v+h*0.31,Color("#d6dfd5"),2.0,false)
+	draw_line(l+h*0.92,r+h*0.92,Color("#c8d8d7"),maxf(3.0,tile.x*0.08),false)
