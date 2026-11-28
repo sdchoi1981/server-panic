@@ -19,6 +19,7 @@ var remote_incident: String = ""
 var remote_days: int = 0
 var remote_event: String = ""
 var share: float = 0.0
+var rival_weights: Array = [45.0,33.0,22.0]
 var last_revenue: int = 0
 var last_cost: int = 0
 var last_sla: float = 100.0
@@ -93,7 +94,7 @@ func tick(model, online: Dictionary) -> Dictionary:
 	var gpu_free: float = int(online.get("gpu",0))*1200.0*model.power_factor()*model.thermal_factor()
 	var storage_free: float = int(online.get("storage",0))*900.0
 	var db_free: float = int(online.get("database",0))*500.0
-	var workload_factor: float = 1.0-fatigue*0.002 if hr_enabled else 1.0
+	var workload_factor: float = clampf(1.0-fatigue*0.002+(morale-80.0)*0.002,0.65,1.04) if hr_enabled else 1.0
 	var revenue := 0
 	var cost := hr_cost(model.staff.size())
 	for region in sites:
@@ -134,6 +135,8 @@ func tick(model, online: Dictionary) -> Dictionary:
 	last_served = roundi(served)
 	var target: float = minf(75.0,served/90.0+float(sites.size())*3.0)*last_sla/100.0
 	share = lerpf(share,target,0.18)
+	for i in range(rival_weights.size()):
+		rival_weights[i] = clampf(float(rival_weights[i])+model.rng.randf_range(-1.4,1.4),10.0,65.0)
 	last_revenue = revenue
 	last_cost = cost
 	if remote_days>0:
@@ -144,7 +147,7 @@ func tick(model, online: Dictionary) -> Dictionary:
 	return {"revenue":revenue,"cost":cost}
 
 func snapshot() -> Dictionary:
-	return {"plans":plans.duplicate(),"sites":sites.duplicate(),"routing":routing,"remote_incident":remote_incident,"remote_days":remote_days,"remote_event":remote_event,"share":share,"last_revenue":last_revenue,"last_cost":last_cost,"last_sla":last_sla,"last_served":last_served,"hr_enabled":hr_enabled,"benefits":benefits,"shifts":shifts,"fatigue":fatigue,"morale":morale}
+	return {"plans":plans.duplicate(),"sites":sites.duplicate(),"routing":routing,"remote_incident":remote_incident,"remote_days":remote_days,"remote_event":remote_event,"share":share,"rival_weights":rival_weights.duplicate(),"last_revenue":last_revenue,"last_cost":last_cost,"last_sla":last_sla,"last_served":last_served,"hr_enabled":hr_enabled,"benefits":benefits,"shifts":shifts,"fatigue":fatigue,"morale":morale}
 
 func restore(data) -> void:
 	if not data is Dictionary:
@@ -168,6 +171,10 @@ func restore(data) -> void:
 	if remote_days==0:
 		remote_incident = ""
 	share = clampf(float(data.get("share",0)),0,100)
+	var saved_weights = data.get("rival_weights",[])
+	if saved_weights is Array and saved_weights.size()==3:
+		for i in range(3):
+			rival_weights[i] = clampf(float(saved_weights[i]),10.0,65.0)
 	last_revenue = maxi(0,int(data.get("last_revenue",0)))
 	last_cost = maxi(0,int(data.get("last_cost",0)))
 	last_sla = clampf(float(data.get("last_sla",100)),0,100)
@@ -177,3 +184,7 @@ func restore(data) -> void:
 	shifts = bool(data.get("shifts",false))
 	fatigue = clampf(float(data.get("fatigue",0)),0,100)
 	morale = clampf(float(data.get("morale",80)),20,100)
+
+func rival_share(index: int) -> float:
+	var total: float = float(rival_weights[0])+float(rival_weights[1])+float(rival_weights[2])
+	return (100.0-share)*float(rival_weights[clampi(index,0,2)])/maxf(1.0,total)

@@ -41,6 +41,8 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/simulation_test.gd
       - name: Scenario playthrough tests
         run: timeout 90 godot --headless --path . --script res://tests/scenario_playthrough_test.gd
+      - name: Enterprise tests
+        run: timeout 60 godot --headless --path . --script res://tests/enterprise_test.gd
       - name: Scene smoke test
         shell: bash
         run: |
@@ -119,6 +121,9 @@ jobs:
           done
           test -s build/DataCenterTycoon-ScenarioMenu.png
           test -s build/DataCenterTycoon-ScenarioPlay.png
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-enterprise 2>&1 | tee /tmp/enterprise.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/enterprise.log; then exit 1; fi
+          test -s build/DataCenterTycoon-Enterprise.png
       - name: Package release notes and checksum
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release && github.ref == 'refs/heads/main' }}
         run: |

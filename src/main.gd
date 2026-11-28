@@ -433,7 +433,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play") or args.has("--capture-enterprise"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -657,6 +657,23 @@ func refresh() -> void:
 	map_view.queue_redraw()
 
 func capture_preview() -> void:
+	var enterprise_capture := OS.get_cmdline_user_args().has("--capture-enterprise")
+	if enterprise_capture:
+		populate_architecture_showroom(sim)
+		for key in ["gpu","liquid","storage"]:
+			var cell: Vector2i = sim.first_free()
+			if sim.buy_at(key,cell) and sim.is_network_device(sim.cell_id(cell)):
+				for id in sim.layout:
+					if sim.layout[id]=="network":
+						sim.connect_at(sim.parse_cell(str(id)),cell)
+						break
+		sim.buy_region("Europe")
+		sim.enterprise.set_plan("vm",2)
+		sim.enterprise.set_plan("training",2)
+		sim.tick()
+		select_shop("AI")
+		open_sidebar("Enterprise")
+		refresh()
 	var scenario_menu_capture := OS.get_cmdline_user_args().has("--capture-scenario-menu")
 	var scenario_play_capture := OS.get_cmdline_user_args().has("--capture-scenario-play")
 	var title_capture := OS.get_cmdline_user_args().has("--capture-title") or scenario_menu_capture
@@ -881,6 +898,8 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-ScenarioMenu.png"
 	elif scenario_play_capture:
 		filename = "DataCenterTycoon-ScenarioPlay.png"
+	if enterprise_capture:
+		filename = "DataCenterTycoon-Enterprise.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -1987,8 +2006,7 @@ func refresh_enterprise() -> void:
 	enterprise_summary.text = t("Cloud revenue $%d · Costs $%d\nService SLA %.1f%% · Market share %.1f%%\nGPU online %d · Remote RPS %d\nFatigue %.0f%% · Morale %.0f%%") % [e.last_revenue,e.last_cost,e.last_sla,e.share,int(online.get("gpu",0)),roundi(e.site_capacity()),e.fatigue,e.morale]
 	if e.remote_days>0:
 		enterprise_summary.text += "\n"+t(str(e.remote_event))+" / "+t(str(e.remote_incident))+" · "+str(e.remote_days)
-	var remainder: float = 100.0-e.share
-	enterprise_summary.text += "\nNimbus %.1f%% · Atlas %.1f%% · Orion %.1f%%" % [remainder*0.45,remainder*0.33,remainder*0.22]
+	enterprise_summary.text += "\nNimbus %.1f%% · Atlas %.1f%% · Orion %.1f%%" % [e.rival_share(0),e.rival_share(1),e.rival_share(2)]
 	for key in enterprise_plans:
 		var picker: OptionButton = enterprise_plans[key]
 		picker.select(int(e.plans.get(key,0)))
