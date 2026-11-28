@@ -63,6 +63,8 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/strategic_growth_test.gd
       - name: Strategy balance regression
         run: timeout 60 godot --headless --path . --script res://tests/strategy_balance_regression_test.gd
+      - name: Customer driven growth tests
+        run: timeout 60 godot --headless --path . --script res://tests/customer_growth_test.gd
       - name: Six strategy balance routes
         run: timeout 120 godot --headless --path . --script res://tests/strategy_balance_test.gd
       - name: Scene smoke test
@@ -212,6 +214,12 @@ jobs:
           assert strategy["01-layout"]["strategy_profile"] == 1
           assert strategy["03-story"]["certified"] == 1 and strategy["03-story"]["story_pending"]
           assert strategy["04-outcome"]["story_success"] + strategy["04-outcome"]["story_fail"] == 1
+          first = {x["stage"]: x for x in rows if x["scenario"] == "first-customer"}
+          assert set(first) == {"01-start","02-tender","03-payment","04-outcome"}
+          assert all(x["customer_driven"] for x in first.values())
+          assert first["03-payment"]["market_won"] == 1 and first["03-payment"]["market_net"] > 0
+          assert first["04-outcome"]["market_leases"] == 0
+          assert first["04-outcome"]["market_expired"] + first["04-outcome"]["market_churn"] == 1
           for row in rows:
               assert row["campus_tier"] == (0 if row["grid"] < 7 else (1 if row["grid"] < 10 else 2))
               assert (folder / row["file"]).stat().st_size > 1000, row
