@@ -2564,6 +2564,9 @@ func capture_checkpoint(stage: String, panel: String, outside: bool = false) -> 
 	map_view.reset_camera()
 	refresh()
 	await get_tree().create_timer(0.18).timeout
+	if playthrough_id=="strategic-growth" and stage in ["03-story","04-outcome"]:
+		focus_sidebar.ensure_control_visible(strategy_story)
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	if not hud_fits():
 		push_error("Playthrough HUD outside viewport: "+playthrough_id+" "+stage)
@@ -2572,7 +2575,7 @@ func capture_checkpoint(stage: String, panel: String, outside: bool = false) -> 
 	var filename: String = "%s-%s-D%03d.png" % [playthrough_id,stage,sim.day]
 	if img==null or img.is_empty() or img.save_png("res://build/playthrough/"+filename)!=OK:
 		return false
-	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal,"decision_active":sim.decisions.active,"decision_successes":sim.decisions.successes,"decision_failures":sim.decisions.failures,"market_leases":sim.customer_market.leases.size(),"market_won":sim.customer_market.won,"market_churn":sim.customer_market.churn,"market_expired":sim.customer_market.expired,"market_net":sim.customer_market.total_net,"debt":sim.market_economy.loan_balance,"tariff":sim.market_economy.tariff(sim.day),"loan_interest":sim.market_economy.total_interest,"rival_wins":sim.market_economy.rival_wins.duplicate()})
+	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal,"decision_active":sim.decisions.active,"decision_successes":sim.decisions.successes,"decision_failures":sim.decisions.failures,"market_leases":sim.customer_market.leases.size(),"market_won":sim.customer_market.won,"market_churn":sim.customer_market.churn,"market_expired":sim.customer_market.expired,"market_net":sim.customer_market.total_net,"debt":sim.market_economy.loan_balance,"tariff":sim.market_economy.tariff(sim.day),"loan_interest":sim.market_economy.total_interest,"rival_wins":sim.market_economy.rival_wins.duplicate(),"strategy_profile":sim.strategy.profile,"layout_heat":sim.strategy.metrics(sim).heat,"certified":sim.strategy.active_certifications(sim),"story_pending":sim.strategy.pending,"story_success":sim.strategy.story_success,"story_fail":sim.strategy.story_fail})
 	print("PLAYTHROUGH %s %s day=%d state=%s cash=%d" % [playthrough_id,stage,sim.day,sim.scenario_state,sim.cash])
 	return true
 
@@ -2782,6 +2785,39 @@ func capture_playthrough() -> void:
 	if not sim.market_economy.repay(sim,sim.market_economy.loan_balance) or not await capture_checkpoint("04-repaid","Overview"):
 		get_tree().quit(1)
 		return
+	playthrough_id="strategic-growth"
+	if not reset_playthrough("","Relaxed"):
+		get_tree().quit(1)
+		return
+	sim.strategy.activate(sim)
+	sim.market_economy.activate(sim)
+	if not PlaythroughRoutes.build_to(sim,{"server":2,"database":2,"network":2,"cooler":2}) or not sim.strategy.choose_profile(sim,1):
+		get_tree().quit(1)
+		return
+	map_view.heat_view=true
+	if not await capture_checkpoint("01-layout","Strategy"):
+		get_tree().quit(1)
+		return
+	map_view.heat_view=false
+	if not sim.hire_staff() or not sim.strategy.train(sim,int(sim.staff.back().id)):
+		get_tree().quit(1)
+		return
+	if not await capture_checkpoint("02-training","Team"):
+		get_tree().quit(1)
+		return
+	while sim.day<4 and sim.cash>=0:
+		sim.tick()
+	if not sim.strategy.pending or not await capture_checkpoint("03-story","Strategy"):
+		get_tree().quit(1)
+		return
+	if not sim.strategy.choose_story(sim,1):
+		get_tree().quit(1)
+		return
+	while sim.strategy.active_story>=0 and sim.cash>=0:
+		sim.tick()
+	if not await capture_checkpoint("04-outcome","Strategy"):
+		get_tree().quit(1)
+		return
 	var manifest := FileAccess.open("res://build/playthrough/manifest.json",FileAccess.WRITE)
 	if manifest==null:
 		get_tree().quit(1)
@@ -2900,7 +2936,7 @@ func capture_benchmark() -> void:
 			last=now
 		var elapsed_seconds: float=float(last-start)/1000000.0
 		frame_times.sort()
-		var row := {"quality":quality,"frames":frame_times.size(),"fps":float(frame_times.size())/maxf(0.001,elapsed_seconds),"p95_ms":frame_times[clampi(ceili(frame_times.size()*0.95)-1,0,frame_times.size()-1)],"map_redraws":map_view.redraw_count-initial_draws,"elapsed_seconds":elapsed_seconds,"viewport":str(get_viewport_rect().size),"static_memory_bytes":Performance.get_monitor(Performance.MEMORY_STATIC)}
+		var row := {"quality":quality,"frames":frame_times.size(),"fps":float(frame_times.size())/maxf(0.001,elapsed_seconds),"p95_ms":frame_times[clampi(ceili(frame_times.size()*0.95)-1,0,frame_times.size()-1)],"map_redraws":map_view.redraw_count-initial_draws,"elapsed_seconds":elapsed_seconds,"viewport":str(get_viewport_rect().size),"window_size":str(get_window().size),"static_memory_bytes":Performance.get_monitor(Performance.MEMORY_STATIC)}
 		rows.append(row)
 		if not hud_fits():
 			push_error("Benchmark HUD outside viewport")
