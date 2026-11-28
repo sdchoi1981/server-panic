@@ -113,6 +113,7 @@ var enterprise_panel: VBoxContainer
 var enterprise_summary: Label
 var enterprise_plans: Dictionary = {}
 var enterprise_regions: Dictionary = {}
+var enterprise_build_buttons: Dictionary = {}
 var enterprise_routing: Button
 var enterprise_hr: Button
 var enterprise_shifts: Button
@@ -1177,7 +1178,11 @@ func refresh_staff() -> void:
 		role.add_theme_color_override("font_hover_color",INK)
 		role.add_theme_color_override("font_pressed_color",INK)
 		row.add_child(role)
-		row.add_child(label("$%d/d" % (70+int(worker.skill)*25),12,MUTED))
+		row.add_child(label("$%d/d" % sim.staff_salary(worker),12,MUTED))
+		var rank: int = int(worker.get("rank",0))
+		var promotion := action(t("Promote") + "  R%d · $%d" % [rank+1,800+rank*600],func(): sim.promote_staff(id); refresh.call_deferred())
+		promotion.disabled = not sim.can_promote(worker)
+		entry.add_child(promotion)
 
 func setup_tech(parent: VBoxContainer) -> void:
 	tech_panel = VBoxContainer.new()
@@ -1987,6 +1992,9 @@ func setup_enterprise(parent: VBoxContainer) -> void:
 		var btn := action("",func(): sim.buy_region(id); refresh())
 		enterprise_panel.add_child(btn)
 		enterprise_regions[region] = btn
+		var build_btn := action("Regional floor plan",func(): show_region_builder(id))
+		enterprise_panel.add_child(build_btn)
+		enterprise_build_buttons[region] = build_btn
 	enterprise_routing = action("",func(): sim.enterprise.routing = "Disaster recovery" if sim.enterprise.routing=="Active-active" else "Active-active"; refresh())
 	enterprise_panel.add_child(enterprise_routing)
 	enterprise_panel.add_child(label("Workforce policies",17,BLUE))
@@ -2006,7 +2014,9 @@ func refresh_enterprise() -> void:
 	enterprise_summary.text = t("Cloud revenue $%d · Costs $%d\nService SLA %.1f%% · Market share %.1f%%\nGPU online %d · Remote RPS %d\nFatigue %.0f%% · Morale %.0f%%") % [e.last_revenue,e.last_cost,e.last_sla,e.share,int(online.get("gpu",0)),roundi(e.site_capacity()),e.fatigue,e.morale]
 	if e.remote_days>0:
 		enterprise_summary.text += "\n"+t(str(e.remote_event))+" / "+t(str(e.remote_incident))+" · "+str(e.remote_days)
-	enterprise_summary.text += "\nNimbus %.1f%% · Atlas %.1f%% · Orion %.1f%%" % [e.rival_share(0),e.rival_share(1),e.rival_share(2)]
+	for i in range(Enterprise.RIVALS.size()):
+		var firm: Dictionary = e.rival_firms[i]
+		enterprise_summary.text += "\n%s %.1f%% · %d RPS · $%.2f" % [Enterprise.RIVALS[i],e.rival_share(i),int(firm.capacity),float(firm.price)]
 	for key in enterprise_plans:
 		var picker: OptionButton = enterprise_plans[key]
 		picker.select(int(e.plans.get(key,0)))
@@ -2014,9 +2024,69 @@ func refresh_enterprise() -> void:
 		var btn: Button = enterprise_regions[region]
 		btn.text = "%s  L%d  /  $%d" % [t(str(region)),int(e.sites.get(region,0)),e.site_cost(str(region))]
 		btn.disabled = not e.can_expand(str(region)) or sim.cash<e.site_cost(str(region))
+		enterprise_build_buttons[region].disabled = not e.sites.has(region)
 	enterprise_routing.text = t(str(e.routing))
 	enterprise_hr.text = t("Workforce management")+": "+t("ON" if e.hr_enabled else "Off")
 	enterprise_shifts.text = t("Shift rotation")+": "+t("ON" if e.shifts else "Off")
 	enterprise_benefits.text = t("Staff benefits")+": "+t("ON" if e.benefits else "Off")
 	enterprise_shifts.disabled = not e.hr_enabled
 	enterprise_benefits.disabled = not e.hr_enabled
+
+func show_region_builder(region: String) -> void:
+	if not sim.enterprise.sites.has(region):
+		return
+	running = false
+	var dialog := AcceptDialog.new()
+	dialog.title = t(region)+" / "+t("Regional floor plan")
+	dialog.ok_button_text = t("Close")
+	add_child(dialog)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",8)
+	dialog.add_child(column)
+	var summary := label("",14,INK)
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(summary)
+	var picker := OptionButton.new()
+	style_option(picker)
+	var keys: Array = Enterprise.MODULES.keys()
+	for key in keys:
+		picker.add_item(t(str(Enterprise.MODULES[key].name))+"  $%d" % int(Enterprise.MODULES[key].cost))
+	picker.add_item(t("Sell equipment"))
+	column.add_child(picker)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	column.add_child(grid)
+	var cells: Array[Button] = []
+	var count: int = sim.enterprise.region_slots(region)
+	var update := func():
+		var info: Dictionary = sim.enterprise.region_stats(region)
+		summary.text = t("Regional RPS %d · Cash $%d\nPower %d / %d W · Cooling %d / %d W") % [roundi(info.capacity),sim.cash,int(info.power),int(info.supply),int(info.heat),int(info.cooling)]
+		var layout: Dictionary = sim.enterprise.site_layouts.get(region,{})
+		for i in range(cells.size()):
+			var key: String = str(layout.get(str(i),""))
+			var btn: Button = cells[i]
+			btn.text = t("Empty slot") if key.is_empty() else t(str(Enterprise.MODULES[key].name))
+			btn.icon = null if key.is_empty() else ConstructionMap.equipment_art(key)
+			btn.disabled = (key.is_empty() and picker.selected==keys.size()) or (not key.is_empty() and picker.selected!=keys.size())
+	for i in range(count):
+		var cell: int = i
+		var btn := action("",func():
+			if picker.selected==keys.size():
+				sim.sell_region_module(region,cell)
+			else:
+				sim.build_region_module(region,cell,str(keys[picker.selected]))
+			update.call()
+			refresh())
+		btn.custom_minimum_size = Vector2(120,72)
+		btn.expand_icon = true
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		btn.add_theme_constant_override("icon_max_width",44)
+		btn.add_theme_font_size_override("font_size",12)
+		grid.add_child(btn)
+		cells.append(btn)
+	picker.item_selected.connect(func(_index: int): update.call())
+	update.call()
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(560,mini(700,220+ceili(count/4.0)*78)))

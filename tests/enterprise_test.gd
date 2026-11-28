@@ -68,5 +68,28 @@ func _initialize() -> void:
 	var failover: Dictionary = dr.enterprise.tick(dr,dr.online_counts())
 	if not check(failover.revenue>idle.revenue,"DR activates spare region during outage"):
 		return
+	var regional = Simulation.new()
+	regional.cash = 80000
+	regional.buy_region("Europe")
+	regional.buy_region("Asia Pacific")
+	if not check(regional.build_region_module("Europe",0,"server") and not regional.build_region_module("Europe",0,"gpu") and regional.build_region_module("Asia Pacific",0,"gpu"),"independent regional layouts and occupancy"):
+		return
+	if not check(regional.enterprise.region_stats("Europe").capacity==2700.0 and regional.enterprise.region_stats("Asia Pacific").gpu>0,"regional module capacity"):
+		return
+	var sale_cash: int = regional.cash
+	if not check(regional.sell_region_module("Europe",0) and regional.cash==sale_cash+1080 and regional.enterprise.region_stats("Europe").capacity==1800.0,"regional sale"):
+		return
+	regional.hire_staff()
+	regional.staff[0].skill = 2
+	var original_salary: int = regional.payroll()
+	if not check(regional.promote_staff(int(regional.staff[0].id)) and regional.payroll()==original_salary+55 and regional.staff_skill("Operations")==3,"individual promotion"):
+		return
+	var region_copy = Simulation.new()
+	if not check(region_copy.restore(regional.snapshot()) and region_copy.enterprise.site_layouts==regional.enterprise.site_layouts and region_copy.staff[0].rank==1,"regional and promotion persistence"):
+		return
+	var old_firm: Dictionary = regional.enterprise.rival_firms[0].duplicate()
+	regional.enterprise.simulate_rivals(regional)
+	if not check(regional.enterprise.rival_firms[0]!=old_firm,"rival business decisions"):
+		return
 	print("Enterprise equipment, revenue, routing, workforce, market and migration checks passed.")
 	quit(0)

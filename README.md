@@ -27,3 +27,7 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 - Opt-in workforce policies affect fatigue, morale and costs. Market share uses service volume, reputation and availability; three rival shares are a simplified distribution, not independently simulated companies. Legacy campaign goals and local capacity remain unchanged. Save v11 accepts older saves. Regions are capacity investments, not separate editable construction maps.
 
 - RC16 CI adds enterprise-specific tests and one additional runtime screenshot (39 capture cases total). Rival weights evolve with simulated market changes; the competitors remain aggregate market actors rather than fully modeled companies.
+
+### RC16 expanded enterprise systems
+- Every purchased region has a separate 8/16/24-slot modular construction floor plan with local power/cooling constraints, equipment sales, and compute/GPU/storage/database capacity. Base facility capacity remains compatible with older saves. Regional grids are simplified modular layouts, not copies of the main isometric campus.
+- Rival firms maintain cash, capacity, price, quality and profit and independently invest or change prices. Employees can be promoted individually at skill levels 2 and 3, increasing payroll and role effectiveness. Regional fire and insider breach may impose losses; UPS/firewall modules reduce duration and expense. Save compatibility retained with optional v11 fields.

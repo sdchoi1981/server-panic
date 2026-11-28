@@ -692,14 +692,14 @@ func spread_infection(online: Dictionary) -> void:
 func payroll() -> int:
 	var total := 0
 	for worker in staff:
-		total += 70 + int(worker.skill)*25
+		total += staff_salary(worker)
 	return total
 
 func staff_skill(role: String) -> int:
 	var total := 0
 	for worker in staff:
 		if worker.role == role:
-			total += int(worker.skill)
+			total += int(worker.skill)+int(worker.get("rank",0))
 	return total
 
 func hire_staff() -> bool:
@@ -708,7 +708,7 @@ func hire_staff() -> bool:
 	cash -= 600
 	var id := next_staff_id
 	next_staff_id += 1
-	staff.append({"id":id,"name":STAFF_NAMES[(id-1)%STAFF_NAMES.size()],"role":"Operations","skill":1,"xp":0})
+	staff.append({"id":id,"name":STAFF_NAMES[(id-1)%STAFF_NAMES.size()],"role":"Operations","skill":1,"xp":0,"rank":0})
 	log_event("Hired %s." % staff.back().name)
 	return true
 
@@ -978,7 +978,7 @@ func restore(data: Dictionary) -> bool:
 					duplicate = true
 			if duplicate:
 				continue
-			staff.append({"id":id,"name":str(worker.get("name","Employee")).left(24),"role":role,"skill":clampi(int(worker.get("skill",1)),1,3),"xp":clampi(int(worker.get("xp",0)),0,5)})
+			staff.append({"id":id,"name":str(worker.get("name","Employee")).left(24),"role":role,"skill":clampi(int(worker.get("skill",1)),1,3),"xp":clampi(int(worker.get("xp",0)),0,5),"rank":clampi(int(worker.get("rank",0)),0,2)})
 			next_staff_id = maxi(next_staff_id,id+1)
 	next_staff_id = maxi(next_staff_id,int(data.get("next_staff_id",1)))
 	automation = bool(data.get("automation",false))
@@ -1143,4 +1143,34 @@ func buy_region(region: String) -> bool:
 	cash -= enterprise.site_cost(region)
 	enterprise.expand_site(region)
 	log_event("Regional capacity expanded: "+region)
+	return true
+
+func staff_salary(worker: Dictionary) -> int:
+	return 70+int(worker.skill)*25+int(worker.get("rank",0))*55
+
+func can_promote(worker: Dictionary) -> bool:
+	return int(worker.skill)>=2+int(worker.get("rank",0)) and int(worker.get("rank",0))<2 and cash>=800+int(worker.get("rank",0))*600
+
+func promote_staff(id: int) -> bool:
+	for worker in staff:
+		if int(worker.id)==id and can_promote(worker):
+			cash -= 800+int(worker.get("rank",0))*600
+			worker.rank = int(worker.get("rank",0))+1
+			log_event("Employee promoted: "+str(worker.name))
+			return true
+	return false
+
+func build_region_module(region: String, cell: int, key: String) -> bool:
+	if not enterprise.can_place(region,cell,key) or cash<int(Enterprise.MODULES[key].cost):
+		return false
+	if not enterprise.place(region,cell,key):
+		return false
+	cash -= int(Enterprise.MODULES[key].cost)
+	return true
+
+func sell_region_module(region: String, cell: int) -> bool:
+	var key: String = enterprise.remove(region,cell)
+	if key.is_empty():
+		return false
+	cash += floori(float(Enterprise.MODULES[key].cost)*0.6)
 	return true

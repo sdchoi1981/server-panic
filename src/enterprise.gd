@@ -12,6 +12,23 @@ const SERVICES = {
 }
 const REGIONS = ["Europe","Asia Pacific","North America"]
 const RIVALS = ["Nimbus","Atlas Cloud","Orion Systems"]
+const MODULES = {
+	"server":{"name":"Compute rack","cost":1800,"upkeep":85,"compute":900,"power":1800,"heat":1600,"supply":0,"cooling":0},
+	"gpu":{"name":"GPU rack","cost":4800,"upkeep":230,"compute":0,"power":3200,"heat":3000,"supply":0,"cooling":0},
+	"storage":{"name":"Storage array","cost":2800,"upkeep":85,"compute":0,"power":1100,"heat":1000,"supply":0,"cooling":0},
+	"database":{"name":"Database","cost":2200,"upkeep":100,"compute":0,"power":1400,"heat":1300,"supply":0,"cooling":0},
+	"generator":{"name":"Generator","cost":2800,"upkeep":110,"compute":0,"power":0,"heat":0,"supply":6000,"cooling":0},
+	"liquid":{"name":"Liquid cooling","cost":3200,"upkeep":100,"compute":0,"power":500,"heat":0,"supply":0,"cooling":9000},
+	"firewall":{"name":"Firewall / WAF","cost":1700,"upkeep":90,"compute":0,"power":450,"heat":400,"supply":0,"cooling":0},
+	"ups":{"name":"UPS","cost":1600,"upkeep":40,"compute":0,"power":100,"heat":100,"supply":0,"cooling":0}
+}
+var site_layouts: Dictionary = {}
+var rival_firms: Array = [
+	{"cash":24000,"capacity":5400,"price":1.0,"quality":98.0,"profit":0},
+	{"cash":18000,"capacity":4200,"price":0.85,"quality":96.0,"profit":0},
+	{"cash":20000,"capacity":3500,"price":1.25,"quality":99.0,"profit":0}
+]
+var regional_loss: int = 0
 var plans: Dictionary = {}
 var sites: Dictionary = {}
 var routing: String = "Active-active"
@@ -52,13 +69,15 @@ func expand_site(region: String) -> bool:
 	if not can_expand(region):
 		return false
 	sites[region] = int(sites.get(region,0))+1
+	if not site_layouts.has(region):
+		site_layouts[region] = {}
 	return true
 
 func site_capacity(exclude: String = "") -> float:
 	var total := 0.0
 	for region in sites:
 		if region!=exclude:
-			total += int(sites[region])*1800.0
+			total += region_stats(str(region)).capacity
 	return total
 
 func hr_day(staff_count: int) -> void:
@@ -81,24 +100,36 @@ func tick(model, online: Dictionary) -> Dictionary:
 		var names: Array = sites.keys()
 		names.sort()
 		remote_incident = str(names[model.rng.randi_range(0,names.size()-1)])
-		remote_event = ["Network outage","Cooling failure","Regional disaster"][model.rng.randi_range(0,2)]
-		remote_days = 2
+		remote_event = ["Network outage","Cooling failure","Regional disaster","Facility fire","Insider breach"][model.rng.randi_range(0,4)]
+		var protection: Dictionary = region_stats(remote_incident)
+		remote_days = 1 if (remote_event=="Facility fire" and int(protection.ups)>0) or (remote_event=="Insider breach" and int(protection.firewall)>0) else 2
+		regional_loss = 1800 if remote_event in ["Facility fire","Insider breach"] and remote_days==2 else 250
 		model.log_event("Regional incident: "+remote_incident+" / "+remote_event)
 	var local_free: float = maxf(0.0,model.capacity()-model.traffic)
 	# Remote sites supply a shared service pool; DR is only brought online during an outage.
 	var outage: bool = remote_days>0 or model.incident_days>0
-	var remote_free: float = site_capacity(remote_incident if remote_days>0 else "")
+	var excluded: String = remote_incident if remote_days>0 else ""
+	var remote_free: float = site_capacity(excluded)
 	if routing=="Disaster recovery" and not outage:
 		remote_free = 0.0
 	var shared: float = local_free+remote_free
+	var remote_enabled: bool = routing!="Disaster recovery" or outage
 	var gpu_free: float = int(online.get("gpu",0))*1200.0*model.power_factor()*model.thermal_factor()
 	var storage_free: float = int(online.get("storage",0))*900.0
 	var db_free: float = int(online.get("database",0))*500.0
+	if remote_enabled:
+		for region in sites:
+			if region!=excluded:
+				var rs: Dictionary = region_stats(str(region))
+				gpu_free += float(rs.gpu)
+				storage_free += float(rs.storage)
+				db_free += float(rs.db)
 	var workload_factor: float = clampf(1.0-fatigue*0.002+(morale-80.0)*0.002,0.65,1.04) if hr_enabled else 1.0
 	var revenue := 0
-	var cost := hr_cost(model.staff.size())
+	var cost := hr_cost(model.staff.size())+regional_loss
+	regional_loss = 0
 	for region in sites:
-		cost += int(sites[region])*360
+		cost += int(sites[region])*360+int(region_stats(str(region)).upkeep)
 	var served := 0.0
 	var total_demand := 0.0
 	for key in SERVICES:
@@ -108,7 +139,8 @@ func tick(model, online: Dictionary) -> Dictionary:
 		var tier: int = int(plans[key])
 		var price_factor: float = [0.0,0.8,1.0,1.35][tier]
 		var demand_factor: float = [0.0,1.25,1.0,0.70][tier]
-		var requested: float = float(item.units)*demand_factor*(0.7+model.reputation/150.0)
+		var price_pressure: float = clampf(1.0+(average_rival_price()-1.0)*0.35,0.8,1.15)
+		var requested: float = float(item.units)*demand_factor*(0.7+model.reputation/150.0)*price_pressure
 		var available: float = shared*workload_factor
 		if key in ["training","inference","rental"]:
 			available = minf(available,gpu_free)
@@ -135,8 +167,7 @@ func tick(model, online: Dictionary) -> Dictionary:
 	last_served = roundi(served)
 	var target: float = minf(75.0,served/90.0+float(sites.size())*3.0)*last_sla/100.0
 	share = lerpf(share,target,0.18)
-	for i in range(rival_weights.size()):
-		rival_weights[i] = clampf(float(rival_weights[i])+model.rng.randf_range(-1.4,1.4),10.0,65.0)
+	simulate_rivals(model)
 	last_revenue = revenue
 	last_cost = cost
 	if remote_days>0:
@@ -147,7 +178,7 @@ func tick(model, online: Dictionary) -> Dictionary:
 	return {"revenue":revenue,"cost":cost}
 
 func snapshot() -> Dictionary:
-	return {"plans":plans.duplicate(),"sites":sites.duplicate(),"routing":routing,"remote_incident":remote_incident,"remote_days":remote_days,"remote_event":remote_event,"share":share,"rival_weights":rival_weights.duplicate(),"last_revenue":last_revenue,"last_cost":last_cost,"last_sla":last_sla,"last_served":last_served,"hr_enabled":hr_enabled,"benefits":benefits,"shifts":shifts,"fatigue":fatigue,"morale":morale}
+	return {"plans":plans.duplicate(),"sites":sites.duplicate(),"site_layouts":site_layouts.duplicate(true),"rival_firms":rival_firms.duplicate(true),"regional_loss":regional_loss,"routing":routing,"remote_incident":remote_incident,"remote_days":remote_days,"remote_event":remote_event,"share":share,"rival_weights":rival_weights.duplicate(),"last_revenue":last_revenue,"last_cost":last_cost,"last_sla":last_sla,"last_served":last_served,"hr_enabled":hr_enabled,"benefits":benefits,"shifts":shifts,"fatigue":fatigue,"morale":morale}
 
 func restore(data) -> void:
 	if not data is Dictionary:
@@ -162,6 +193,21 @@ func restore(data) -> void:
 		for key in regions:
 			if key in REGIONS and int(regions[key])>0:
 				sites[key] = clampi(int(regions[key]),1,3)
+	var layouts = data.get("site_layouts",{})
+	for region in sites:
+		site_layouts[region] = {}
+		if layouts is Dictionary and layouts.get(region,{}) is Dictionary:
+			for cell in layouts.get(region,{}):
+				var pos: String = str(cell)
+				var item: String = str(layouts[region][cell])
+				if pos.is_valid_int() and str(int(pos))==pos and int(pos)>=0 and int(pos)<region_slots(str(region)) and MODULES.has(item):
+					site_layouts[region][pos] = item
+	var firms = data.get("rival_firms",[])
+	if firms is Array and firms.size()==3:
+		for i in range(3):
+			if firms[i] is Dictionary:
+				rival_firms[i] = {"cash":clampi(int(firms[i].get("cash",20000)),0,100000000),"capacity":clampi(int(firms[i].get("capacity",4000)),1800,50000),"price":clampf(float(firms[i].get("price",1.0)),0.7,1.4),"quality":clampf(float(firms[i].get("quality",98)),85,100),"profit":int(firms[i].get("profit",0))}
+	regional_loss = clampi(int(data.get("regional_loss",0)),0,1800)
 	routing = str(data.get("routing","Active-active"))
 	if not routing in ["Active-active","Disaster recovery"]:
 		routing = "Active-active"
@@ -188,3 +234,76 @@ func restore(data) -> void:
 func rival_share(index: int) -> float:
 	var total: float = float(rival_weights[0])+float(rival_weights[1])+float(rival_weights[2])
 	return (100.0-share)*float(rival_weights[clampi(index,0,2)])/maxf(1.0,total)
+
+# Each region owns a separate modular floor plan. The purchased facility provides
+# base infrastructure; optional modules draw from its own power and cooling.
+func region_slots(region: String) -> int:
+	return int(sites.get(region,0))*8
+
+func region_stats(region: String) -> Dictionary:
+	var level: int = int(sites.get(region,0))
+	var result: Dictionary = {"capacity":0.0,"gpu":0.0,"storage":0.0,"db":0.0,"power":0,"supply":level*8000,"heat":0,"cooling":level*6000,"upkeep":0,"ups":0,"firewall":0}
+	var compute: float = 0.0
+	var layout: Dictionary = site_layouts.get(region,{})
+	for cell in layout:
+		var key: String = str(layout[cell])
+		var item: Dictionary = MODULES[key]
+		result.power += int(item.power)
+		result.supply += int(item.supply)
+		result.heat += int(item.heat)
+		result.cooling += int(item.cooling)
+		result.upkeep += int(item.upkeep)
+		compute += float(item.compute)
+		match key:
+			"gpu": result.gpu += 1200.0
+			"storage": result.storage += 900.0
+			"database": result.db += 500.0
+			"ups": result.ups += 1
+			"firewall": result.firewall += 1
+	var factor: float = minf(1.0,minf(float(result.supply)/maxf(1.0,float(result.power)),float(result.cooling)/maxf(1.0,float(result.heat))))
+	result.capacity = level*1800.0+compute*factor
+	result.gpu *= factor
+	result.storage *= factor
+	result.db *= factor
+	return result
+
+func can_place(region: String, cell: int, key: String) -> bool:
+	return sites.has(region) and cell>=0 and cell<region_slots(region) and MODULES.has(key) and not site_layouts.get(region,{}).has(str(cell))
+
+func place(region: String, cell: int, key: String) -> bool:
+	if not can_place(region,cell,key):
+		return false
+	site_layouts[region][str(cell)] = key
+	return true
+
+func remove(region: String, cell: int) -> String:
+	if not site_layouts.has(region) or not site_layouts[region].has(str(cell)):
+		return ""
+	var key: String = str(site_layouts[region][str(cell)])
+	site_layouts[region].erase(str(cell))
+	return key
+
+func average_rival_price() -> float:
+	var sum := 0.0
+	for firm in rival_firms:
+		sum += float(firm.price)
+	return sum/3.0
+
+func simulate_rivals(model) -> void:
+	for i in range(rival_firms.size()):
+		var firm: Dictionary = rival_firms[i]
+		var demand: float = 1800.0+rival_share(i)*85.0+float(model.day)*5.0
+		var sold: float = minf(float(firm.capacity),demand/float(firm.price))
+		firm.profit = roundi(sold*float(firm.price)*0.7-float(firm.capacity)*0.23)
+		firm.cash = clampi(int(firm.cash)+int(firm.profit),0,100000000)
+		if int(firm.cash)>=12000 and sold>float(firm.capacity)*0.85 and int(firm.capacity)<50000:
+			firm.cash -= 8000
+			firm.capacity = mini(50000,int(firm.capacity)+1800)
+		elif sold<float(firm.capacity)*0.6:
+			firm.price = clampf(float(firm.price)-0.03,0.7,1.4)
+		elif sold>=float(firm.capacity)*0.95:
+			firm.price = clampf(float(firm.price)+0.02,0.7,1.4)
+		if int(firm.cash)>=6000 and float(firm.quality)<98.5:
+			firm.cash -= 2500
+			firm.quality = minf(100.0,float(firm.quality)+1.0)
+		rival_weights[i] = clampf(sold/100.0*float(firm.quality)/100.0,10.0,65.0)

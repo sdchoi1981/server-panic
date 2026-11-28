@@ -1,6 +1,12 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Regional floor plan": ["지역별 건설 맵","地域別フロア","区域建设布局"],
+ "Regional RPS %d · Cash $%d\nPower %d / %d W · Cooling %d / %d W": ["지역 RPS %d · 자금 $%d\n전력 %d / %d W · 냉각 %d / %d W","地域 RPS %d · 資金 $%d\n電力 %d / %d W · 冷却 %d / %d W","区域 RPS %d · 资金 $%d\n电力 %d / %d W · 冷却 %d / %d W"],
+ "Empty slot": ["빈 공간","空きスロット","空闲位置"],
+ "Promote": ["승진","昇進","晋升"],
+ "Facility fire": ["시설 화재","施設火災","设施火灾"],
+ "Insider breach": ["내부자 정보 유출","内部情報漏洩","内部人员泄露"],
  "Enterprise": ["기업 경영","企業経営","企业经营"],
  "AI": ["AI","AI","AI"],
  "GPU rack": ["GPU 랙","GPUラック","GPU机架"],
