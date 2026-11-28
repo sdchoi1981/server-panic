@@ -16,6 +16,8 @@ var heat_view := false
 var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
 var message: String = "Select equipment, then click an empty tile."
+const STUDIO_ART = preload("res://assets/art/studio_equipment.svg")
+const STUDIO_KEYS = ["server","database","cache","network","firewall","ddos","backup","security","router","switch","balancer","ups","generator","cooler","ids","ips","siem"]
 const ART = preload("res://assets/art/equipment.svg")
 const CYBER_ART = preload("res://assets/art/cyber.svg")
 const CYBER_KEYS = ["ids","ips","siem"]
@@ -47,10 +49,10 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 static func equipment_art(key: String) -> AtlasTexture:
-	var idx: int = CYBER_KEYS.find(key) if key in CYBER_KEYS else (EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key)))
+	var idx: int = maxi(0,STUDIO_KEYS.find(key))
 	var texture := AtlasTexture.new()
-	texture.atlas = CYBER_ART if key in CYBER_KEYS else (EXTRA_ART if key in EXTRA_KEYS else ART)
-	texture.region = Rect2((idx % 4) * 128, floori(idx / 4.0) * 128, 128, 128)
+	texture.atlas = STUDIO_ART
+	texture.region = Rect2((idx % 5)*256,floori(idx/5.0)*256,256,256)
 	return texture
 
 func show_effect(cell: Vector2i, caption: String, color: Color) -> void:
@@ -268,6 +270,7 @@ func _draw() -> void:
 			if floori(pos.x+pos.y+0.5) == depth:
 				draw_staff(project_cell(pos.x+0.5,pos.y+0.5), tile, route_index)
 	draw_desk(project_cell(float(n)+0.32,float(n)-0.95),tile)
+	draw_break_corner(project_cell(float(n)-0.8,float(n)+0.42),tile)
 	draw_sleeping_cat(project_cell(float(n)-0.5,float(n)+0.26),tile.x)
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
 		var p := project_cell(hover.x+0.5,hover.y+0.5)
@@ -293,9 +296,8 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 	var side := tile.x*1.95
 	var target := Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side)
 	draw_soft_shadow(p+Vector2(tile.x*0.10,tile.y*0.12),tile.x*0.67,tile.y*0.46)
-	var idx: int = CYBER_KEYS.find(key) if key in CYBER_KEYS else (EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key)))
-	var region := Rect2((idx % 4)*128,floori(idx/4.0)*128,128,128)
-	draw_texture_rect_region(CYBER_ART if key in CYBER_KEYS else (EXTRA_ART if key in EXTRA_KEYS else ART),target,region)
+	var sprite := equipment_art(key)
+	draw_texture_rect(sprite,target,false)
 	if key == "server" and fposmod(phase+index*0.17,1.0)<0.65:
 		var led := target.position+Vector2(side*35.0/128.0,side*52.0/128.0)
 		draw_circle(led,maxf(1.6,side*0.022),Color("#ff7581") if model.uptime<85.0 else Color("#b9ffe5"))
@@ -366,7 +368,7 @@ func draw_plant(p: Vector2, scale_value: float) -> void:
 	draw_circle(p+Vector2(r*0.55,-r*1.5),r*0.7,Color("#76d69b"))
 
 func update_staff_routes(n: int) -> void:
-	var signature: int = hash(model.layout) + n*100
+	var signature: int = hash(model.layout) + n*100 + model.staff.size()*100000
 	if signature == last_layout_hash:
 		return
 	last_layout_hash = signature
@@ -383,9 +385,9 @@ func update_staff_routes(n: int) -> void:
 				route.append(cell)
 		if route.size() >= 2:
 			staff_routes.append(route)
-		if staff_routes.size() >= 2:
+		if staff_routes.size() >= maxi(2,model.staff.size()):
 			break
-	while staff_routes.size()>2:
+	while staff_routes.size()>maxi(2,model.staff.size()):
 		staff_routes.pop_back()
 
 func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
@@ -397,6 +399,10 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
 	draw_circle(q+Vector2(-u*0.33,-u*0.18+stride),u*0.25,Color("#304c69"))
 	draw_circle(q+Vector2(u*0.33,-u*0.18-stride),u*0.25,Color("#304c69"))
 	var shirt := Color("#329dca") if idx%2==0 else Color("#b088df")
+	var role := "Operations"
+	if idx < model.staff.size():
+		role = str(model.staff[idx].role)
+		shirt = Color("#4bb4a4") if role=="Operations" else (Color("#8273cc") if role=="Security" else Color("#e7a75f"))
 	draw_circle(q+Vector2(0,-u*0.72),u*0.69,Color("#456276"))
 	draw_circle(q+Vector2(0,-u*0.78),u*0.63,shirt)
 	draw_circle(q+Vector2(-u*0.7,-u*0.73+stride),u*0.2,Color("#ffcfaa"))
@@ -417,6 +423,12 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
 	draw_arc(head-Vector2(0,u*0.52),u*0.52,3.4,5.3,12,Color("#ffe8a2"),2.0,true)
 	draw_line(head+Vector2(-u*0.8,-u*0.25),head+Vector2(u*0.8,-u*0.25),Color("#db9a29"),maxf(2.0,u*0.16),true)
 	draw_circle(head+Vector2(-u*0.18,-u*0.62),u*0.13,Color("#fff1ae"))
+	if idx < model.staff.size():
+		var font := ThemeDB.fallback_font
+		var name_text: String = str(model.staff[idx].name)
+		var width := font.get_string_size(name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
+		draw_string_outline(font,p+Vector2(-width/2.0,12),name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,Color.WHITE)
+		draw_string(font,p+Vector2(-width/2.0,12),name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#31506b"))
 
 func draw_warning(p: Vector2, scale_value: float) -> void:
 	var r := maxf(6.0,scale_value*0.22)
@@ -511,10 +523,10 @@ func draw_soft_shadow(p: Vector2, rx: float, ry: float) -> void:
 
 func draw_landscape() -> void:
 	# Calm studio lighting, with a brighter center behind the miniature.
-	for i in range(24):
-		var t := float(i)/23.0
-		var shade := Color("#dbeee2").lerp(Color("#9bbfb4"),t)
-		draw_rect(Rect2(0,size.y*t,size.x,size.y/24.0+1.0),shade)
+	for i in range(48):
+		var t := float(i)/48.0
+		var shade := Color("#eaf3ef").lerp(Color("#abc9c3"),t)
+		draw_rect(Rect2(0,floorf(size.y*t),size.x,ceilf(size.y/48.0)+1.0),shade)
 	for y in range(12,int(size.y),32):
 		for x in range(12,int(size.x),32):
 			draw_circle(Vector2(x,y),0.9,Color("#ffffff40"))
@@ -523,3 +535,13 @@ func draw_landscape() -> void:
 	var font := ThemeDB.fallback_font
 	var left := Vector2(14,size.y-17)
 	draw_string(font,left,"CABLES  •  SERVICE FLOOR  •  UTILITIES",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#436e72"))
+
+func draw_break_corner(p: Vector2, tile: Vector2) -> void:
+	var u := tile.x*0.23
+	draw_soft_shadow(p,u*1.6,u*0.7)
+	poly([p+Vector2(-u,-u*0.2),p+Vector2(0,-u*0.7),p+Vector2(u,-u*0.2),p+Vector2(0,u*0.3)],Color("#f2c98b"))
+	poly([p+Vector2(-u,-u*0.2),p+Vector2(0,u*0.3),p+Vector2(0,u*0.8),p+Vector2(-u,u*0.3)],Color("#bd9367"))
+	poly([p+Vector2(0,u*0.3),p+Vector2(u,-u*0.2),p+Vector2(u,u*0.3),p+Vector2(0,u*0.8)],Color("#a47c58"))
+	draw_circle(p+Vector2(-u*0.25,-u*0.38),u*0.24,Color("#ffffff"))
+	draw_circle(p+Vector2(-u*0.25,-u*0.38),u*0.14,Color("#906447"))
+	draw_circle(p+Vector2(u*0.35,-u*0.12),u*0.22,Color("#d5f1dd"))

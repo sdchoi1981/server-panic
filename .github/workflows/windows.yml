@@ -61,6 +61,10 @@ jobs:
           test -s build/DataCenterTycoon-Title.png
           timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-ransomware
           test -s build/DataCenterTycoon-Ransomware.png
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-team
+          test -s build/DataCenterTycoon-Team.png
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-lab
+          test -s build/DataCenterTycoon-Lab.png
       - uses: actions/upload-artifact@v4
         with:
           name: DataCenterTycoon-Windows

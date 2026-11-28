@@ -47,6 +47,17 @@ var cyber_stage: int = 0
 var research_level: int = 0
 var last_response_day: int = -1
 var response_guard: int = 0
+var staff: Array = []
+var next_staff_id: int = 1
+var automation: bool = false
+var tech: Dictionary = {"compute":0,"efficiency":0,"cooling":0}
+var research_job: String = ""
+var research_progress: int = 0
+var wear: float = 0.0
+var last_auto_day: int = -1
+const ROLES = ["Operations","Security","Research"]
+const STAFF_NAMES = ["Mina","Oliver","Hana","Leo","Sora","Finn","Nari","Theo"]
+const MAX_STAFF = 8
 const CYBER_EVENTS = ["DDoS","Data breach","Ransomware"]
 const NETWORK_KEYS = ["server", "database", "cache", "network", "firewall", "ddos", "backup", "router", "switch", "balancer", "ids", "ips", "siem"]
 const TRANSIT_KEYS = ["network", "router", "switch", "balancer", "firewall", "ddos", "ips"]
@@ -160,7 +171,7 @@ func online_counts() -> Dictionary:
 
 func network_capacity() -> float:
 	var online := online_counts()
-	var compute: float = online.server * 850.0
+	var compute: float = online.server * 850.0 * (1.0 + int(tech.compute)*0.20)
 	var database: float = online.database * 900.0 * (1.0 + online.cache * 0.22)
 	var network: float = online.network * 1200.0
 	return minf(compute, minf(database, network))
@@ -169,7 +180,7 @@ func power_draw() -> float:
 	var total := 0.0
 	for key in EQUIPMENT:
 		total += float(equipment[key]) * float(WATTS[key])
-	return total
+	return total * (1.0-int(tech.efficiency)*0.08)
 
 func power_supply() -> float:
 	var grid: float = 0.0 if incident == "Power outage" and incident_days > 0 else BASE_POWER
@@ -180,10 +191,10 @@ func power_factor() -> float:
 	return minf(1.0,power_supply()/maxf(1.0,power_draw()))
 
 func heat_output() -> float:
-	return maxf(0.0,power_draw()-float(equipment.cooler)*700.0)*0.95
+	return maxf(0.0,power_draw()-float(equipment.cooler)*700.0*(1.0-int(tech.efficiency)*0.08))*0.95
 
 func cooling_supply() -> float:
-	return BASE_COOLING + float(equipment.cooler)*4500.0*power_factor()
+	return (BASE_COOLING + float(equipment.cooler)*4500.0*power_factor())*(1.0+int(tech.cooling)*0.15)
 
 func temperature() -> float:
 	return 24.0 + maxf(0.0,heat_output()-cooling_supply())/350.0
@@ -192,7 +203,7 @@ func thermal_factor() -> float:
 	return clampf(1.0-maxf(0.0,temperature()-27.0)*0.045,0.2,1.0)
 
 func capacity() -> float:
-	return network_capacity()*power_factor()*thermal_factor()
+	return network_capacity()*power_factor()*thermal_factor()*(1.0-wear/200.0)
 
 func demand() -> float:
 	var total := 0.0
@@ -201,7 +212,7 @@ func demand() -> float:
 	return total
 
 func upkeep() -> int:
-	var total := 110 + roundi(power_draw()/1000.0*6.0)
+	var total := 110 + roundi(power_draw()/1000.0*6.0) + payroll()
 	for key in EQUIPMENT:
 		total += int(equipment[key]) * int(EQUIPMENT[key].upkeep)
 	return total
@@ -304,7 +315,7 @@ func cyber_active() -> bool:
 
 func detection_score() -> int:
 	var online := online_counts()
-	return mini(100, 20 + int(online.ids)*25 + int(online.siem)*30 + int(equipment.security)*10 + research_level*10)
+	return mini(100, 20 + int(online.ids)*25 + int(online.siem)*30 + int(equipment.security)*10 + research_level*10 + staff_skill("Security")*5)
 
 func start_cyber(kind: String, days: int = 4) -> void:
 	if not kind in CYBER_EVENTS:
@@ -409,6 +420,95 @@ func spread_infection(online: Dictionary) -> void:
 		infected.append(target)
 		log_event("SOC: compromised device %s. Isolate and restore." % target)
 
+func payroll() -> int:
+	var total := 0
+	for worker in staff:
+		total += 70 + int(worker.skill)*25
+	return total
+
+func staff_skill(role: String) -> int:
+	var total := 0
+	for worker in staff:
+		if worker.role == role:
+			total += int(worker.skill)
+	return total
+
+func hire_staff() -> bool:
+	if staff.size() >= MAX_STAFF or cash < 600:
+		return false
+	cash -= 600
+	var id := next_staff_id
+	next_staff_id += 1
+	staff.append({"id":id,"name":STAFF_NAMES[(id-1)%STAFF_NAMES.size()],"role":"Operations","skill":1,"xp":0})
+	log_event("Hired %s." % staff.back().name)
+	return true
+
+func assign_staff(id: int, role: String) -> bool:
+	if not role in ROLES:
+		return false
+	for worker in staff:
+		if worker.id == id:
+			worker.role = role
+			return true
+	return false
+
+func dismiss_staff(id: int) -> bool:
+	for i in range(staff.size()):
+		if staff[i].id == id:
+			staff.remove_at(i)
+			return true
+	return false
+
+func tech_cost(key: String) -> int:
+	return 900 + int(tech.get(key,0))*700
+
+func start_research(key: String) -> bool:
+	if not tech.has(key) or tech[key]>=3 or not research_job.is_empty() or staff_skill("Research")==0 or cash<tech_cost(key):
+		return false
+	cash -= tech_cost(key)
+	research_job = key
+	research_progress = 0
+	log_event("Research started: %s." % key)
+	return true
+
+func repair_facility() -> bool:
+	if wear<=0.0 or cash<250:
+		return false
+	cash -= 250
+	wear = maxf(0.0,wear-30.0)
+	log_event("Manual maintenance completed.")
+	return true
+
+func staff_day() -> void:
+	var ops := staff_skill("Operations")
+	wear = clampf(wear + 1.0 + maxf(0.0,temperature()-27.0)*0.3 - float(ops)*2.0,0.0,100.0)
+	if not research_job.is_empty():
+		research_progress += staff_skill("Research")
+		if research_progress >= 3+int(tech[research_job])*2:
+			tech[research_job] += 1
+			log_event("Research completed: %s L%d." % [research_job,tech[research_job]])
+			research_job = ""
+			research_progress = 0
+	for worker in staff:
+		if worker.skill < 3:
+			worker.xp += 1
+		if worker.xp >= 5 and worker.skill < 3:
+			worker.skill += 1
+			worker.xp = 0
+			log_event("%s gained a skill level." % worker.name)
+
+func automated_response() -> void:
+	if not automation or staff_skill("Security")==0 or last_auto_day==day:
+		return
+	var response := ""
+	if not infected.is_empty():
+		response = "restore"
+	elif cyber_active() and response_guard==0:
+		response = "mitigate" if incident=="DDoS" else "contain"
+	if not response.is_empty() and respond(response):
+		last_auto_day = day
+		log_event("Security team: automatic response.")
+
 func tick() -> void:
 	day += 1
 	if incident_days == 0 and day > 4 and rng.randf() < minf(0.42, 0.16 + contracts.size() * 0.045):
@@ -417,6 +517,10 @@ func tick() -> void:
 		incident_days = rng.randi_range(3, 5) if incident in CYBER_EVENTS else rng.randi_range(1, 3)
 		cyber_stage = 1 if incident in CYBER_EVENTS else 0
 		log_event("Incident: %s detected!" % incident)
+	staff_day()
+	var auto_cost: int = cash
+	automated_response()
+	auto_cost -= cash
 	traffic = demand() * rng.randf_range(0.85, 1.15)
 	var online := online_counts()
 	if cyber_active():
@@ -439,7 +543,7 @@ func tick() -> void:
 				penalty = 70.0 * severity * response_factor * pow(0.50, online.backup + equipment.security + research_level)
 				loss = roundi(2600.0 * severity * response_factor * pow(0.40, online.backup + equipment.security + research_level))
 			"Hardware failure":
-				penalty = 22.0 / maxf(1.0, equipment.server)
+				penalty = 22.0 / maxf(1.0, equipment.server + staff_skill("Operations"))
 			"Traffic surge":
 				traffic *= 2.2
 	uptime = clampf(minf(100.0, capacity() / maxf(1.0, traffic) * 100.0) - penalty, 0.0, 100.0)
@@ -450,8 +554,8 @@ func tick() -> void:
 	if incident_days > 0:
 		incident_days -= 1
 	response_guard = maxi(0,response_guard-1)
-	daily_profit = roundi(income() * uptime / 100.0) - upkeep() - loss
-	cash += daily_profit
+	daily_profit = roundi(income() * uptime / 100.0) - upkeep() - loss - auto_cost
+	cash += daily_profit + auto_cost
 	reputation = clampf(reputation + (0.65 if uptime >= 98.0 else -(100.0 - uptime) * 0.07) - loss / 1200.0, 0.0, 100.0)
 	if loss > 0:
 		log_event("Incident costs: $%d." % loss)
@@ -464,13 +568,13 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 4, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
+	return {"version": 5, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
 
 func restore(data: Dictionary) -> bool:
-	if not data.get("version") in [1, 2, 3, 4] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
+	if not data.get("version") in [1, 2, 3, 4, 5] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
 		return false
 	for key in EQUIPMENT:
-		if not data.equipment.has(key) and (int(data.get("version",1)) == 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
+		if not data.equipment.has(key) and (int(data.get("version",1)) >= 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
 			return false
 	var new_contracts: Array = []
 	for value in data.contracts:
@@ -529,7 +633,7 @@ func restore(data: Dictionary) -> bool:
 		migrate_links()
 	infected.clear()
 	isolated.clear()
-	if int(data.get("version",1)) == 4 and valid_layout:
+	if int(data.get("version",1)) >= 4 and valid_layout:
 		for state in ["infected","isolated"]:
 			var values = data.get(state,[])
 			if values is Array:
@@ -543,4 +647,34 @@ func restore(data: Dictionary) -> bool:
 	research_level = clampi(int(data.get("research_level",0)),0,3)
 	last_response_day = int(data.get("last_response_day",-1))
 	response_guard = clampi(int(data.get("response_guard",0)),0,2)
+	staff.clear()
+	next_staff_id = 1
+	var saved_staff = data.get("staff",[])
+	if saved_staff is Array:
+		for worker in saved_staff:
+			if not worker is Dictionary or staff.size()>=MAX_STAFF:
+				continue
+			var id := int(worker.get("id",0))
+			var role := str(worker.get("role","Operations"))
+			if id<=0 or not role in ROLES:
+				continue
+			var duplicate := false
+			for existing in staff:
+				if existing.id==id:
+					duplicate = true
+			if duplicate:
+				continue
+			staff.append({"id":id,"name":str(worker.get("name","Employee")).left(24),"role":role,"skill":clampi(int(worker.get("skill",1)),1,3),"xp":clampi(int(worker.get("xp",0)),0,5)})
+			next_staff_id = maxi(next_staff_id,id+1)
+	next_staff_id = maxi(next_staff_id,int(data.get("next_staff_id",1)))
+	automation = bool(data.get("automation",false))
+	var saved_tech = data.get("tech",{})
+	for key in tech:
+		tech[key] = clampi(int(saved_tech.get(key,0)),0,3) if saved_tech is Dictionary else 0
+	research_job = str(data.get("research_job",""))
+	if not tech.has(research_job) or int(tech.get(research_job,3))>=3:
+		research_job = ""
+	research_progress = clampi(int(data.get("research_progress",0)),0,7) if not research_job.is_empty() else 0
+	wear = clampf(float(data.get("wear",0.0)),0.0,100.0)
+	last_auto_day = int(data.get("last_auto_day",-1))
 	return true

@@ -5,12 +5,12 @@ const ConstructionMap = preload("res://src/construction_map.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
 const MASCOT = preload("res://assets/art/mascot.svg")
 const SAVE_PATH = "user://server_panic_v1.json"
-const INK = Color("#233f50")
+const INK = Color("#293b56")
 const MUTED = Color("#58788e")
 const GREEN = Color("#168362")
 const RED = Color("#c13e52")
 const AMBER = Color("#e6aa38")
-const BLUE = Color("#206b76")
+const BLUE = Color("#476b9b")
 var sim = Simulation.new()
 var running := false
 var speed := 1.0
@@ -34,6 +34,17 @@ var log_panel: Control
 var music_button: Button
 var effects_button: Button
 var utility_status: Label
+var staff_panel: VBoxContainer
+var staff_list: VBoxContainer
+var staff_summary: Label
+var hire_button: Button
+var auto_button: Button
+var repair_button: Button
+var tech_panel: VBoxContainer
+var tech_status: Label
+var tech_buttons: Dictionary = {}
+var sidebar_tabs: Dictionary = {}
+var current_sidebar: String = "Clients"
 var soc_panel: VBoxContainer
 var clients_panel: VBoxContainer
 var soc_status: Label
@@ -52,7 +63,7 @@ func _ready() -> void:
 	audio = CozyAudio.new()
 	add_child(audio)
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("#dcebe8")
+	backdrop.color = Color("#e8edf5")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
@@ -65,8 +76,9 @@ func _ready() -> void:
 	hud = root
 	root.add_theme_constant_override("separation", 6)
 	margin.add_child(root)
+	var header_panel := panel_box(root)
 	var header := HBoxContainer.new()
-	root.add_child(header)
+	header_panel.add_child(header)
 	var mascot := TextureRect.new()
 	mascot.texture = MASCOT
 	mascot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -81,7 +93,7 @@ func _ready() -> void:
 	brand.add_theme_color_override("font_outline_color", Color.WHITE)
 	brand.add_theme_constant_override("outline_size", 5)
 	brand_box.add_child(brand)
-	brand_box.add_child(label("BUILD  /  CONNECT  /  PROTECT", 12, MUTED))
+	brand_box.add_child(label("BUILD  •  MANAGE  •  GROW", 12, MUTED))
 	pause_button = action("START", toggle_running)
 	header.add_child(pause_button)
 	header.add_child(action("NEXT DAY", advance))
@@ -95,7 +107,12 @@ func _ready() -> void:
 	root.add_child(metrics)
 	for key in ["DAY", "CASH", "DAILY PROFIT", "TRAFFIC", "AVAILABILITY", "REPUTATION"]:
 		var panel := panel_box(metrics)
-		panel.add_child(label(key, 12, MUTED))
+		var metric_title := label(key, 12, MUTED)
+		panel.add_child(metric_title)
+		var accent := ColorRect.new()
+		accent.color = Color("#91c8bb") if key in ["CASH","DAILY PROFIT"] else Color("#9aafd9")
+		accent.custom_minimum_size.y = 3
+		panel.add_child(accent)
 		var value := label("--", 25, INK)
 		panel.add_child(value)
 		stats[key] = value
@@ -107,7 +124,7 @@ func _ready() -> void:
 	(middle.get_parent() as Control).size_flags_stretch_ratio = 2.5
 	var tools := HBoxContainer.new()
 	middle.add_child(tools)
-	var room_title := label("Your data center", 19, BLUE)
+	var room_title := label("01  /  Facility", 19, BLUE)
 	room_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tools.add_child(room_title)
 	tools.add_child(action("MOVE", func(): map_view.select_move()))
@@ -140,19 +157,21 @@ func _ready() -> void:
 	utility_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(utility_status)
 	var side_scroll := ScrollContainer.new()
-	side_scroll.custom_minimum_size.x = 275
+	side_scroll.custom_minimum_size.x = 325
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(side_scroll)
 	var right := panel_box(side_scroll)
-	right.custom_minimum_size.x = 245
+	right.custom_minimum_size.x = 288
 	var side_tabs := HBoxContainer.new()
 	right.add_child(side_tabs)
-	var clients_tab := action("Clients",func(): select_sidebar(false))
-	clients_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side_tabs.add_child(clients_tab)
-	soc_tab = action("SOC",func(): select_sidebar(true))
-	soc_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side_tabs.add_child(soc_tab)
+	for tab in ["Clients","SOC","Team","Lab"]:
+		var key: String = tab
+		var button := action(key,func(): open_sidebar(key))
+		button.custom_minimum_size.x = 58
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		side_tabs.add_child(button)
+		sidebar_tabs[key] = button
+	soc_tab = sidebar_tabs["SOC"]
 	clients_panel = VBoxContainer.new()
 	right.add_child(clients_panel)
 	clients_panel.add_child(label("Client contracts", 22, BLUE))
@@ -176,10 +195,13 @@ func _ready() -> void:
 	mascot_tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	advice.add_child(mascot_tip)
 	setup_soc(right)
+	setup_staff(right)
+	setup_tech(right)
+	open_sidebar("Clients")
 	var build_panel := panel_box(root)
 	var shop_header := HBoxContainer.new()
 	build_panel.add_child(shop_header)
-	var shop_title := label("Build shop", 17, BLUE)
+	var shop_title := label("02  /  Equipment workshop", 18, BLUE)
 	shop_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop_header.add_child(shop_title)
 	for category in SHOP_GROUPS:
@@ -192,13 +214,13 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(105, 86)
+		btn.custom_minimum_size = Vector2(105, 88)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 58)
+		btn.add_theme_constant_override("icon_max_width", 64)
 		btn.add_theme_font_size_override("font_size", 13)
 		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
 		shop.add_child(btn)
@@ -206,7 +228,7 @@ func _ready() -> void:
 		btn.visible = k in SHOP_GROUPS[shop_category]
 	var bottom := panel_box(root)
 	log_panel = bottom.get_parent() as Control
-	bottom.add_child(label("Company news  •  Operations log", 16, BLUE))
+	bottom.add_child(label("03  /  Company journal", 16, BLUE))
 	log_view = RichTextLabel.new()
 	log_view.custom_minimum_size.y = 39
 	log_view.fit_content = false
@@ -215,7 +237,7 @@ func _ready() -> void:
 	bottom.add_child(log_view)
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -231,11 +253,11 @@ func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#f9fcfa")
-	style.border_color = Color("#b6cfce")
+	style.bg_color = Color("#fbfcff")
+	style.border_color = Color("#c5d2e3")
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(16)
-	style.shadow_color = Color("#42666d1c")
+	style.shadow_color = Color("#354b7420")
 	style.shadow_size = 7
 	style.shadow_offset = Vector2(0, 3)
 	style.content_margin_left = 14
@@ -255,12 +277,12 @@ func action(value: String, callback: Callable) -> Button:
 	btn.custom_minimum_size = Vector2(76, 34)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#d0eee6") if state == "hover" else Color("#eaf4f0")
+		style.bg_color = Color("#dce9fb") if state == "hover" else Color("#edf3fb")
 		if state == "pressed":
-			style.bg_color = Color("#b4ded3")
+			style.bg_color = Color("#c6d8f5")
 		if state == "disabled":
 			style.bg_color = Color("#e5ebef")
-		style.border_color = Color("#bbd3cd")
+		style.border_color = Color("#c5d4e9")
 		style.set_border_width_all(1)
 		style.set_corner_radius_all(12)
 		style.content_margin_left = 9
@@ -365,6 +387,8 @@ func new_game() -> void:
 
 func refresh() -> void:
 	refresh_soc()
+	refresh_staff()
+	refresh_tech()
 	stats["DAY"].text = "%03d" % sim.day
 	stats["CASH"].text = "$%d" % sim.cash
 	stats["DAILY PROFIT"].text = "$%d" % sim.daily_profit
@@ -409,6 +433,8 @@ func capture_preview() -> void:
 		show_title()
 	var ransomware := OS.get_cmdline_user_args().has("--capture-ransomware")
 	var showcase := OS.get_cmdline_user_args().has("--capture-showcase") or ransomware
+	var team_capture := OS.get_cmdline_user_args().has("--capture-team")
+	var lab_capture := OS.get_cmdline_user_args().has("--capture-lab")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -434,6 +460,16 @@ func capture_preview() -> void:
 		select_sidebar(true)
 		select_shop("Security")
 		refresh()
+	if team_capture or lab_capture:
+		for i in range(3):
+			sim.hire_staff()
+		sim.assign_staff(2,"Security")
+		sim.assign_staff(3,"Research")
+		sim.automation = true
+		sim.start_research("compute")
+		sim.tick()
+		open_sidebar("Lab" if lab_capture else "Team")
+		refresh()
 	await get_tree().create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
 	if not title_capture and not hud_fits():
@@ -445,6 +481,10 @@ func capture_preview() -> void:
 		get_tree().quit(1)
 		return
 	var filename := "DataCenterTycoon-Title.png" if title_capture else ("DataCenterTycoon-Ransomware.png" if ransomware else ("DataCenterTycoon-Showcase.png" if showcase else "DataCenterTycoon-Preview.png"))
+	if team_capture:
+		filename = "DataCenterTycoon-Team.png"
+	elif lab_capture:
+		filename = "DataCenterTycoon-Lab.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -485,6 +525,10 @@ func show_title() -> void:
 	demo.buy_at("switch",Vector2i(2,2))
 	demo.buy_at("cooler",Vector2i(3,3))
 	demo.buy_at("siem",Vector2i(4,1))
+	for i in range(3):
+		demo.hire_staff()
+	demo.assign_staff(2,"Security")
+	demo.assign_staff(3,"Research")
 	for pos in [Vector2i(1,2),Vector2i(0,2),Vector2i(2,2),Vector2i(4,1)]:
 		demo.connect_at(Vector2i(2,0),pos)
 	var title_map := ConstructionMap.new()
@@ -527,7 +571,7 @@ func show_title() -> void:
 	toggles.add_child(effects_button)
 	refresh_audio_buttons()
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v0.7  /  Cyber Crisis", 12, MUTED)
+	var version := label("v0.8  /  Studio & Staff", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -578,8 +622,7 @@ func setup_soc(parent: VBoxContainer) -> void:
 	soc_panel.hide()
 
 func select_sidebar(show_soc: bool) -> void:
-	soc_panel.visible = show_soc
-	clients_panel.visible = not show_soc
+	open_sidebar("SOC" if show_soc else "Clients")
 
 func refresh_soc() -> void:
 	if not is_instance_valid(soc_status):
@@ -596,3 +639,93 @@ func refresh_soc() -> void:
 		btn.disabled = not sim.can_respond(key)
 	research_button.text = "Research L%d  $%d" % [sim.research_level+1,sim.research_cost()] if sim.research_level<3 else "Research maxed"
 	research_button.disabled = sim.research_level>=3 or sim.cash<sim.research_cost()
+
+func open_sidebar(key: String) -> void:
+	current_sidebar = key
+	clients_panel.visible = key == "Clients"
+	soc_panel.visible = key == "SOC"
+	staff_panel.visible = key == "Team"
+	tech_panel.visible = key == "Lab"
+	for tab in sidebar_tabs:
+		sidebar_tabs[tab].modulate = Color("#b8d8ff") if tab==key else Color.WHITE
+	if sim.cyber_active():
+		soc_tab.modulate = Color("#ffc4b9")
+
+func setup_staff(parent: VBoxContainer) -> void:
+	staff_panel = VBoxContainer.new()
+	parent.add_child(staff_panel)
+	staff_panel.add_child(label("Your crew",22,BLUE))
+	staff_summary = label("",13,MUTED)
+	staff_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	staff_panel.add_child(staff_summary)
+	hire_button = action("Hire employee  $600",func(): sim.hire_staff(); refresh())
+	staff_panel.add_child(hire_button)
+	auto_button = action("",func(): sim.automation = not sim.automation; refresh())
+	staff_panel.add_child(auto_button)
+	repair_button = action("Maintenance  $250",func(): sim.repair_facility(); refresh())
+	staff_panel.add_child(repair_button)
+	staff_list = VBoxContainer.new()
+	staff_panel.add_child(staff_list)
+	staff_panel.hide()
+
+func refresh_staff() -> void:
+	if not is_instance_valid(staff_summary):
+		return
+	staff_summary.text = "%d / %d crew  |  Payroll $%d/day\nFacility wear %.1f%%" % [sim.staff.size(),Simulation.MAX_STAFF,sim.payroll(),sim.wear]
+	hire_button.disabled = sim.cash<600 or sim.staff.size()>=Simulation.MAX_STAFF
+	repair_button.disabled = sim.cash<250 or sim.wear<=0.0
+	auto_button.text = "Auto response: ON" if sim.automation else "Auto response: OFF"
+	auto_button.modulate = Color("#b9e9d8") if sim.automation else Color.WHITE
+	for child in staff_list.get_children():
+		staff_list.remove_child(child)
+		child.queue_free()
+	for worker in sim.staff:
+		var id: int = worker.id
+		var entry := panel_box(staff_list)
+		var top := HBoxContainer.new()
+		entry.add_child(top)
+		var name_label := label("%s  L%d" % [worker.name,worker.skill],15,BLUE)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(name_label)
+		var dismiss := action("Fire",func(): sim.dismiss_staff(id); refresh())
+		dismiss.custom_minimum_size = Vector2(45,24)
+		top.add_child(dismiss)
+		var row := HBoxContainer.new()
+		entry.add_child(row)
+		var role := OptionButton.new()
+		role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for value in Simulation.ROLES:
+			role.add_item(value)
+		role.select(Simulation.ROLES.find(worker.role))
+		role.item_selected.connect(func(index: int): sim.assign_staff(id,Simulation.ROLES[index]); refresh.call_deferred())
+		row.add_child(role)
+		row.add_child(label("$%d/d" % (70+int(worker.skill)*25),12,MUTED))
+
+func setup_tech(parent: VBoxContainer) -> void:
+	tech_panel = VBoxContainer.new()
+	parent.add_child(tech_panel)
+	tech_panel.add_child(label("Technology lab",22,BLUE))
+	tech_status = label("",13,MUTED)
+	tech_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tech_panel.add_child(tech_status)
+	for key in ["compute","efficiency","cooling"]:
+		var name_key: String = key
+		var button := action("",func(): sim.start_research(name_key); refresh())
+		button.custom_minimum_size.y = 54
+		tech_buttons[key] = button
+		tech_panel.add_child(button)
+	var note := label("Assign staff to Research. Projects finish over game days; one project at a time.",12,MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tech_panel.add_child(note)
+	tech_panel.hide()
+
+func refresh_tech() -> void:
+	if not is_instance_valid(tech_status):
+		return
+	tech_status.text = "Research skill: %d\n%s" % [sim.staff_skill("Research"),"No active project" if sim.research_job.is_empty() else "%s  %d/%d" % [sim.research_job.capitalize(),sim.research_progress,3+int(sim.tech[sim.research_job])*2]]
+	var descriptions := {"compute":"+20% compute / level","efficiency":"-8% power / level","cooling":"+15% cooling / level"}
+	for key in tech_buttons:
+		var button: Button = tech_buttons[key]
+		var level: int = sim.tech[key]
+		button.text = "%s  L%d  %s\n%s" % [key.capitalize(),level,"MAX" if level==3 else "$%d" % sim.tech_cost(key),descriptions[key]]
+		button.disabled = level>=3 or sim.cash<sim.tech_cost(key) or not sim.research_job.is_empty() or sim.staff_skill("Research")==0
