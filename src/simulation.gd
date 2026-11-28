@@ -502,7 +502,7 @@ func demand() -> float:
 	return total + business_depth.extra_demand() + customer_market.extra_demand()+strategy.story_load()
 
 func upkeep() -> int:
-	var total := 110 + roundi(power_draw()/1000.0*6.0*market_economy.tariff(day)) + payroll()
+	var total := 110 + roundi(power_draw()/1000.0*6.0*market_economy.tariff(day)) + payroll()+strategy.facility_overhead(self)
 	for key in EQUIPMENT:
 		total += int(equipment[key]) * int(EQUIPMENT[key].upkeep)
 	return total

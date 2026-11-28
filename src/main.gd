@@ -1209,7 +1209,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC37  /  Strategic Growth", 12, MUTED)
+	var version := label("v1.0 RC38  /  Strategy Balance", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -3134,6 +3134,8 @@ func refresh_customer_market() -> void:
 	var item: Dictionary=market.current(sim)
 	market_offer.visible=market.enabled
 	market_offer.text=t("Next tender: day %d") % market.next_day if item.is_empty() else t(str(item.name))+"\n"+t("%d RPS · %.0f%% SLA · %d days") % [int(item.load),float(item.sla),int(item.term)]+"\n"+t("Required reputation %d · Security %d · GPU %d") % [int(item.rep),int(item.security),int(item.gpu)]
+	if sim.strategy.enabled and not item.is_empty():
+		market_offer.text+="\n"+t("Tender expires on day %d · Specialization bid points %+d") % [market.next_day+3,sim.strategy.bid_bonus(market.offer)]
 	for tier in range(3):
 		var btn: Button=market_bid_buttons[tier]
 		btn.visible=not item.is_empty()
@@ -3153,6 +3155,10 @@ func refresh_customer_market() -> void:
 	if market.enabled:
 		lines.append(t("Active customers %d/%d · Net $%d/day") % [market.leases.size(),3,market.last_net])
 		lines.append(t("Customer net lifetime $%d") % market.total_net)
+		if sim.strategy.enabled:
+			lines.append(t("Missed tenders %d") % market.missed_tenders)
+			for i in range(market.SECTORS.size()):
+				lines.append(t(str(market.SECTORS[i].name))+" · "+t("Wins %d") % market.sector_wins[i])
 		for lease in market.leases:
 			var sector: Dictionary=market.SECTORS[int(lease.sector)]
 			lines.append(t(str(sector.name))+" · $%d/day" % int(lease.get("fee",0))+" · "+t("%d days left · %d/2 SLA misses") % [int(lease.remaining),int(lease.misses)])
@@ -3262,12 +3268,12 @@ func refresh_strategy() -> void:
 	if not st.training.is_empty():
 		strategy_summary.text+="\n"+t("Training: %s · %d days") % [t(str(st.training.role)),int(st.training.left)]
 	var m: Dictionary=st.metrics(sim)
-	strategy_layout.text=t("Rack heat %.0f%% · Layout power %.0f%%") % [float(m.heat)*100.0,float(m.power)*100.0]+"\n"+t("Hotspots %d · Cooled racks %d/%d") % [int(m.hotspots),int(m.cooled),int(m.racks)]+"\n"+t("Leave aisles and place cooling next to hot equipment.")+"\n"+t("Heat map: red hotspots · amber normal · teal cooled")
+	strategy_layout.text=t("Expansion overhead $%d/day") % st.facility_overhead(sim)+"\n"+t("Rack heat %.0f%% · Layout power %.0f%%") % [float(m.heat)*100.0,float(m.power)*100.0]+"\n"+t("Hotspots %d · Cooled racks %d/%d") % [int(m.hotspots),int(m.cooled),int(m.racks)]+"\n"+t("Leave aisles and place cooling next to hot equipment.")+"\n"+t("Heat map: red hotspots · amber normal · teal cooled")
 	for i in range(strategy_profiles.size()):
 		var btn: Button=strategy_profiles[i]
 		var item: Dictionary=st.PROFILES[i]
 		btn.text=t(str(item.name))+"\n"+t("Active" if i==st.profile else "Switch $1000")
-		btn.tooltip_text=t(str(item.brief))
+		btn.tooltip_text=t(str(item.brief))+"\n"+t(["No sector advantage","Web hosting bids +14 · VM/storage revenue +18%","Finance bids +14 · DB/Kubernetes revenue +18%","AI bids +14 · AI service revenue +22%"][i])
 		btn.disabled=i==st.profile or sim.cash<1000 or sim.day-st.last_switch<7
 		btn.modulate=Color("#a8efca") if i==st.profile else Color.WHITE
 	var item: Dictionary=st.current_story()

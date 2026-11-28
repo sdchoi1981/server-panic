@@ -170,7 +170,7 @@ func tick(model, online: Dictionary, local_outage: bool = false) -> Dictionary:
 		elif key=="db":
 			db_free -= supplied
 		var sla: float = supplied/maxf(1.0,requested)*100.0
-		var product_revenue: int = roundi(float(item.base)*price_factor*supplied/maxf(1.0,float(item.units)))
+		var product_revenue: int = roundi(float(item.base)*price_factor*supplied/maxf(1.0,float(item.units))*model.strategy.service_margin(str(key)))
 		revenue += product_revenue
 		service_results[key] = {"served":roundi(supplied),"demand":roundi(requested),"revenue":product_revenue,"sla":sla}
 		if sla<float(item.sla):
