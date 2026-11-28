@@ -1,6 +1,8 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Standby active": ["비상 대응 가동","緊急対応稼働","备用服务启动"],
+ "$%d/day · %.0f%% SLA · %d RPS": ["$%d/일 · SLA %.0f%% · %d RPS","$%d/日・SLA %.0f%%・%d RPS","$%d/天 · SLA %.0f%% · %d RPS"],
  "Customer success desk": ["고객 유지 센터","顧客維持センター","客户成功中心"],
  "Renewals %d · Recovery credits %d": ["갱신 %d건 · 고객 보상 %d건","更新%d件・補償%d件","续约%d次 · 客户补偿%d次"],
  "Standby costs $90 per active day, plus $450 when deployed.": ["고객 운영일 $90, 비상 대응 시 추가 $450.","契約稼働日$90、緊急対応時追加$450。","客户服务日$90，紧急部署另加$450。"],
