@@ -412,7 +412,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -429,7 +429,7 @@ func label(value: String, font_size: int, color: Color) -> Label:
 func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := premium_frame(Color("#162c39"),Color("#36586a"),false)
+	var style := premium_frame(Color("#152a3b"),Color("#3d6676"),false)
 	style.content_margin_left = 9
 	style.content_margin_right = 9
 	style.content_margin_top = 5
@@ -448,7 +448,7 @@ func action(value: String, callback: Callable) -> Button:
 		btn.set_meta("l10n",value)
 	btn.custom_minimum_size = Vector2(62, 30)
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		var face := Color("#365e65") if state=="hover" else Color("#203b4b")
+		var face := Color("#38676d") if state=="hover" else Color("#20394b")
 		if state=="pressed":
 			face = Color("#3c746e")
 		if state=="disabled":
@@ -661,6 +661,10 @@ func capture_preview() -> void:
 	var master_night := OS.get_cmdline_user_args().has("--capture-master-night")
 	var master_clean := OS.get_cmdline_user_args().has("--capture-master-clean")
 	var master_detail := OS.get_cmdline_user_args().has("--capture-master-detail")
+	var art_day := OS.get_cmdline_user_args().has("--capture-art-day")
+	var art_night := OS.get_cmdline_user_args().has("--capture-art-night")
+	var art_exterior := OS.get_cmdline_user_args().has("--capture-art-exterior")
+	var art_overview := OS.get_cmdline_user_args().has("--capture-art-overview")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -742,12 +746,12 @@ func capture_preview() -> void:
 		if diorama_detail:
 			map_view.reset_camera()
 		refresh()
-	if architecture_capture or arch_exterior or overview_capture or master_day or master_night or master_clean or master_detail:
+	if architecture_capture or arch_exterior or overview_capture or master_day or master_night or master_clean or master_detail or art_day or art_night or art_exterior or art_overview:
 		populate_architecture_showroom(sim)
-		map_view.exterior = arch_exterior
-		map_view.lighting_mode = 2 if arch_exterior or master_night else 1
-		map_view.overhead_visible = not master_clean
-		if overview_capture:
+		map_view.exterior = arch_exterior or art_exterior
+		map_view.lighting_mode = 2 if arch_exterior or master_night or art_night or art_exterior else 1
+		map_view.overhead_visible = not (master_clean or art_day)
+		if overview_capture or art_overview:
 			for i in range(12):
 				sim.tick()
 			open_sidebar("Overview")
@@ -763,7 +767,7 @@ func capture_preview() -> void:
 		refresh()
 	if settings_capture:
 		show_settings()
-	await get_tree().create_timer(8.0 if architecture_capture or master_day or master_night or master_clean or master_detail else (3.0 if diorama_detail or studio_day or studio_night or arch_exterior or overview_capture else 1.0)).timeout
+	await get_tree().create_timer(8.0 if architecture_capture or master_day or master_night or master_clean or master_detail or art_day or art_night or art_exterior or art_overview else (3.0 if diorama_detail or studio_day or studio_night or arch_exterior or overview_capture else 1.0)).timeout
 	await RenderingServer.frame_post_draw
 	if not title_capture and not hud_fits():
 		push_error("HUD layout exceeds the visible viewport")
@@ -826,6 +830,14 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-MasterClean.png"
 	elif master_detail:
 		filename = "DataCenterTycoon-MasterDetail.png"
+	elif art_day:
+		filename = "DataCenterTycoon-ArtDay.png"
+	elif art_night:
+		filename = "DataCenterTycoon-ArtNight.png"
+	elif art_exterior:
+		filename = "DataCenterTycoon-ArtExterior.png"
+	elif art_overview:
+		filename = "DataCenterTycoon-ArtOverview.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -867,13 +879,13 @@ func show_title() -> void:
 	title_map.model = demo
 	title_map.locale = locale
 	title_map.cinematic = true
-	title_map.lighting_mode = 2
+	title_map.lighting_mode = 1
 	title_layer.add_child(title_map)
 	title_layer.move_child(title_map,1)
 	title_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vignette := ColorRect.new()
-	vignette.color = Color("#0c203026")
+	vignette.color = Color("#0c203012")
 	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_layer.add_child(vignette)
 	title_layer.move_child(vignette,2)
@@ -885,11 +897,11 @@ func show_title() -> void:
 	var menu := panel_box(center)
 	menu.custom_minimum_size = Vector2(340, 0)
 	var menu_frame := (menu.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	menu_frame.bg_color = Color("#122a3bf5")
-	menu_frame.border_color = Color("#76bfb5")
+	menu_frame.bg_color = Color("#122535f8")
+	menu_frame.border_color = Color("#d2b575")
 	menu_frame.set_border_width_all(1)
 	menu_frame.border_width_left = 3
-	menu_frame.shadow_size = 8
+	menu_frame.shadow_size = 10
 	(menu.get_parent() as PanelContainer).add_theme_stylebox_override("panel",menu_frame)
 	menu.add_theme_constant_override("separation", 5)
 	var art := TextureRect.new()
@@ -953,7 +965,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC10  /  Visual Master Edition", 12, MUTED)
+	var version := label("v1.0 RC11  /  Art Director Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1596,8 +1608,8 @@ func premium_frame(fill: Color,edge: Color,button: bool) -> StyleBoxFlat:
 	style.border_color = edge
 	style.set_border_width_all(1)
 	style.border_width_bottom = 2 if button else 1
-	style.set_corner_radius_all(4 if button else 6)
-	style.anti_aliasing = false
+	style.set_corner_radius_all(6 if button else 8)
+	style.anti_aliasing = true
 	style.shadow_color = Color("#081b2680")
 	style.shadow_size = 2 if not button else 1
 	style.shadow_offset = Vector2(0,2)
