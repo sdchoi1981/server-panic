@@ -31,10 +31,10 @@ func _initialize() -> void:
 	campaign.equipment.network = 2
 	campaign.rebuild_layout()
 	campaign.migrate_links()
-	var before_reward: int = campaign.cash
+	var before_campaign_reward: int = campaign.cash
 	campaign.update_scenario()
 	campaign.update_scenario()
-	if not check(campaign.scenario_state=="won" and campaign.cash==before_reward+1800,"Scenario reward awarded once"):
+	if not check(campaign.scenario_state=="won" and campaign.cash==before_campaign_reward+1800,"Scenario reward awarded once"):
 		return
 	var expired = Simulation.new()
 	expired.start_scenario("budget")
