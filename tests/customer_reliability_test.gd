@@ -29,7 +29,7 @@ func _initialize() -> void:
 	market.standby=true
 	m.tick()
 	unprotected.tick()
-	if not check(market.standby_cost==540 and m.uptime>unprotected.uptime and m.history.back().expenses>=unprotected.history.back().expenses+540,"real paid standby improves outage performance"):
+	if not check(market.standby_cost==540 and m.uptime>unprotected.uptime and m.uptime>=95.0 and unprotected.uptime<95.0 and m.history.back().expenses==unprotected.history.back().expenses+540-roundi(float(lease.fee)*0.40),"real paid standby improves outage performance"):
 		return
 	# Controlled SLA fixture: a credit resets the streak, not the missed-day record.
 	m.incident="None"
