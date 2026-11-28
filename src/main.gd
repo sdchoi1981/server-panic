@@ -108,7 +108,7 @@ var shop_row: HBoxContainer
 var shop_toggle: Button
 var focus_button: Button
 var focus_sidebar: ScrollContainer
-var focus_mode := false
+var campus_focus_active := false
 var focus_shop_was_visible := true
 const SHOP_GROUPS = {"Core":["server","database","cache","network","router","switch","balancer"],"Security":["firewall","ddos","backup","security","ids","ips","siem"],"Utilities":["ups","generator","cooler"]}
 
@@ -543,7 +543,7 @@ func new_game() -> void:
 func refresh() -> void:
 	apply_audio()
 	if is_instance_valid(focus_button):
-		focus_button.text = t("Exit focus" if focus_mode else "Focus")
+		focus_button.text = t("Exit focus" if campus_focus_active else "Focus")
 	if is_instance_valid(shop_toggle):
 		shop_toggle.text = t("Hide equipment" if shop_row.visible else "Show equipment")
 	refresh_inspector()
@@ -1453,7 +1453,7 @@ func setup_inspector(parent: VBoxContainer) -> void:
 	inspector_panel.hide()
 
 func inspect_equipment(cell: Vector2i) -> void:
-	if focus_mode:
+	if campus_focus_active:
 		toggle_focus()
 	inspect_cell = cell
 	inspect_model = sim.get_instance_id()
@@ -1538,12 +1538,12 @@ func style_meter(meter: ProgressBar) -> void:
 func toggle_focus() -> void:
 	if not is_instance_valid(focus_sidebar) or not is_instance_valid(shop_row):
 		return
-	focus_mode = not focus_mode
-	if focus_mode:
+	campus_focus_active = not campus_focus_active
+	if campus_focus_active:
 		focus_shop_was_visible = shop_row.visible
 		focus_sidebar.hide()
 		set_shop_visible(false)
 	else:
 		focus_sidebar.show()
 		set_shop_visible(focus_shop_was_visible)
-	focus_button.text = t("Exit focus" if focus_mode else "Focus")
+	focus_button.text = t("Exit focus" if campus_focus_active else "Focus")
