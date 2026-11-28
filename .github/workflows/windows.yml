@@ -47,6 +47,8 @@ jobs:
         run: timeout 120 godot --headless --path . --script res://tests/long_run_test.gd
       - name: Polish opportunity tests
         run: timeout 60 godot --headless --path . --script res://tests/polish_test.gd
+      - name: Premium contract and campaign replay tests
+        run: timeout 60 godot --headless --path . --script res://tests/business_depth_test.gd
       - name: Scene smoke test
         shell: bash
         run: |
