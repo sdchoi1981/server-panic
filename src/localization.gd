@@ -1,6 +1,15 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Tender expires on day %d · Specialization bid points %+d": ["입찰 마감 %d일차 · 특화 입찰 점수 %+d","入札期限%d日目・専門入札点 %+d","招标截止第%d天 · 专精竞标分 %+d"],
+ "Tender expired": ["입찰 기간 만료","入札期限切れ","招标已过期"],
+ "Missed tenders %d": ["놓친 입찰 %d건","逃した入札%d件","错过招标%d次"],
+ "Wins %d": ["수주 %d건","受注%d件","中标%d次"],
+ "No sector advantage": ["업종 특화 없음","業種特化なし","无行业优势"],
+ "Web hosting bids +14 · VM/storage revenue +18%": ["호스팅 입찰 +14 · VM/스토리지 매출 +18%","ホスティング入札+14・VM/ストレージ売上+18%","托管竞标+14 · VM/存储收入+18%"],
+ "Finance bids +14 · DB/Kubernetes revenue +18%": ["금융 입찰 +14 · DB/Kubernetes 매출 +18%","金融入札+14・DB/Kubernetes売上+18%","金融竞标+14 · DB/Kubernetes收入+18%"],
+ "AI bids +14 · AI service revenue +22%": ["AI 입찰 +14 · AI 서비스 매출 +22%","AI入札+14・AIサービス売上+22%","AI竞标+14 · AI服务收入+22%"],
+ "Expansion overhead $%d/day": ["시설 확장 운영비 $%d/일","施設拡張経費 $%d/日","设施扩张费用 $%d/天"],
  "Strategy": ["전략","戦略","战略"],
  "Strategy headquarters": ["전략 본부","戦略本部","战略总部"],
  "Enable strategic rules": ["전략 규칙 활성화","戦略ルールを有効化","启用战略规则"],
