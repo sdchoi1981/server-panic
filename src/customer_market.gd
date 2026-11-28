@@ -53,13 +53,13 @@ func requirements(model,item: Dictionary,extra_gpu: bool = true) -> bool:
 	var security: int=int(online.get("firewall",0))+int(online.get("ips",0))+int(online.get("ids",0))+model.staff_skill("Security")
 	var gpu_capacity: float=float(online.get("gpu",0))*1200.0*model.power_factor()*model.thermal_factor()
 	var needed: float=reserved_gpu()+(float(item.gpu)*1000.0 if extra_gpu else 0.0)
-	return security>=int(item.security) and (needed<=0.0 or gpu_capacity>=needed)
+	return security>=int(item.security) and (int(item.gpu)==0 or needed<=0.0 or gpu_capacity>=needed)
 
 func quote(model,tier: int) -> Dictionary:
 	var item: Dictionary=current(model)
 	if item.is_empty() or tier<0 or tier>=PRICES.size():
 		return {}
-	var fee: int=roundi(float(item.fee)*PRICES[tier])
+	var fee: int=roundi(float(item.fee)*PRICES[tier]*model.market_economy.fee_factor(model.day,offer))
 	var peak: float=(model.demand()+float(item.load))*1.15
 	var capacity_ratio: float=minf(1.0,model.capacity()/maxf(1.0,peak))
 	var competition: float=clampf(model.enterprise.average_rival_price(),0.7,1.4)
@@ -67,7 +67,8 @@ func quote(model,tier: int) -> Dictionary:
 	var score: int=roundi(model.reputation*0.35+model.uptime*0.20+capacity_ratio*25.0+(1.2-PRICES[tier])*48.0+(competition-1.0)*12.0)
 	var ready: bool=requirements(model,item)
 	var eligible: bool=model.reputation>=float(item.rep) and ready and leases.size()<MAX_LEASES
-	return {"fee":fee,"peak":roundi(peak),"score":score,"threshold":int(item.threshold),"ready":ready,"eligible":eligible,"wins":eligible and score>=int(item.threshold),"penalty":roundi(fee*0.40)}
+	var rival: Dictionary=model.market_economy.competing_bid(model,item)
+	return {"fee":fee,"peak":roundi(peak),"score":score,"threshold":int(rival.score),"rival":rival,"ready":ready,"eligible":eligible,"wins":eligible and score>=int(rival.score),"penalty":roundi(fee*0.40)}
 
 func advance_offer(model) -> void:
 	offer=(offer+1)%SECTORS.size()
@@ -79,11 +80,12 @@ func bid(model,tier: int) -> bool:
 	if q.is_empty() or not q.eligible:
 		return false
 	if q.wins:
-		leases.append({"id":serial,"sector":offer,"tier":tier,"remaining":int(SECTORS[offer].term),"misses":0,"earned":0})
+		leases.append({"id":serial,"sector":offer,"tier":tier,"remaining":int(SECTORS[offer].term),"misses":0,"earned":0,"fee":int(q.fee)})
 		won+=1
 		last_result="Market bid won"
 	else:
 		lost+=1
+		model.market_economy.book_rival(q.rival,SECTORS[offer])
 		last_result="Market bid lost to competitor"
 	advance_offer(model)
 	return true
@@ -91,6 +93,7 @@ func bid(model,tier: int) -> bool:
 func skip(model) -> bool:
 	if current(model).is_empty():
 		return false
+	model.market_economy.book_rival(model.market_economy.competing_bid(model,SECTORS[offer]),SECTORS[offer])
 	advance_offer(model)
 	return true
 
@@ -103,7 +106,7 @@ func tick(model) -> Dictionary:
 	for i in range(leases.size()-1,-1,-1):
 		var lease: Dictionary=leases[i]
 		var item: Dictionary=SECTORS[int(lease.sector)]
-		var fee: int=roundi(float(item.fee)*PRICES[int(lease.tier)])
+		var fee: int=int(lease.get("fee",roundi(float(item.fee)*PRICES[int(lease.tier)])))
 		var good: bool=model.uptime>=float(item.sla) and requirements(model,item,false)
 		var payment: int=roundi(fee*model.uptime/100.0) if good else 0
 		var penalty: int=0 if good else roundi(fee*0.40)
@@ -159,4 +162,4 @@ func restore(data) -> void:
 				continue
 			seen[id]=true
 			serial=maxi(serial,id+1)
-			leases.append({"id":id,"sector":sector,"tier":tier,"remaining":remaining,"misses":clampi(int(entry.get("misses",0)),0,1),"earned":int(entry.get("earned",0))})
+			leases.append({"id":id,"sector":sector,"tier":tier,"remaining":remaining,"misses":clampi(int(entry.get("misses",0)),0,1),"earned":int(entry.get("earned",0)),"fee":clampi(int(entry.get("fee",roundi(float(SECTORS[sector].fee)*PRICES[tier]))),1,10000)})
