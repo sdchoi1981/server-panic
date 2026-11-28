@@ -188,13 +188,13 @@ func cancel_selection() -> void:
 func tile_size() -> Vector2:
 	var n: float = float(model.grid_size)
 	var usable_width := size.x*(0.67 if cinematic else 1.0)
-	var fit := minf((usable_width - 66.0) / (2.0 * n), (size.y - 26.0) / (n + 1.90)) * zoom
+	var fit := minf((usable_width - 66.0) / (2.0 * n), (size.y - 26.0) / (n + 2.35)) * zoom
 	var half_width := maxf(12.0,floorf(fit/2.0)*2.0)
 	return Vector2(half_width,half_width*0.5)
 
 func origin() -> Vector2:
 	var tile := tile_size()
-	return (Vector2(size.x * (0.67 if cinematic else 0.5), (size.y - float(model.grid_size) * tile.y * 2.0) * 0.5 + tile.x * 0.38) + pan).round()
+	return (Vector2(size.x * (0.67 if cinematic else 0.5), (size.y - float(model.grid_size) * tile.y * 2.0) * 0.5 + tile.x * 0.23) + pan).round()
 
 func project_cell(x: float, y: float) -> Vector2:
 	var tile := tile_size()
@@ -346,7 +346,6 @@ func _draw() -> void:
 		var start := project_cell(from_cell.x+0.5,from_cell.y+0.5)
 		var finish := project_cell(to_cell.x+0.5,to_cell.y+0.5)
 		var mid := project_cell(to_cell.x+0.5,from_cell.y+0.5)
-		var route := PackedVector2Array([start,mid,finish])
 		var live: bool = active.has(edge[0]) and active.has(edge[1]) and model.power_factor()>0.0
 		var cable_color := Color("#efba52") if live else Color("#657789")
 		draw_cable_segment(start,mid,tile,cable_color)
@@ -423,18 +422,28 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: 
 	else:
 		draw_texture_rect_region(STUDIO_ART,target,region)
 	if key in ["server","database","backup","firewall","ddos","ips"]:
+		var trim_a := target.position+Vector2(side*0.23,side*0.27)
+		var trim_b := target.position+Vector2(side*0.23,side*0.74)
+		if orientation==1:
+			trim_a.x = 2.0*p.x-trim_a.x
+			trim_b.x = 2.0*p.x-trim_b.x
+		draw_line(trim_a.round(),trim_b.round(),Color("#c7dddba0"),1.0,false)
 		var glow := Color("#65f5c4") if model.uptime>=85.0 else Color("#ff7c8b")
 		for slot in range(3):
 			var led := target.position + Vector2(side*(0.40 if key=="server" else 0.32),side*(0.49+slot*0.09))
 			if orientation==1:
 				led.x = 2.0*p.x-led.x
-			var alpha := 0.12+0.08*sin(phase*3.0+index+slot)
+			var alpha := 0.18+0.13*sin(phase*3.0+index+slot)
 			draw_rect(Rect2(led.round(),Vector2.ONE*maxf(2.0,roundf(side*0.045))),Color(glow.r,glow.g,glow.b,alpha))
 	if key == "server" and fposmod(phase+index*0.17,1.0)<0.65:
 		var led := target.position+Vector2(side*35.0/128.0,side*52.0/128.0)
 		if orientation==1:
 			led.x = 2.0*p.x-led.x
 		draw_rect(Rect2(led.round(),Vector2.ONE*maxf(1.0,roundf(side*0.025))),Color("#ff7581") if model.uptime<85.0 else Color("#b9ffe5"))
+	if key=="generator" or key=="ups":
+		draw_detail_art(p+Vector2(tile.x*0.29,tile.y*0.25),tile.x*0.44,5)
+	elif key=="cooler":
+		draw_detail_art(p+Vector2(-tile.x*0.28,tile.y*0.18),tile.x*0.38,2)
 	var alert: bool = (model.incident == "DDoS" and key == "network") or (model.incident in ["Ransomware","Data breach"] and key == "database") or (model.uptime < 85.0 and key == "server")
 	if (model.power_factor()<0.99 or model.thermal_factor()<0.99) and key in ["server","database"]:
 		alert = true
