@@ -31,10 +31,13 @@ func _initialize() -> void:
 				if m.cash>20000 and m.customer_market.leases.size()<2 and not m.customer_market.current(m).is_empty():
 					var item: Dictionary=m.customer_market.current(m)
 					if m.capacity()>=(m.demand()+float(item.load))*1.25:
+						var accepted:=false
 						for tier in [2,1,0]:
 							if m.customer_market.quote(m,tier).get("wins",false):
-								m.customer_market.bid(m,tier)
+								accepted=m.customer_market.bid(m,tier)
 								break
+						if not accepted:
+							m.customer_market.skip(m)
 					else:
 						m.customer_market.skip(m)
 				if profile==3 and m.cash>35000:
@@ -42,11 +45,14 @@ func _initialize() -> void:
 					m.enterprise.set_plan("inference",2)
 				if profile==2 and m.cash>25000:
 					Routes.build_to(m,{"firewall":2})
+					m.enterprise.set_plan("db",2)
+				if profile==1 and m.cash>25000:
+					m.enterprise.set_plan("vm",2)
 				m.tick()
 				if not is_finite(m.capacity()) or not is_finite(m.uptime) or m.customer_market.leases.size()>3:
 					push_error("RC37 balance: invalid simulation state")
 					quit(1)
 					return
-			outcomes.append({"profile":profile,"seed":seed,"day":m.day,"cash":m.cash,"profit":m.daily_profit,"uptime":m.uptime,"wins":m.customer_market.won,"churn":m.customer_market.churn,"stable_days":m.strategy.total_stable,"milestones":m.strategy.milestones.duplicate(),"story_wins":m.strategy.story_success})
+			outcomes.append({"profile":profile,"seed":seed,"day":m.day,"cash":m.cash,"profit":m.daily_profit,"uptime":m.uptime,"wins":m.customer_market.won,"sector_wins":m.customer_market.sector_wins.duplicate(),"missed_tenders":m.customer_market.missed_tenders,"market_net":m.customer_market.total_net,"overhead":m.strategy.facility_overhead(m),"churn":m.customer_market.churn,"stable_days":m.strategy.total_stable,"milestones":m.strategy.milestones.duplicate(),"story_wins":m.strategy.story_success})
 	print("STRATEGY_BALANCE "+JSON.stringify(outcomes))
 	quit(0)
