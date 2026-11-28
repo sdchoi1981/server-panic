@@ -14,3 +14,6 @@ The isometric facility floor, rack geometry, LED indicators and traffic animatio
 - EXPAND: buy one extra row and column (maximum 8 by 8).
 - Mouse wheel: zoom; middle drag: pan; right-click: cancel tool.
 - Existing v0.1 saves migrate automatically to the new layout.
+
+## v0.3 art
+Original procedural room walls, windows, plants, miniature equipment, chibi staff and incident bubbles supplement the free Lucide SVG icons. Staff walking is ambient decoration; hired security engineers retain their existing economic effects. No paid or unlicensed external assets are included. The generated concept artwork is a visual target, not an in-game texture or screenshot.
