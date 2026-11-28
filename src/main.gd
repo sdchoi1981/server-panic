@@ -125,6 +125,13 @@ var sidebar_tabs: Dictionary = {}
 const SIDEBAR_GROUPS = {"Operate":["Overview","Clients","SOC","Device"],"Build & grow":["Rooms","Team","Lab","Enterprise"],"Progress":["Goals","Stats"]}
 var sidebar_group_buttons: Dictionary = {}
 var sidebar_context: Label
+var market_card: VBoxContainer
+var market_offer: Label
+var market_portfolio: Label
+var market_status: Label
+var market_start: Button
+var market_skip: Button
+var market_bid_buttons: Array[Button]=[]
 var decision_title: Label
 var decision_detail: Label
 var decision_accept: Button
@@ -198,6 +205,8 @@ func _ready() -> void:
 	sim.configure_difficulty(new_difficulty)
 	if demo_mode:
 		sim.start_scenario("c1")
+	elif not qa_mode:
+		sim.customer_market.activate(sim)
 	var theme_data := Theme.new()
 	game_theme = theme_data
 	font_regular = ThemeDB.fallback_font
@@ -433,6 +442,7 @@ func _ready() -> void:
 	right.add_child(clients_panel)
 	clients_panel.add_child(label("Client contracts", 22, BLUE))
 	clients_panel.add_child(label("Grow reputation to unlock clients.", 13, MUTED))
+	setup_customer_market(clients_panel)
 	for i in range(Simulation.CONTRACTS.size()):
 		var idx := i
 		var btn := action("", func(): contract_action(idx))
@@ -579,11 +589,16 @@ func advance() -> void:
 		return
 	var previous_incident: String = sim.incident
 	var prior_scenario_state: String = sim.scenario_state
+	var prior_market_offer: bool=not sim.customer_market.current(sim).is_empty()
+	var prior_market_churn: int=sim.customer_market.churn
 	var prior_decisions: int=sim.decisions.successes
 	var previous_bids: int = sim.business_depth.completed
 	var previous_opportunities: int = sim.polish.completed
 	var previous_milestones: int = sim.enterprise.milestones.size()
 	sim.tick()
+	if sim.customer_market.churn>prior_market_churn or (not prior_market_offer and not sim.customer_market.current(sim).is_empty() and sim.customer_market.leases.size()<3):
+		running=false
+		open_sidebar("Clients")
 	update_campaign_unlock()
 	if sim.scenario_state!=prior_scenario_state:
 		running = false
@@ -680,6 +695,8 @@ func new_game(scenario_id: String = "") -> void:
 	sim.configure_difficulty(new_difficulty)
 	if not scenario_id.is_empty():
 		sim.start_scenario(scenario_id)
+	if not demo_mode and sim.customer_market.allowed(sim):
+		sim.customer_market.activate(sim)
 	map_view.model = sim
 	map_view.floating_effects.clear()
 	map_view.cancel_selection()
@@ -710,6 +727,7 @@ func refresh() -> void:
 	refresh_analytics()
 	refresh_overview()
 	refresh_management_decisions()
+	refresh_customer_market()
 	refresh_premium_bids()
 	refresh_enterprise()
 	refresh_pulse()
@@ -1158,7 +1176,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC29  /  Commercial Quality", 12, MUTED)
+	var version := label("v1.0 RC30  /  Customer Market", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -2429,6 +2447,10 @@ func refresh_pulse() -> void:
 	elif sim.incident!="None":
 		text_key="Incident active · Review operations"
 		tint=AMBER
+	elif not sim.customer_market.current(sim).is_empty() and sim.customer_market.leases.size()<3:
+		text_key="New customer tender · Review in Clients"
+		pulse_target="Clients"
+		tint=BLUE
 	elif sim.decisions.active or not sim.decisions.current(sim).is_empty():
 		text_key="Management decision · Review in Overview"
 		tint=BLUE
@@ -2938,3 +2960,63 @@ func close_scenario_result() -> void:
 		result_layer.hide()
 		result_layer.queue_free()
 		result_layer=null
+
+func setup_customer_market(parent: VBoxContainer) -> void:
+	market_card=panel_box(parent)
+	market_card.add_child(label("Competitive customer market",18,BLUE))
+	market_start=action("Open customer market",func(): sim.customer_market.activate(sim); refresh())
+	market_card.add_child(market_start)
+	market_offer=label("",14,INK)
+	market_offer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	market_card.add_child(market_offer)
+	for tier in range(3):
+		var choice: int=tier
+		var btn:=action("",func():
+			if sim.customer_market.bid(sim,choice):
+				audio.play_effect("milestone" if sim.customer_market.last_result=="Market bid won" else "failure")
+			refresh())
+		btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		btn.custom_minimum_size.y=48
+		market_card.add_child(btn)
+		market_bid_buttons.append(btn)
+	market_skip=action("Pass on tender",func(): sim.customer_market.skip(sim); refresh())
+	market_card.add_child(market_skip)
+	market_status=label("",13,GREEN)
+	market_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	market_card.add_child(market_status)
+	market_portfolio=label("",13,INK)
+	market_portfolio.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	market_card.add_child(market_portfolio)
+
+func refresh_customer_market() -> void:
+	if not is_instance_valid(market_card):
+		return
+	var market=sim.customer_market
+	market_card.get_parent().visible=market.allowed(sim)
+	market_start.visible=not market.enabled
+	var item: Dictionary=market.current(sim)
+	market_offer.visible=market.enabled
+	market_offer.text=t("Next tender: day %d") % market.next_day if item.is_empty() else t(str(item.name))+"\n"+t("%d RPS · %.0f%% SLA · %d days") % [int(item.load),float(item.sla),int(item.term)]+"\n"+t("Required reputation %d · Security %d · GPU %d") % [int(item.rep),int(item.security),int(item.gpu)]
+	for tier in range(3):
+		var btn: Button=market_bid_buttons[tier]
+		btn.visible=not item.is_empty()
+		if item.is_empty():
+			continue
+		var q: Dictionary=market.quote(sim,tier)
+		btn.text=t(["Budget","Standard","Premium"][tier])+" · $%d/day" % int(q.fee)+"\n"+t("Bid %d/%d · %s") % [int(q.score),int(q.threshold),t("Likely win" if q.wins else ("Likely loss" if q.eligible else "Not eligible"))]
+		btn.disabled=not q.eligible
+		btn.tooltip_text=t("Peak demand %d RPS · Daily penalty $%d") % [int(q.peak),int(q.penalty)]
+		btn.modulate=Color("#a8efca") if q.wins else Color.WHITE
+	market_skip.visible=not item.is_empty()
+	market_status.visible=market.enabled
+	market_status.text=t(market.last_result)+"\n"+t("Won %d · Lost %d · Churn %d") % [market.won,market.lost,market.churn] if market.enabled else ""
+	var lines: PackedStringArray=[]
+	if market.enabled:
+		lines.append(t("Active customers %d/%d · Net $%d/day") % [market.leases.size(),3,market.last_net])
+		lines.append(t("Customer net lifetime $%d") % market.total_net)
+		for lease in market.leases:
+			var sector: Dictionary=market.SECTORS[int(lease.sector)]
+			lines.append(t(str(sector.name))+" · "+t("%d days left · %d/2 SLA misses") % [int(lease.remaining),int(lease.misses)])
+		lines.append(t("Two consecutive SLA misses lose the customer."))
+	market_portfolio.text="\n".join(lines)
+	market_portfolio.visible=market.enabled
