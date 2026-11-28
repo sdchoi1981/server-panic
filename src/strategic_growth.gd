@@ -180,7 +180,7 @@ func finish_day(model) -> void:
 		var ready:=false
 		match id:
 			"foundation": ready=stable_days>=7 and model.customer_market.won>=2
-			"specialist": ready=profile>0 and certifications.size()>=2 and story_success>=2 and model.customer_market.total_net>=15000
+			"specialist": ready=profile>0 and active_certifications(model)>=2 and story_success>=2 and model.customer_market.total_net>=15000
 			"international": ready=model.equipped_regions()>=2 and model.enterprise.lifetime_profit>=50000 and model.enterprise.last_sla>=98.0
 			"legacy": ready=total_stable>=90 and milestones.has("foundation") and milestones.has("specialist") and milestones.has("international") and model.cash>=100000
 		if ready:
@@ -229,3 +229,9 @@ func restore(data) -> void:
 		for id in ["foundation","specialist","international","legacy"]:
 			if id in saved:
 				milestones.append(id)
+
+func active_certifications(model) -> int:
+	var total:=0
+	for worker in model.staff:
+		total+=certification(worker)
+	return total
