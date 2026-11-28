@@ -13,12 +13,12 @@ const SaveService = preload("res://src/save_service.gd")
 const AUTO_PATH = "user://autosave.json"
 const SETTINGS_PATH = "user://settings.cfg"
 const SAVE_PATH = "user://server_panic_v1.json"
-const INK = Color("#e8f1f5")
-const MUTED = Color("#9bb9cd")
+const INK = Color("#e6ede4")
+const MUTED = Color("#aac3c7")
 const GREEN = Color("#8df2a3")
 const RED = Color("#ff9294")
 const AMBER = Color("#e6aa38")
-const BLUE = Color("#83e5e9")
+const BLUE = Color("#94dfd4")
 var sim = Simulation.new()
 var running := false
 var speed := 1.0
@@ -127,22 +127,22 @@ func _ready() -> void:
 	if not effects_enabled:
 		audio.toggle_effects()
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("#0c1b2c")
+	backdrop.color = Color("#102632")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
+		margin.add_theme_constant_override("margin_" + side, 8)
 	add_child(margin)
 	var root := VBoxContainer.new()
 	hud = root
-	root.add_theme_constant_override("separation", 4)
+	root.add_theme_constant_override("separation", 6)
 	margin.add_child(root)
 	var header_panel := panel_box(root)
 	var header_style := (header_panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	header_style.bg_color = Color("#122c40")
+	header_style.bg_color = Color("#142f39")
 	(header_panel.get_parent() as PanelContainer).add_theme_stylebox_override("panel",header_style)
 	var header := HBoxContainer.new()
 	header_panel.add_child(header)
@@ -150,7 +150,7 @@ func _ready() -> void:
 	mascot.texture = CITY_LOGO
 	mascot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mascot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mascot.custom_minimum_size = Vector2(164, 40)
+	mascot.custom_minimum_size = Vector2(144, 35)
 	header.add_child(mascot)
 	var brand_box := VBoxContainer.new()
 	brand_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -176,6 +176,10 @@ func _ready() -> void:
 	root.add_child(metrics)
 	for key in ["DAY", "CASH", "DAILY PROFIT", "TRAFFIC", "AVAILABILITY", "REPUTATION"]:
 		var panel := panel_box(metrics)
+		var frame := (panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+		frame.bg_color = Color("#263c40") if key in ["CASH","DAILY PROFIT"] else Color("#203945")
+		frame.border_color = Color("#95794a") if key in ["CASH","DAILY PROFIT"] else Color("#3e6872")
+		(panel.get_parent() as PanelContainer).add_theme_stylebox_override("panel",frame)
 		var metric_row := HBoxContainer.new()
 		panel.add_child(metric_row)
 		var metric_icon := TextureRect.new()
@@ -190,7 +194,7 @@ func _ready() -> void:
 		accent.color = Color("#f6c760") if key in ["CASH","DAILY PROFIT"] else Color("#469bb9")
 		accent.custom_minimum_size.y = 2
 		panel.add_child(accent)
-		var value := label("--", 25, INK)
+		var value := label("--", 23, Color("#ffdda0") if key=="CASH" else INK)
 		panel.add_child(value)
 		stats[key] = value
 	var body := HBoxContainer.new()
@@ -198,7 +202,11 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 12)
 	root.add_child(body)
 	var middle := panel_box(body)
-	(middle.get_parent() as Control).size_flags_stretch_ratio = 2.5
+	var play_frame := (middle.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	play_frame.bg_color = Color("#10232e")
+	play_frame.border_color = Color("#345662")
+	(middle.get_parent() as PanelContainer).add_theme_stylebox_override("panel",play_frame)
+	(middle.get_parent() as Control).size_flags_stretch_ratio = 3.2
 	var view_bar := HBoxContainer.new()
 	middle.add_child(view_bar)
 	var room_title := label("Facility", 19, BLUE)
@@ -213,7 +221,7 @@ func _ready() -> void:
 	map_row.add_theme_constant_override("separation",8)
 	middle.add_child(map_row)
 	var tools := VBoxContainer.new()
-	tools.custom_minimum_size.x = 112
+	tools.custom_minimum_size.x = 100
 	tools.add_theme_constant_override("separation",5)
 	map_row.add_child(tools)
 	tools.add_child(label("Build tools",15,BLUE))
@@ -267,6 +275,7 @@ func _ready() -> void:
 	load_bar = ProgressBar.new()
 	load_bar.custom_minimum_size.y = 9
 	load_bar.show_percentage = false
+	style_meter(load_bar)
 	middle.add_child(load_bar)
 	status = label("", 15, INK)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -276,7 +285,7 @@ func _ready() -> void:
 	middle.add_child(utility_status)
 	var side_scroll := ScrollContainer.new()
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side_scroll.custom_minimum_size.x = 300
+	side_scroll.custom_minimum_size.x = 292
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(side_scroll)
 	var right := panel_box(side_scroll)
@@ -346,14 +355,16 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(100, 91)
+		btn.custom_minimum_size = Vector2(90, 87)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 64)
+		btn.add_theme_constant_override("icon_max_width", 72)
 		btn.add_theme_font_size_override("font_size", 13)
+		btn.add_theme_stylebox_override("normal",premium_frame(Color("#243b46"),Color("#587a7e"),true))
+		btn.add_theme_stylebox_override("hover",premium_frame(Color("#38575b"),Color("#e4bc73"),true))
 		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
 		shop.add_child(btn)
 		buy_buttons[k] = btn
@@ -390,15 +401,7 @@ func label(value: String, font_size: int, color: Color) -> Label:
 func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#112638")
-	style.border_color = Color("#397b95")
-	style.set_border_width_all(2)
-	style.border_width_bottom = 4
-	style.set_corner_radius_all(0)
-	style.shadow_color = Color("#081d2470")
-	style.shadow_size = 2
-	style.shadow_offset = Vector2(0, 3)
+	var style := premium_frame(Color("#1b3540"),Color("#52747b"),false)
 	style.content_margin_left = 9
 	style.content_margin_right = 9
 	style.content_margin_top = 5
@@ -417,16 +420,12 @@ func action(value: String, callback: Callable) -> Button:
 		btn.set_meta("l10n",value)
 	btn.custom_minimum_size = Vector2(62, 32)
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#24566c") if state == "hover" else Color("#17354b")
-		if state == "pressed":
-			style.bg_color = Color("#2a6e79")
-		if state == "disabled":
-			style.bg_color = Color("#152635")
-		style.border_color = Color("#3e8aa1")
-		style.set_border_width_all(1)
-		style.border_width_bottom = 3
-		style.set_corner_radius_all(0)
+		var face := Color("#3c625f") if state=="hover" else Color("#284751")
+		if state=="pressed":
+			face = Color("#456c60")
+		if state=="disabled":
+			face = Color("#1c3039")
+		var style := premium_frame(face,Color("#dfb96d") if state in ["hover","pressed"] else Color("#5a7c80"),true)
 		style.content_margin_left = 9
 		style.content_margin_right = 9
 		btn.add_theme_stylebox_override(state, style)
@@ -676,6 +675,9 @@ func capture_preview() -> void:
 		map_view.lighting_mode = 2 if night_capture or pixel_night else 1
 		refresh()
 	if pixel_campus or pixel_night:
+		if pixel_night:
+			for i in range(8):
+				sim.tick()
 		set_shop_visible(false)
 		map_view.zoom = 1.05
 		open_sidebar("Goals" if pixel_campus else "Stats")
@@ -754,11 +756,11 @@ func show_title() -> void:
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation",24)
 	title_margin.add_child(split)
-	var illustration := panel_box(split)
-	(illustration.get_parent() as Control).size_flags_stretch_ratio = 1.45
-	var banner := label("YOUR CLOUD. YOUR COMPANY.",22,BLUE)
-	illustration.add_child(banner)
-	illustration.add_child(label("From one rack to a thriving digital empire.",15,MUTED))
+	var right_space := Control.new()
+	right_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_space.size_flags_stretch_ratio = 2.0
+	right_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	split.add_child(right_space)
 	var demo := Simulation.new()
 	demo.cash = 100000
 	demo.buy_at("server",Vector2i(1,2))
@@ -777,23 +779,34 @@ func show_title() -> void:
 	var title_map := ConstructionMap.new()
 	title_map.model = demo
 	title_map.locale = locale
-	title_map.custom_minimum_size = Vector2(400,350)
-	title_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	illustration.add_child(title_map)
+	title_map.cinematic = true
+	title_map.lighting_mode = 1
+	title_layer.add_child(title_map)
+	title_layer.move_child(title_map,1)
+	title_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	illustration.add_child(label("DESIGN  •  OPERATE  •  DEFEND  •  EXPAND",16,BLUE))
+	var vignette := ColorRect.new()
+	vignette.color = Color("#0c203077")
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_layer.add_child(vignette)
+	title_layer.move_child(vignette,2)
+	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	split.add_child(center)
 	split.move_child(center,0)
 	var menu := panel_box(center)
-	menu.custom_minimum_size = Vector2(470, 0)
+	menu.custom_minimum_size = Vector2(340, 0)
+	var menu_frame := (menu.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	menu_frame.bg_color = Color("#142e3bed")
+	menu_frame.border_color = Color("#c2a06a")
+	(menu.get_parent() as PanelContainer).add_theme_stylebox_override("panel",menu_frame)
 	menu.add_theme_constant_override("separation", 5)
 	var art := TextureRect.new()
 	art.texture = CITY_LOGO
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size = Vector2(380, 114)
+	art.custom_minimum_size = Vector2(320, 95)
 	menu.add_child(art)
 	var heading := label("DATA CENTER TYCOON", 24, BLUE)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -805,7 +818,8 @@ func show_title() -> void:
 	menu.add_child(action("Continue current company", close_title))
 	var start_button := action("New company", func(): new_game(); close_title())
 	start_button.add_theme_color_override("font_color",Color("#ffdb83"))
-	start_button.custom_minimum_size.y = 42
+	start_button.custom_minimum_size.y = 40
+	start_button.add_theme_stylebox_override("normal",premium_frame(Color("#4d6d56"),Color("#edc57a"),true))
 	menu.add_child(start_button)
 	var difficulty_picker := OptionButton.new()
 	for mode in Simulation.DIFFICULTIES:
@@ -849,7 +863,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC5  /  Pixel Edition", 12, MUTED)
+	var version := label("v1.0 RC6  /  Premium Pixel Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1241,8 +1255,8 @@ func update_journal() -> void:
 func style_option(option: OptionButton) -> void:
 	for state in ["normal","hover","pressed","disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#24566c") if state=="hover" else Color("#17354b")
-		style.border_color = Color("#397b95")
+		style.bg_color = Color("#3c625f") if state=="hover" else Color("#284751")
+		style.border_color = Color("#587b7c")
 		style.set_border_width_all(1)
 		style.set_corner_radius_all(0)
 		style.content_margin_left = 10
@@ -1476,3 +1490,29 @@ func set_shop_visible(value: bool) -> void:
 		return
 	shop_row.visible = value
 	shop_toggle.text = t("Hide equipment" if value else "Show equipment")
+
+# Shared game skin: subdued teal metal, gold selection accents and a tactile lower edge.
+func premium_frame(fill: Color,edge: Color,button: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = edge
+	style.set_border_width_all(2 if not button else 1)
+	style.border_width_bottom = 3
+	style.set_corner_radius_all(3 if button else 5)
+	style.anti_aliasing = false
+	style.shadow_color = Color("#081b2680")
+	style.shadow_size = 2 if not button else 1
+	style.shadow_offset = Vector2(0,2)
+	style.content_margin_left = 7
+	style.content_margin_right = 7
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	return style
+
+func style_meter(meter: ProgressBar) -> void:
+	var base := premium_frame(Color("#0f2631"),Color("#365762"),true)
+	var fill := premium_frame(Color("#61cbb4"),Color("#8fe1c4"),true)
+	base.set_content_margin_all(0)
+	fill.set_content_margin_all(0)
+	meter.add_theme_stylebox_override("background",base)
+	meter.add_theme_stylebox_override("fill",fill)
