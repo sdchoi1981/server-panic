@@ -4,6 +4,8 @@ signal changed
 signal built
 signal inspected(cell: Vector2i)
 const WorldExperience = preload("res://src/world_experience.gd")
+const RC29_ATLAS = preload("res://assets/art/rc29_equipment.svg")
+const RC29_KEYS = ["server","database","cache","network","firewall","ddos","backup","security","router","switch","balancer","ups","generator","cooler","ids","ips","siem","gpu","liquid","storage"]
 const Rc11Art = preload("res://src/rc11_art.gd")
 const Rc12Art = preload("res://src/rc12_art.gd")
 const Rc13Art = preload("res://src/rc13_art.gd")
@@ -128,6 +130,13 @@ static func equipment_art(key: String) -> AtlasTexture:
 	return _equipment_cache[key]
 
 static func _make_equipment_art(key: String) -> AtlasTexture:
+	if key in RC29_KEYS:
+		var index: int=RC29_KEYS.find(key)
+		var sprite:=AtlasTexture.new()
+		sprite.atlas=RC29_ATLAS
+		sprite.region=Rect2((index%5)*200,floori(index/5.0)*200,200,200)
+		sprite.filter_clip=true
+		return sprite
 	if key=="suppression":
 		var suppression := AtlasTexture.new()
 		suppression.atlas = SUPPRESSION_ART
@@ -378,11 +387,13 @@ func _draw() -> void:
 			var points := tile_points(i,j)
 			var zone: String = model.zone_at(Vector2i(i,j))
 			var index := Rc13Art.floor_index(zone)
-			var tile_tint := Color.WHITE if (i+j)%2==0 else Color("#e1e8e9")
+			var tile_tint := Color("#edf4ef") if (i+j)%2==0 else Color("#d6e4e0")
 			var dest := Rect2(points[3],Vector2(tile.x*2.0,tile.y*2.0))
 			dest.position.y = points[0].y
 			draw_texture_rect_region(Rc13Art.FLOORS,dest,Rc13Art.floor_region(index),tile_tint)
 			draw_floor_detail(Vector2i(i,j),tile,zone)
+			if tile.x>=26.0 and zone=="Server" and not model.layout.has(model.cell_id(Vector2i(i,j))) and (i+j)%4==0:
+				draw_service_grate(Vector2i(i,j),tile)
 			if not heat_view:
 				draw_floor_light(Vector2i(i,j),tile,zone)
 			if zone=="Server":
@@ -486,8 +497,8 @@ func _draw() -> void:
 	draw_sleeping_cat(project_cell(float(n)-0.5,float(n)-0.15),tile.x)
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
 		var p := project_cell(hover.x+0.5,hover.y+0.5)
-		var illustrated: bool = (Rc11Art.EQUIPMENT.has(selected) and Rc11Art.texture()!=null) or selected in Rc12Art.EQUIPMENT or selected in ENTERPRISE_KEYS
-		var ghost_size := tile.x*(1.76 if illustrated else 2.05)
+		var illustrated: bool = selected in RC29_KEYS or (Rc11Art.EQUIPMENT.has(selected) and Rc11Art.texture()!=null) or selected in Rc12Art.EQUIPMENT or selected in ENTERPRISE_KEYS
+		var ghost_size := tile.x*(1.80 if illustrated else 2.05)
 		var ghost := equipment_art(selected)
 		var allowed: bool = model.can_buy(selected) and model.equipment_allowed(hover)
 		var preview_color := Color("#75e8c6") if allowed else Color("#ff8c83")
@@ -514,8 +525,8 @@ func _draw() -> void:
 	draw_incident_banner(font)
 
 func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: int = 0) -> void:
-	var new_art: bool = (Rc11Art.EQUIPMENT.has(key) and Rc11Art.texture()!=null) or key in Rc12Art.EQUIPMENT or key in ENTERPRISE_KEYS
-	var side := tile.x*(1.76 if new_art else 2.05)
+	var new_art: bool = key in RC29_KEYS or (Rc11Art.EQUIPMENT.has(key) and Rc11Art.texture()!=null) or key in Rc12Art.EQUIPMENT or key in ENTERPRISE_KEYS
+	var side := tile.x*(1.80 if new_art else 2.05)
 	var target := Rect2((p-Vector2(side*0.5,side*(0.95 if new_art else 0.91))).round(),Vector2.ONE*side)
 	draw_soft_shadow(p+Vector2(tile.x*0.16,tile.y*0.14),tile.x*0.70,tile.y*0.48)
 	poly([p+Vector2(-tile.x*0.34,0),p+Vector2(tile.x*0.36,-tile.y*0.20),p+Vector2(tile.x*0.89,tile.y*0.38),p+Vector2(tile.x*0.30,tile.y*0.69)],Color("#172b3b38"))
@@ -1476,3 +1487,13 @@ func draw_operating_device(p: Vector2,tile: Vector2,key: String,id: String,orien
 		var bars: int = clampi(ceili(visual_utilization*4.0),1,4)
 		for i in range(bars):
 			draw_rect(Rect2(p+Vector2(sign_x*tile.x*0.17-2.0,-tile.x*(0.22+float(i)*0.08)),Vector2(maxf(2.0,tile.x*0.09),maxf(1.0,tile.x*0.025))),Color(tint.r,tint.g,tint.b,0.55+0.40*absf(sin(phase*3.0+i))))
+
+func draw_service_grate(cell: Vector2i,tile: Vector2) -> void:
+	var a:=project_cell(cell.x+0.24,cell.y+0.24)
+	var b:=project_cell(cell.x+0.76,cell.y+0.24)
+	var c:=project_cell(cell.x+0.76,cell.y+0.76)
+	var d:=project_cell(cell.x+0.24,cell.y+0.76)
+	poly([a,b,c,d],Color("#506d7880"))
+	for i in range(1,5):
+		var fraction:=float(i)/5.0
+		draw_line(a.lerp(d,fraction),b.lerp(c,fraction),Color("#b4c9ca"),maxf(1.0,tile.x*0.023),true)

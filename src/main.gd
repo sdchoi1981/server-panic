@@ -122,6 +122,14 @@ var tech_panel: VBoxContainer
 var tech_status: Label
 var tech_buttons: Dictionary = {}
 var sidebar_tabs: Dictionary = {}
+const SIDEBAR_GROUPS = {"Operate":["Overview","Clients","SOC","Device"],"Build & grow":["Rooms","Team","Lab","Enterprise"],"Progress":["Goals","Stats"]}
+var sidebar_group_buttons: Dictionary = {}
+var sidebar_context: Label
+var decision_title: Label
+var decision_detail: Label
+var decision_accept: Button
+var decision_decline: Button
+var result_layer: Control
 var current_sidebar: String = "Clients"
 var overview_panel: VBoxContainer
 var pulse_status: Label
@@ -398,22 +406,28 @@ func _ready() -> void:
 	body.add_child(side_scroll)
 	var right := panel_box(side_scroll)
 	right.custom_minimum_size.x = 272
-	var side_tabs := HBoxContainer.new()
+	var groups:=HBoxContainer.new()
+	right.add_child(groups)
+	for group in SIDEBAR_GROUPS:
+		var group_key: String=group
+		var group_button:=action(group_key,func(): open_sidebar(str(SIDEBAR_GROUPS[group_key][0])))
+		group_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		group_button.add_theme_font_size_override("font_size",12)
+		groups.add_child(group_button)
+		sidebar_group_buttons[group_key]=group_button
+	var side_tabs:=GridContainer.new()
+	side_tabs.columns=2
 	right.add_child(side_tabs)
-	var second_tabs := HBoxContainer.new()
-	right.add_child(second_tabs)
-	var third_tabs := HBoxContainer.new()
-	right.add_child(third_tabs)
-	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms","Stats","Device","Overview","Enterprise"]:
-		var key: String = tab
-		var button := action(key,func(): open_sidebar(key))
-		if key=="Stats" or key=="Rooms":
-			button.icon = toolbar_icon(6 if key=="Stats" else 7)
+	for tab in ["Overview","Clients","SOC","Device","Rooms","Team","Lab","Enterprise","Goals","Stats"]:
+		var key: String=tab
+		var button:=action(key,func(): open_sidebar(key))
 		button.add_theme_font_size_override("font_size",14)
-		button.custom_minimum_size.x = 50
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		(third_tabs if key in ["Overview","Enterprise"] else (second_tabs if key in ["Goals","Rooms","Stats","Device"] else side_tabs)).add_child(button)
-		sidebar_tabs[key] = button
+		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		side_tabs.add_child(button)
+		sidebar_tabs[key]=button
+	sidebar_context=label("",13,MUTED)
+	sidebar_context.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(sidebar_context)
 	soc_tab = sidebar_tabs["SOC"]
 	clients_panel = VBoxContainer.new()
 	right.add_child(clients_panel)
@@ -447,7 +461,7 @@ func _ready() -> void:
 	setup_inspector(right)
 	setup_overview(right)
 	setup_enterprise(right)
-	open_sidebar("Clients")
+	open_sidebar("Overview")
 	var build_panel := panel_box(root)
 	var shop_header := HBoxContainer.new()
 	build_panel.add_child(shop_header)
@@ -470,13 +484,13 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(86, 74)
+		btn.custom_minimum_size = Vector2(86, 80)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 52)
+		btn.add_theme_constant_override("icon_max_width", 60)
 		btn.add_theme_font_size_override("font_size", 12)
 		btn.add_theme_stylebox_override("normal",premium_frame(Color("#233b47"),Color("#3e5965"),true))
 		btn.add_theme_stylebox_override("hover",premium_frame(Color("#38575b"),Color("#e4bc73"),true))
@@ -565,6 +579,7 @@ func advance() -> void:
 		return
 	var previous_incident: String = sim.incident
 	var prior_scenario_state: String = sim.scenario_state
+	var prior_decisions: int=sim.decisions.successes
 	var previous_bids: int = sim.business_depth.completed
 	var previous_opportunities: int = sim.polish.completed
 	var previous_milestones: int = sim.enterprise.milestones.size()
@@ -573,6 +588,8 @@ func advance() -> void:
 	if sim.scenario_state!=prior_scenario_state:
 		running = false
 		open_sidebar("Goals")
+		if not qa_mode and DisplayServer.get_name()!="headless":
+			show_scenario_result()
 	sim.update_tutorial()
 	if autosave and (sim.day%3==0 or sim.scenario_state!=prior_scenario_state):
 		if not SaveService.write_save(slot_path(true),sim.snapshot()):
@@ -585,7 +602,7 @@ func advance() -> void:
 			select_sidebar(true)
 	elif sim.scenario_state=="failed" and prior_scenario_state!="failed":
 		audio.play_effect("failure")
-	elif sim.business_depth.completed>previous_bids or sim.polish.completed>previous_opportunities or sim.enterprise.milestones.size()>previous_milestones or sim.scenario_state=="won" and prior_scenario_state!="won":
+	elif sim.decisions.successes>prior_decisions or sim.business_depth.completed>previous_bids or sim.polish.completed>previous_opportunities or sim.enterprise.milestones.size()>previous_milestones or sim.scenario_state=="won" and prior_scenario_state!="won":
 		audio.play_effect("milestone")
 	elif previous_incident!="None" and sim.incident=="None":
 		audio.play_effect("recovery")
@@ -692,6 +709,7 @@ func refresh() -> void:
 	refresh_rooms()
 	refresh_analytics()
 	refresh_overview()
+	refresh_management_decisions()
 	refresh_premium_bids()
 	refresh_enterprise()
 	refresh_pulse()
@@ -1140,7 +1158,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC28  /  Launch Candidate", 12, MUTED)
+	var version := label("v1.0 RC29  /  Commercial Quality", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1228,8 +1246,18 @@ func open_sidebar(key: String) -> void:
 	enterprise_panel.visible = key == "Enterprise"
 	if key!="Device":
 		sale_armed = false
+	var active_group: String="Operate"
+	for group in SIDEBAR_GROUPS:
+		if key in SIDEBAR_GROUPS[group]:
+			active_group=group
+	for group in sidebar_group_buttons:
+		var group_button: Button=sidebar_group_buttons[group]
+		group_button.modulate=Color("#a2efd3") if group==active_group else Color.WHITE
+	if is_instance_valid(sidebar_context):
+		sidebar_context.text=t({"Operate":"Run the business and respond to incidents.","Build & grow":"Develop your facilities, staff and technology.","Progress":"Track objectives and operating history."}[active_group])
 	for tab in sidebar_tabs:
 		var tab_button: Button = sidebar_tabs[tab]
+		tab_button.visible=tab in SIDEBAR_GROUPS[active_group]
 		tab_button.modulate = Color.WHITE
 		tab_button.add_theme_stylebox_override("normal",premium_frame(Color("#365958"),Color("#b1d3bc"),true) if tab==key else premium_frame(Color("#263e4b"),Color("#3e5965"),true))
 	if sim.cyber_active():
@@ -1988,6 +2016,7 @@ func setup_overview(parent: VBoxContainer) -> void:
 		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info_card.add_child(value)
 		overview_values[key] = value
+	setup_management_decisions(overview_panel)
 	var growth_card := panel_box(overview_panel)
 	growth_card.add_child(label("Long-term growth",17,BLUE))
 	growth_status = label("",13,INK)
@@ -2400,6 +2429,9 @@ func refresh_pulse() -> void:
 	elif sim.incident!="None":
 		text_key="Incident active · Review operations"
 		tint=AMBER
+	elif sim.decisions.active or not sim.decisions.current(sim).is_empty():
+		text_key="Management decision · Review in Overview"
+		tint=BLUE
 	elif sim.business_depth.active>=0 or sim.business_depth.offer_id(sim)>=0:
 		text_key="Premium contract · Review in Clients"
 		pulse_target="Clients"
@@ -2460,7 +2492,7 @@ func capture_checkpoint(stage: String, panel: String, outside: bool = false) -> 
 	var filename: String = "%s-%s-D%03d.png" % [playthrough_id,stage,sim.day]
 	if img==null or img.is_empty() or img.save_png("res://build/playthrough/"+filename)!=OK:
 		return false
-	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal})
+	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal,"decision_active":sim.decisions.active,"decision_successes":sim.decisions.successes,"decision_failures":sim.decisions.failures})
 	print("PLAYTHROUGH %s %s day=%d state=%s cash=%d" % [playthrough_id,stage,sim.day,sim.scenario_state,sim.cash])
 	return true
 
@@ -2538,6 +2570,12 @@ func capture_playthrough() -> void:
 		if not await capture_checkpoint("05-complete","Goals"):
 			get_tree().quit(1)
 			return
+		if id=="c1":
+			show_scenario_result()
+			if not await capture_checkpoint("05-debrief","Goals"):
+				get_tree().quit(1)
+				return
+			close_scenario_result()
 		if id in ScenarioCatalog.CAMPAIGN and not await capture_checkpoint("06-exterior","Goals",true):
 			get_tree().quit(1)
 			return
@@ -2601,6 +2639,26 @@ func capture_playthrough() -> void:
 	if not await capture_checkpoint("03-result","Clients"):
 		get_tree().quit(1)
 		return
+	playthrough_id="management-decision"
+	if not reset_playthrough("","Relaxed"):
+		get_tree().quit(1)
+		return
+	if not PlaythroughRoutes.build_to(sim,{"server":2,"database":2,"network":2,"cooler":2}):
+		get_tree().quit(1)
+		return
+	while sim.day<3:
+		sim.tick()
+	if not await capture_checkpoint("01-offer","Overview") or not sim.decisions.accept(sim):
+		get_tree().quit(1)
+		return
+	if not await capture_checkpoint("02-active","Overview"):
+		get_tree().quit(1)
+		return
+	while sim.decisions.active and sim.cash>=0:
+		sim.tick()
+	if not await capture_checkpoint("03-result","Overview"):
+		get_tree().quit(1)
+		return
 	var manifest := FileAccess.open("res://build/playthrough/manifest.json",FileAccess.WRITE)
 	if manifest==null:
 		get_tree().quit(1)
@@ -2628,7 +2686,7 @@ func refresh_world_hud() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if not is_instance_valid(hud) or not hud.visible or is_instance_valid(title_layer) or is_instance_valid(settings_layer):
+	if not is_instance_valid(hud) or not hud.visible or is_instance_valid(title_layer) or is_instance_valid(settings_layer) or is_instance_valid(result_layer):
 		return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
@@ -2788,3 +2846,95 @@ func capture_store() -> void:
 			get_tree().quit(1)
 			return
 	get_tree().quit(0)
+
+func setup_management_decisions(parent: VBoxContainer) -> void:
+	var card:=panel_box(parent)
+	card.add_child(label("Management decisions",18,BLUE))
+	decision_title=label("",15,GREEN)
+	decision_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(decision_title)
+	decision_detail=label("",13,INK)
+	decision_detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(decision_detail)
+	var buttons:=HBoxContainer.new()
+	card.add_child(buttons)
+	decision_accept=action("Commit",func(): sim.decisions.accept(sim); refresh())
+	decision_accept.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	buttons.add_child(decision_accept)
+	decision_decline=action("Decline",func(): sim.decisions.decline(sim); refresh())
+	decision_decline.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	buttons.add_child(decision_decline)
+
+func refresh_management_decisions() -> void:
+	if not is_instance_valid(decision_title):
+		return
+	var d=sim.decisions
+	var item: Dictionary=d.current(sim)
+	decision_title.text=t(str(item.title)) if not item.is_empty() else (t(d.last) if not d.last.is_empty() else t("Next decision: day %d") % d.due_day)
+	decision_detail.text=""
+	if not d.available(sim):
+		decision_title.text=t("Available in sandbox and endless.")
+	elif not item.is_empty():
+		decision_detail.text=t(str(item.brief))+"\n"+t("Cost $%d · Reward $%d · %d days") % [int(item.cost),int(item.reward),d.remaining if d.active else int(item.days)]
+		decision_detail.text+="\n"+t("Required availability %.0f%%") % float(item.sla)+" · "+t("Condition met" if d.condition_met(sim,item) else "Condition not met")
+		decision_detail.text+="\n"+t("Investment is lost if a daily requirement fails.")
+	decision_accept.text=t("In progress" if d.active else "Commit")
+	decision_accept.disabled=item.is_empty() or d.active or sim.cash<int(item.get("cost",0))
+	decision_decline.disabled=item.is_empty() or d.active
+
+func show_scenario_result() -> void:
+	if is_instance_valid(result_layer):
+		return
+	var won: bool=sim.scenario_state=="won"
+	result_layer=Control.new()
+	add_child(result_layer)
+	result_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade:=ColorRect.new()
+	shade.color=Color("#071521dd")
+	result_layer.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center:=CenterContainer.new()
+	result_layer.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var card:=panel_box(center)
+	card.custom_minimum_size.x=420
+	card.add_theme_constant_override("separation",12)
+	var emblem:=TextureRect.new()
+	emblem.texture=ConstructionMap.equipment_art("server" if won else "firewall")
+	emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	emblem.custom_minimum_size=Vector2(120,100)
+	card.add_child(emblem)
+	var heading:=label("Scenario complete!" if won else "Scenario failed.",32,GREEN if won else RED)
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	card.add_child(heading)
+	var item: Dictionary=ScenarioCatalog.find(sim.scenario_id)
+	var sub:=label(str(item.get("title","")),20,INK)
+	sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	card.add_child(sub)
+	if won and sim.campaign_medal>0:
+		var medal:=label(["","Bronze","Silver","Gold"][sim.campaign_medal],24,Color("#f6cc7a"))
+		medal.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		card.add_child(medal)
+	var detail:=label("",18,MUTED)
+	detail.text=t("DAY")+" %d   ·   " % sim.day+t("AVAILABILITY")+" %.1f%%\n" % sim.uptime+t("CASH")+" $%d" % sim.cash
+	if not won:
+		detail.text+="\n"+t(sim.scenario_failure)
+	detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	card.add_child(detail)
+	var close:=action("Review company",close_scenario_result)
+	close.custom_minimum_size.y=44
+	card.add_child(close)
+	var next:=action("Choose another scenario" if won else "Retry scenario",func():
+		close_scenario_result()
+		if won:
+			show_title()
+		else:
+			confirm_scenario_retry())
+	card.add_child(next)
+
+func close_scenario_result() -> void:
+	if is_instance_valid(result_layer):
+		result_layer.hide()
+		result_layer.queue_free()
+		result_layer=null
