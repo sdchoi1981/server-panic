@@ -334,7 +334,7 @@ func _draw() -> void:
 					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),5.5,Color("#f7bd54"))
 					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),2.5,Color("#875724"))
 			elif model.zone_at(Vector2i(x,y)) != "Server":
-				draw_zone_detail(project_cell(x+0.5,y+0.5),tile,model.zone_at(Vector2i(x,y)),x+y)
+				draw_zone_detail(project_cell(x+0.5,y+0.5),tile,model.furniture_at(Vector2i(x,y)))
 			if walls_visible:
 				draw_room_edges(Vector2i(x,y),tile,true)
 		for route_index in range(staff_routes.size()):
@@ -342,7 +342,7 @@ func _draw() -> void:
 			var walk_time: float = float(route.size()-1)*0.75
 			var cycle: float = walk_time*2.0+3.0
 			var t: float = fposmod(phase+route_index*0.8,cycle)
-			var working: bool = t>=walk_time and t<walk_time+3.0
+			var working: bool = route.size()>1 and t>=walk_time and t<walk_time+3.0
 			var progress: float = minf(float(route.size()-1),t/0.75) if t<walk_time else (float(route.size()-1) if working else maxf(0.0,(cycle-t)/0.75))
 			var step: int = mini(floori(progress),route.size()-1)
 			var a: Vector2 = Vector2(route[step])
@@ -489,10 +489,10 @@ func update_staff_routes(n: int) -> void:
 				var cell := Vector2i(x,y)
 				if not model.walkable(cell) or model.zone_at(cell)!=zone:
 					continue
-				if role=="Operations":
+				if role=="Operations" or role=="Security" or role=="Research":
 					var adjacent := false
 					for delta in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]:
-						if model.layout.has(model.cell_id(cell+delta)):
+						if (role=="Operations" and model.layout.has(model.cell_id(cell+delta))) or (role!="Operations" and model.furniture_at(cell+delta)>=0 and model.zone_at(cell+delta)==zone):
 							adjacent = true
 					if not adjacent:
 						continue
@@ -682,15 +682,9 @@ func draw_break_corner(p: Vector2, tile: Vector2) -> void:
 	draw_circle(p+Vector2(-u*0.25,-u*0.38),u*0.14,Color("#906447"))
 	draw_circle(p+Vector2(u*0.35,-u*0.12),u*0.22,Color("#d5f1dd"))
 
-func draw_zone_detail(p: Vector2, tile: Vector2, zone: String, index: int) -> void:
-	# Leave alternating tiles as circulation space rather than filling every square.
-	if index%2!=0:
+func draw_zone_detail(p: Vector2, tile: Vector2, art_index: int) -> void:
+	if art_index<0:
 		return
-	var art_index := 0
-	match zone:
-		"Office": art_index = 5 if index%6==0 else 0
-		"SOC": art_index = 1
-		"Break": art_index = 2 if index%6==0 else (3 if index%6==2 else 4)
 	var side := tile.x*1.85
 	var region := Rect2((art_index%3)*384,floori(art_index/3.0)*384,384,384)
 	draw_texture_rect_region(INTERIOR_ART,Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side),region)
