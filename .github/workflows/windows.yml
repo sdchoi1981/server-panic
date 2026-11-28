@@ -160,7 +160,12 @@ jobs:
           assert cloud["cloud_streak"] >= 7 and cloud["equipped_regions"] >= 2
           growth = {x["day"]: x for x in rows if x["scenario"] == "endless"}
           assert growth[365]["grid"] > growth[30]["grid"] and growth[365]["staff"] > growth[30]["staff"]
+          exteriors = [x for x in rows if x["stage"] == "06-exterior"]
+          assert {x["scenario"] for x in exteriors} == {"c1","c2","c3","c4","c5","c6"}
+          assert len({x["district"] for x in exteriors}) == 6 and all(x["exterior"] for x in exteriors)
+          assert {x["day"] for x in rows if x["scenario"] == "endless" and x["stage"] == "growth-exterior" and x["exterior"]} == {30,100,365}
           for row in rows:
+              assert row["campus_tier"] == (0 if row["grid"] < 7 else (1 if row["grid"] < 10 else 2))
               assert (folder / row["file"]).stat().st_size > 1000, row
           print(f"Verified {len(rows)} distinct playthrough checkpoints")
           PY
