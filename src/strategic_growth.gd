@@ -45,7 +45,7 @@ func activate(model) -> bool:
 func metrics(model) -> Dictionary:
 	if not enabled:
 		return {"heat":1.0,"power":1.0,"hotspots":0,"cooled":0,"racks":0,"cells":{}}
-	var signature: int=hash([model.layout,model.rotations,model.grid_size])
+	var signature: int=hash([model.layout,model.grid_size])
 	if signature==_layout_hash and not _layout_result.is_empty():
 		return _layout_result
 	_layout_hash=signature
@@ -89,6 +89,10 @@ func gpu_multiplier() -> float:
 	return float(PROFILES[profile].gpu) if enabled else 1.0
 func heat_multiplier(model) -> float:
 	return float(metrics(model).heat)*(1.12 if active_story==0 and story_choice==0 else (1.32 if active_story==0 else 1.0)) if enabled else 1.0
+func story_load() -> float:
+	return 300.0 if enabled and active_story==1 and story_choice==0 else 0.0
+func story_revenue(model) -> int:
+	return 500 if story_load()>0.0 and model.uptime>=97.0 else 0
 func cooling_multiplier() -> float:
 	return 1.30 if enabled and active_story==0 and story_choice==0 else 1.0
 func security_bonus() -> int:
