@@ -2527,7 +2527,7 @@ func capture_checkpoint(stage: String, panel: String, outside: bool = false) -> 
 	var filename: String = "%s-%s-D%03d.png" % [playthrough_id,stage,sim.day]
 	if img==null or img.is_empty() or img.save_png("res://build/playthrough/"+filename)!=OK:
 		return false
-	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal,"decision_active":sim.decisions.active,"decision_successes":sim.decisions.successes,"decision_failures":sim.decisions.failures,"market_leases":sim.customer_market.leases.size(),"market_won":sim.customer_market.won,"market_churn":sim.customer_market.churn,"market_expired":sim.customer_market.expired,"market_net":sim.customer_market.total_net})
+	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal,"decision_active":sim.decisions.active,"decision_successes":sim.decisions.successes,"decision_failures":sim.decisions.failures,"market_leases":sim.customer_market.leases.size(),"market_won":sim.customer_market.won,"market_churn":sim.customer_market.churn,"market_expired":sim.customer_market.expired,"market_net":sim.customer_market.total_net,"debt":sim.market_economy.loan_balance,"tariff":sim.market_economy.tariff(sim.day),"loan_interest":sim.market_economy.total_interest,"rival_wins":sim.market_economy.rival_wins.duplicate()})
 	print("PLAYTHROUGH %s %s day=%d state=%s cash=%d" % [playthrough_id,stage,sim.day,sim.scenario_state,sim.cash])
 	return true
 
@@ -2714,6 +2714,27 @@ func capture_playthrough() -> void:
 	while not sim.customer_market.leases.is_empty() and sim.cash>=0:
 		sim.tick()
 	if not await capture_checkpoint("04-settled","Clients"):
+		get_tree().quit(1)
+		return
+	playthrough_id="market-economy"
+	if not reset_playthrough("","Relaxed"):
+		get_tree().quit(1)
+		return
+	sim.market_economy.activate(sim)
+	sim.customer_market.activate(sim)
+	if not await capture_checkpoint("01-finance","Overview") or not sim.market_economy.borrow(sim,0):
+		get_tree().quit(1)
+		return
+	if not await capture_checkpoint("02-loan","Overview"):
+		get_tree().quit(1)
+		return
+	sim.customer_market.skip(sim)
+	while sim.day<8 and sim.cash>=0:
+		sim.tick()
+	if not await capture_checkpoint("03-market-shift","Overview"):
+		get_tree().quit(1)
+		return
+	if not sim.market_economy.repay(sim,sim.market_economy.loan_balance) or not await capture_checkpoint("04-repaid","Overview"):
 		get_tree().quit(1)
 		return
 	var manifest := FileAccess.open("res://build/playthrough/manifest.json",FileAccess.WRITE)
