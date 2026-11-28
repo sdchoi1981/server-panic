@@ -395,7 +395,13 @@ func spread_infection(online: Dictionary) -> void:
 		for id in infected:
 			if id in isolated:
 				continue
+			var adjacent := neighbors(id)
 			for neighbor in neighbors(id):
+				if layout[neighbor] in TRANSIT_KEYS and not neighbor in isolated and not neighbor in infected:
+					for downstream in neighbors(neighbor):
+						if not downstream in adjacent:
+							adjacent.append(downstream)
+			for neighbor in adjacent:
 				if layout[neighbor] in ["server","database","cache"] and not neighbor in infected and not neighbor in isolated and not neighbor in candidates:
 					candidates.append(neighbor)
 	if not candidates.is_empty() and rng.randf() < clampf(0.95 - float(online.ips)*0.22 - research_level*0.12,0.12,0.95):
@@ -414,7 +420,8 @@ func tick() -> void:
 	traffic = demand() * rng.randf_range(0.85, 1.15)
 	var online := online_counts()
 	if cyber_active():
-		cyber_stage = clampi(cyber_stage if response_guard > 0 else cyber_stage+1,1,5)
+		var advance_stage: bool = response_guard == 0 and (detection_score() < 60 or day % 2 == 0)
+		cyber_stage = clampi(cyber_stage+1 if advance_stage else cyber_stage,1,5)
 		spread_infection(online)
 		online = online_counts()
 	var severity: float = 1.0 + maxf(0.0,cyber_stage-1)*0.20
