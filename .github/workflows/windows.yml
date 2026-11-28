@@ -59,6 +59,10 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/customer_market_test.gd
       - name: Dynamic economy tests
         run: timeout 60 godot --headless --path . --script res://tests/market_economy_test.gd
+      - name: Strategic growth tests
+        run: timeout 60 godot --headless --path . --script res://tests/strategic_growth_test.gd
+      - name: Six strategy balance routes
+        run: timeout 120 godot --headless --path . --script res://tests/strategy_balance_test.gd
       - name: Scene smoke test
         shell: bash
         run: |
@@ -201,6 +205,11 @@ jobs:
           assert economy["03-market-shift"]["loan_interest"] > 0
           assert sum(economy["03-market-shift"]["rival_wins"]) == 1
           assert economy["04-repaid"]["debt"] == 0
+          strategy = {x["stage"]: x for x in rows if x["scenario"] == "strategic-growth"}
+          assert set(strategy) == {"01-layout","02-training","03-story","04-outcome"}
+          assert strategy["01-layout"]["strategy_profile"] == 1
+          assert strategy["03-story"]["certified"] == 1 and strategy["03-story"]["story_pending"]
+          assert strategy["04-outcome"]["story_success"] + strategy["04-outcome"]["story_fail"] == 1
           for row in rows:
               assert row["campus_tier"] == (0 if row["grid"] < 7 else (1 if row["grid"] < 10 else 2))
               assert (folder / row["file"]).stat().st_size > 1000, row
