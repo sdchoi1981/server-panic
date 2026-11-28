@@ -810,7 +810,12 @@ const WORDS = {
 "Room constructed.": ["방 건설 완료.","部屋建設完了。","房间建成。"],
 "Room demolished.": ["방 철거 완료.","部屋撤去完了。","房间已拆除。"],
 "Room needs empty space, 2x2 minimum and sufficient funds.": ["빈 공간, 최소 2×2 크기와 건설 자금이 필요합니다.","空き区域、最小2×2と資金が必要。","需要空地、至少2×2和足够资金。"],
-"Room constructed: %s.": ["방 건설: %s.","部屋建設：%s。","房间建成：%s。"]
+"Room constructed: %s.": ["방 건설: %s.","部屋建設：%s。","房间建成：%s。"],
+"Turn": ["회전","回転","旋转"],
+"Select equipment to turn its front face.": ["장비를 선택해 전면 방향을 바꾸세요.","機器を選択して向きを変更。","选择设备以改变朝向。"],
+"Equipment rotated.": ["장비 방향 변경 완료.","機器の向きを変更しました。","设备朝向已改变。"],
+"Select a rotatable device.": ["회전 가능한 장비를 선택하세요.","回転可能な機器を選択。","选择可旋转设备。"],
+"Ambience volume": ["환경음 볼륨","環境音音量","环境音音量"]
 }
 
 static func phrase(key: String, locale: String) -> String:
