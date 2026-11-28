@@ -499,7 +499,7 @@ func demand() -> float:
 	var total := 0.0
 	for index in contracts:
 		total += float(CONTRACTS[index].demand)
-	return total + business_depth.extra_demand() + customer_market.extra_demand()
+	return total + business_depth.extra_demand() + customer_market.extra_demand()+strategy.story_load()
 
 func upkeep() -> int:
 	var total := 110 + roundi(power_draw()/1000.0*6.0*market_economy.tariff(day)) + payroll()
@@ -917,7 +917,7 @@ func tick() -> void:
 	var business: Dictionary = enterprise.tick(self,online,had_outage)
 	revenue += int(business.revenue)
 	var market_result: Dictionary=customer_market.tick(self)
-	revenue+=int(market_result.revenue)
+	revenue+=int(market_result.revenue)+strategy.story_revenue(self)
 	var financing: Dictionary=market_economy.tick(self)
 	if market_economy.enabled:
 		if not enterprise.enabled():
