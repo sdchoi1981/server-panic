@@ -82,6 +82,13 @@ var campaign_unlocked: int = 0
 var scenario_next: Button
 var scenario_retry: Button
 var scenario_best_days: Dictionary = {}
+var scenario_best_medals: Dictionary = {}
+var bid_title: Label
+var bid_details: Label
+var bid_stats: Label
+var bid_awards: Label
+var bid_accept: Button
+var bid_skip: Button
 var next_day_button: Button
 var settings_layer: Control
 var music_volume: float = 0.65
@@ -410,6 +417,7 @@ func _ready() -> void:
 	mascot_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mascot_tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	advice.add_child(mascot_tip)
+	setup_premium_bids(clients_panel)
 	setup_soc(right)
 	setup_staff(right)
 	setup_tech(right)
@@ -533,6 +541,7 @@ func advance() -> void:
 		return
 	var previous_incident: String = sim.incident
 	var prior_scenario_state: String = sim.scenario_state
+	var previous_bids: int = sim.business_depth.completed
 	var previous_opportunities: int = sim.polish.completed
 	var previous_milestones: int = sim.enterprise.milestones.size()
 	sim.tick()
@@ -550,7 +559,7 @@ func advance() -> void:
 		if sim.cyber_active():
 			running = false
 			select_sidebar(true)
-	elif sim.polish.completed>previous_opportunities or sim.enterprise.milestones.size()>previous_milestones or sim.scenario_state=="won" and prior_scenario_state!="won":
+	elif sim.business_depth.completed>previous_bids or sim.polish.completed>previous_opportunities or sim.enterprise.milestones.size()>previous_milestones or sim.scenario_state=="won" and prior_scenario_state!="won":
 		audio.play_effect("milestone")
 	elif previous_incident!="None" and sim.incident=="None":
 		audio.play_effect("recovery")
@@ -652,6 +661,7 @@ func refresh() -> void:
 	refresh_rooms()
 	refresh_analytics()
 	refresh_overview()
+	refresh_premium_bids()
 	refresh_enterprise()
 	refresh_pulse()
 	if is_instance_valid(overhead_button):
@@ -1096,7 +1106,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC22  /  World Experience", 12, MUTED)
+	var version := label("v1.0 RC25  /  Business Depth", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1300,6 +1310,9 @@ func read_settings() -> void:
 		var stored_records = config.get_value("campaign","best_days",{})
 		if stored_records is Dictionary:
 			scenario_best_days = stored_records.duplicate()
+		var stored_medals = config.get_value("campaign","best_medals",{})
+		if stored_medals is Dictionary:
+			scenario_best_medals = stored_medals.duplicate()
 		fullscreen = bool(config.get_value("game","fullscreen",false))
 		window_choice = clampi(int(config.get_value("game","window",0)),0,2)
 		music_enabled = bool(config.get_value("game","music_enabled",true))
@@ -1323,6 +1336,7 @@ func write_settings() -> void:
 	config.set_value("game","difficulty",new_difficulty)
 	config.set_value("campaign","unlocked",campaign_unlocked)
 	config.set_value("campaign","best_days",scenario_best_days)
+	config.set_value("campaign","best_medals",scenario_best_medals)
 	config.set_value("game","fullscreen",fullscreen)
 	config.set_value("game","window",window_choice)
 	config.set_value("game","music_enabled",music_enabled)
@@ -1458,6 +1472,8 @@ func refresh_goals() -> void:
 		scenario_label.text = "%s\n%s · %s\n%s\n%s\n%s" % [t(str(item.title)),state_text,limit_text,t(str(item.brief)),t(sim.campaign_goal(item)),progress]
 		if sim.scenario_state=="won":
 			scenario_label.text += "\n"+t("Completed on day %d · Reward $%d") % [sim.scenario_completed_day,int(item.reward)]
+			if sim.campaign_medal>0:
+				scenario_label.text += "\n"+t("Completion medal: %s") % t(["","Bronze","Silver","Gold"][sim.campaign_medal])
 		elif sim.scenario_state=="failed" and not sim.scenario_failure.is_empty():
 			scenario_label.text += "\n"+t(sim.scenario_failure)
 		elif item.has("event") and not sim.scenario_event_started:
@@ -1984,6 +2000,9 @@ func update_campaign_unlock() -> void:
 	if not scenario_best_days.has(record_key) or finish_day<int(scenario_best_days[record_key]):
 		scenario_best_days[record_key] = finish_day
 		dirty = true
+	if sim.campaign_medal>int(scenario_best_medals.get(record_key,0)):
+		scenario_best_medals[record_key]=sim.campaign_medal
+		dirty=true
 	if dirty:
 		write_settings()
 
@@ -2044,6 +2063,9 @@ func show_scenarios() -> void:
 		var best_key: String = str(item.id)+"|"+new_difficulty
 		if scenario_best_days.has(best_key):
 			detail.text += "\n"+t("Best completion: day %d") % int(scenario_best_days[best_key])
+		var medal: int = clampi(int(scenario_best_medals.get(best_key,0)),0,3)
+		if medal>0:
+			detail.text += " · "+t(["","Bronze","Silver","Gold"][medal])
 		dialog.get_ok_button().disabled = locked
 	picker.item_selected.connect(update)
 	picker.select(0)
@@ -2316,6 +2338,10 @@ func refresh_pulse() -> void:
 	elif sim.incident!="None":
 		text_key="Incident active · Review operations"
 		tint=AMBER
+	elif sim.business_depth.active>=0 or sim.business_depth.offer_id(sim)>=0:
+		text_key="Premium contract · Review in Clients"
+		pulse_target="Clients"
+		tint=BLUE
 	elif sim.polish.index>=0:
 		text_key="Customer opportunity · Review in Overview"
 		tint=BLUE
@@ -2536,3 +2562,52 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F6: map_view.reset_camera()
 		_: return
 	get_viewport().set_input_as_handled()
+
+func setup_premium_bids(parent: VBoxContainer) -> void:
+	var card := panel_box(parent)
+	card.add_child(label("Premium contracts",18,BLUE))
+	bid_title=label("",15,GREEN)
+	bid_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(bid_title)
+	bid_details=label("",13,INK)
+	bid_details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(bid_details)
+	bid_accept=action("Accept bid",func(): sim.business_depth.accept(sim); refresh())
+	card.add_child(bid_accept)
+	bid_skip=action("Skip bid",func(): sim.business_depth.skip(sim); refresh())
+	card.add_child(bid_skip)
+	bid_stats=label("",13,MUTED)
+	bid_stats.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(bid_stats)
+	bid_awards=label("",13,MUTED)
+	bid_awards.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(bid_awards)
+
+func refresh_premium_bids() -> void:
+	if not is_instance_valid(bid_title):
+		return
+	var market = sim.business_depth
+	var eligible: bool = market.eligible(sim)
+	var item: Dictionary = market.current(sim)
+	bid_title.text=t("Available in sandbox and endless.") if not eligible else (t("Next bid: day %d") % market.next_day if item.is_empty() else t(str(item.name)))
+	bid_details.text=""
+	if eligible and not item.is_empty():
+		var required: float = sim.demand()+float(item.load) if market.active<0 else sim.demand()
+		bid_details.text=t(str(item.brief))+"\n"+t("Added %d RPS · SLA %.0f%% · %d days") % [int(item.load),float(item.sla),market.remaining if market.active>=0 else int(item.days)]
+		bid_details.text+="\n"+t("Bond $%d · Net reward $%d") % [int(item.bond),int(item.reward)]
+		bid_details.text+="\n"+t("Required %d RPS / available %d RPS") % [roundi(required*1.15),roundi(sim.capacity())]
+		bid_details.text+="\n"+t("GPU %d · Equipped regions %d") % [int(item.gpu),int(item.regions)]
+		bid_details.text+="\n"+t("Bond is lost if any daily SLA or equipment requirement fails.")
+		bid_details.add_theme_color_override("font_color",AMBER if sim.capacity()<required*1.15 or not market.requirements(sim,item) else INK)
+	bid_accept.disabled=not market.can_accept(sim)
+	bid_accept.text=t("In progress" if market.active>=0 else "Accept bid")
+	bid_skip.disabled=not eligible or market.active>=0 or item.is_empty()
+	bid_stats.text=t("Won %d · Failed %d · Net rewards $%d") % [market.completed,market.failed,market.earnings] if eligible else ""
+	if eligible and not market.result.is_empty():
+		bid_stats.text+="\n"+t(market.result)
+	var lines: PackedStringArray=[]
+	if eligible:
+		lines.append(t("Career awards: %d/%d") % [market.awards.size(),market.AWARDS.size()])
+		for award in market.AWARDS:
+			lines.append(("✓ " if str(award.id) in market.awards else "○ ")+t(str(award.title))+" · "+t(str(award.goal)))
+	bid_awards.text="\n".join(lines)
