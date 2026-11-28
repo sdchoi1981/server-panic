@@ -310,7 +310,7 @@ func update_tutorial() -> void:
 			0: done = day>=2
 			1: done = equipment.server>=2
 			2: done = int(online_counts().server)>=2
-			3: done = contracts.size()>=2
+			3: done = customer_market.won>=1 if strategy.customer_driven else contracts.size()>=2
 			4: done = staff.size()>=1
 			5: done = grid_size>=6
 		if not done:
@@ -605,7 +605,7 @@ func expand() -> bool:
 	return true
 
 func sign_contract(index: int) -> bool:
-	if index < 0 or index >= CONTRACTS.size() or contracts.has(index):
+	if index < 0 or index >= CONTRACTS.size() or contracts.has(index) or not strategy.legacy_contract_allowed(index):
 		return false
 	if reputation < float(CONTRACTS[index].rep):
 		return false
