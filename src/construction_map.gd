@@ -13,6 +13,8 @@ var moving := false
 var wiring := false
 var isolating := false
 var heat_view := false
+var zone_mode: String = ""
+const ZONE_COLORS = {"SOC":Color("#b8bce8"),"Office":Color("#b8dce9"),"Break":Color("#f4d6a6")}
 var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
 var message: String = "Select equipment, then click an empty tile."
@@ -68,6 +70,7 @@ func reset_camera() -> void:
 	queue_redraw()
 
 func select_build(key: String) -> void:
+	zone_mode = ""
 	selected = key
 	wiring = false
 	isolating = false
@@ -77,6 +80,7 @@ func select_build(key: String) -> void:
 	changed.emit()
 
 func select_move() -> void:
+	zone_mode = ""
 	selected = ""
 	wiring = false
 	isolating = false
@@ -86,6 +90,7 @@ func select_move() -> void:
 	changed.emit()
 
 func select_wire() -> void:
+	zone_mode = ""
 	selected = ""
 	moving = false
 	wiring = true
@@ -100,7 +105,14 @@ func select_isolate() -> void:
 	message = "Isolation mode: click a network device to quarantine or reconnect."
 	changed.emit()
 
+func select_zone(zone: String) -> void:
+	cancel_selection()
+	zone_mode = zone
+	message = "Click a tile to designate a room zone."
+	changed.emit()
+
 func cancel_selection() -> void:
+	zone_mode = ""
 	selected = ""
 	wiring = false
 	isolating = false
@@ -111,7 +123,7 @@ func cancel_selection() -> void:
 
 func tile_size() -> Vector2:
 	var n: float = float(model.grid_size)
-	var half_width := minf((size.x - 86.0) / (2.0 * n), (size.y - 26.0) / (n * 0.78 + 1.55)) * zoom
+	var half_width := minf((size.x - 64.0) / (2.0 * n), (size.y - 26.0) / (n * 0.78 + 1.35)) * zoom
 	return Vector2(maxf(12.0, half_width), maxf(4.68, half_width * 0.39))
 
 func origin() -> Vector2:
@@ -147,7 +159,10 @@ func _gui_input(event: InputEvent) -> void:
 			var cell := cell_at(event.position)
 			if model.valid_cell(cell):
 				var occupied: bool = model.layout.has(model.cell_id(cell))
-				if isolating:
+				if not zone_mode.is_empty():
+					if model.set_zone(cell,zone_mode):
+						message = "Zone designated. Three empty tiles give a staff bonus."
+				elif isolating:
 					message = "Isolation updated." if model.toggle_isolation(cell) else "Cannot reconnect an infected device. Recover it in SOC first."
 				elif wiring:
 					if model.is_network_device(model.cell_id(cell)):
@@ -200,6 +215,9 @@ func _draw() -> void:
 			var color := Color("#eaf0ef") if (i+j)%2 == 0 else Color("#dce6e8")
 			if i == n-1 or j == n-1:
 				color = Color("#c0dfd6")
+			var zone: String = model.zone_at(Vector2i(i,j))
+			if ZONE_COLORS.has(zone):
+				color = ZONE_COLORS[zone].lightened(0.10 if (i+j)%2==0 else 0.0)
 			draw_colored_polygon(points, color)
 			if heat_view:
 				var heat: float = clampf((model.temperature()-24.0)/16.0,0.0,1.0)
@@ -216,7 +234,7 @@ func _draw() -> void:
 			var cell := Vector2i(i,j)
 			if cell == hover or cell == source:
 				var available: bool = not model.layout.has(model.cell_id(cell))
-				var tint := Color("#52e5af55") if available or moving or wiring or isolating else Color("#ff687c55")
+				var tint := Color("#52e5af55") if available or moving or wiring or isolating or not zone_mode.is_empty() else Color("#ff687c55")
 				draw_colored_polygon(points, tint)
 				draw_polyline(outline, Color("#73d8c3"), 2.0, true)
 	var active: Dictionary = model.active_network()
@@ -259,6 +277,8 @@ func _draw() -> void:
 					var p := project_cell(x+0.5,y+0.5)
 					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),5.5,Color("#f7bd54"))
 					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),2.5,Color("#875724"))
+			elif model.zone_at(Vector2i(x,y)) != "Server":
+				draw_zone_detail(project_cell(x+0.5,y+0.5),tile,model.zone_at(Vector2i(x,y)),x+y)
 		for route_index in range(staff_routes.size()):
 			var route: Array = staff_routes[route_index]
 			var t: float = fposmod(phase * 0.35 + route_index * 1.7, float(route.size() * 2 - 2)) if route.size() > 1 else 0.0
@@ -296,8 +316,9 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 	var side := tile.x*1.95
 	var target := Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side)
 	draw_soft_shadow(p+Vector2(tile.x*0.10,tile.y*0.12),tile.x*0.67,tile.y*0.46)
-	var sprite := equipment_art(key)
-	draw_texture_rect(sprite,target,false)
+	var idx: int = maxi(0,STUDIO_KEYS.find(key))
+	var region := Rect2((idx%5)*256,floori(idx/5.0)*256,256,256)
+	draw_texture_rect_region(STUDIO_ART,target,region)
 	if key == "server" and fposmod(phase+index*0.17,1.0)<0.65:
 		var led := target.position+Vector2(side*35.0/128.0,side*52.0/128.0)
 		draw_circle(led,maxf(1.6,side*0.022),Color("#ff7581") if model.uptime<85.0 else Color("#b9ffe5"))
@@ -368,7 +389,7 @@ func draw_plant(p: Vector2, scale_value: float) -> void:
 	draw_circle(p+Vector2(r*0.55,-r*1.5),r*0.7,Color("#76d69b"))
 
 func update_staff_routes(n: int) -> void:
-	var signature: int = hash(model.layout) + n*100 + model.staff.size()*100000
+	var signature: int = hash(model.layout) + hash(model.zones) + n*100 + model.staff.size()*100000
 	if signature == last_layout_hash:
 		return
 	last_layout_hash = signature
@@ -377,7 +398,7 @@ func update_staff_routes(n: int) -> void:
 		var route: Array = []
 		for x in range(n):
 			var cell := Vector2i(x,y)
-			if model.layout.has(model.cell_id(cell)):
+			if model.layout.has(model.cell_id(cell)) or model.zone_at(cell)!="Server":
 				if route.size() >= 2:
 					staff_routes.append(route)
 				route = []
@@ -423,6 +444,10 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
 	draw_arc(head-Vector2(0,u*0.52),u*0.52,3.4,5.3,12,Color("#ffe8a2"),2.0,true)
 	draw_line(head+Vector2(-u*0.8,-u*0.25),head+Vector2(u*0.8,-u*0.25),Color("#db9a29"),maxf(2.0,u*0.16),true)
 	draw_circle(head+Vector2(-u*0.18,-u*0.62),u*0.13,Color("#fff1ae"))
+	if role=="Security":
+		draw_arc(head,u*0.80,3.2,6.2,12,Color("#5b568e"),3.0,true)
+	elif role=="Research":
+		draw_line(head+Vector2(-u*0.45,-u*0.02),head+Vector2(u*0.45,-u*0.02),Color("#6d604f"),1.4,true)
 	if idx < model.staff.size():
 		var font := ThemeDB.fallback_font
 		var name_text: String = str(model.staff[idx].name)
@@ -525,11 +550,11 @@ func draw_landscape() -> void:
 	# Calm studio lighting, with a brighter center behind the miniature.
 	for i in range(48):
 		var t := float(i)/48.0
-		var shade := Color("#eaf3ef").lerp(Color("#abc9c3"),t)
+		var shade := Color("#d8e9ed").lerp(Color("#819fae"),t)
 		draw_rect(Rect2(0,floorf(size.y*t),size.x,ceilf(size.y/48.0)+1.0),shade)
 	for y in range(12,int(size.y),32):
 		for x in range(12,int(size.x),32):
-			draw_circle(Vector2(x,y),0.9,Color("#ffffff40"))
+			draw_circle(Vector2(x,y),0.7,Color("#ffffff32"))
 	if model == null:
 		return
 	var font := ThemeDB.fallback_font
@@ -545,3 +570,22 @@ func draw_break_corner(p: Vector2, tile: Vector2) -> void:
 	draw_circle(p+Vector2(-u*0.25,-u*0.38),u*0.24,Color("#ffffff"))
 	draw_circle(p+Vector2(-u*0.25,-u*0.38),u*0.14,Color("#906447"))
 	draw_circle(p+Vector2(u*0.35,-u*0.12),u*0.22,Color("#d5f1dd"))
+
+func draw_zone_detail(p: Vector2, tile: Vector2, zone: String, index: int) -> void:
+	var u := tile.x*0.25
+	if zone=="Break":
+		if index%2==0:
+			draw_break_corner(p,tile)
+		else:
+			draw_soft_shadow(p,u*1.5,u*0.65)
+			poly([p+Vector2(-u,-u),p+Vector2(u,-u),p+Vector2(u*1.45,0),p+Vector2(-u*0.55,0)],Color("#edb47b"))
+			poly([p+Vector2(-u,-u),p+Vector2(u,-u),p+Vector2(u,-u*0.45),p+Vector2(-u,-u*0.45)],Color("#f9d6a1"))
+			poly([p+Vector2(-u*0.55,0),p+Vector2(u*1.45,0),p+Vector2(u*1.45,u*0.45),p+Vector2(-u*0.55,u*0.45)],Color("#c58f67"))
+	elif zone=="Office":
+		draw_desk(p,tile)
+	else:
+		draw_desk(p,tile)
+		var q := p+Vector2(u*0.2,-u*1.5)
+		draw_rect(Rect2(q-Vector2(u*0.6,u*0.45),Vector2(u*1.2,u*0.8)),Color("#34486c"))
+		draw_rect(Rect2(q-Vector2(u*0.48,u*0.33),Vector2(u*0.96,u*0.55)),Color("#a0e2db"))
+		draw_polyline(PackedVector2Array([q+Vector2(-u*0.4,0),q+Vector2(-u*0.2,-u*0.17),q+Vector2(0,u*0.1),q+Vector2(u*0.3,-u*0.22)]),Color("#398d8a"),1.5,true)
