@@ -50,6 +50,8 @@ jobs:
           mkdir -p build
           godot --headless --path . --export-release "Windows Desktop" build/DataCenterTycoon.exe
           test -s build/DataCenterTycoon.exe
+          cp assets/lucide/LICENSE build/LUCIDE-LICENSE.txt
+          cp THIRD_PARTY_ASSETS.md build/THIRD_PARTY_ASSETS.md
       - name: Capture actual game screen
         shell: bash
         env:
@@ -112,8 +114,6 @@ jobs:
       - name: Package release notes and checksum
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release && github.ref == 'refs/heads/main' }}
         run: |
-          cp assets/lucide/LICENSE build/LUCIDE-LICENSE.txt
-          cp THIRD_PARTY_ASSETS.md build/THIRD_PARTY_ASSETS.md
           cp RELEASE_README.md build/README.txt
           cd build
           sha256sum DataCenterTycoon.exe > SHA256SUMS.txt
