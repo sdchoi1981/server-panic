@@ -34,7 +34,7 @@ jobs:
       - name: Install CJK fonts for locale screenshots
         run: |
           sudo apt-get update
-          sudo apt-get install -y fonts-noto-cjk
+          sudo apt-get install -y fonts-noto-cjk python3-pil python3-cairosvg
       - name: Import project
         run: godot --headless --editor --path . --quit
       - name: Simulation tests
@@ -51,6 +51,8 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/business_depth_test.gd
       - name: Immersion audio and graphics settings tests
         run: timeout 60 godot --headless --path . --script res://tests/immersion_test.gd
+      - name: Launch profile and demo isolation tests
+        run: timeout 60 godot --headless --path . --script res://tests/launch_profile_test.gd
       - name: Scene smoke test
         shell: bash
         run: |
@@ -199,6 +201,33 @@ jobs:
           PY
             mv build/benchmark "build/benchmark-$resolution"
           done
+      - name: Capture native 16 by 9 store gameplay and generate draft capsules
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 120 xvfb-run -a -s "-screen 0 2048x1200x24" godot --audio-driver Dummy --path . --resolution 1920x1080 -- --capture-store 2>&1 | tee /tmp/store-capture.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/store-capture.log; then exit 1; fi
+          /usr/bin/python3 tools/generate_store_capsules.py
+          /usr/bin/python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          shots=Path("build/store-screenshots")
+          assert {p.stem for p in shots.glob("*.png")} == {"c1","c3","c4","c5","c6","c6-campus"}
+          for p in shots.glob("*.png"):
+              assert Image.open(p).size == (1920,1080), p
+          caps=Path("build/store-capsules")
+          sizes={"header":(920,430),"small":(462,174),"main":(1232,706),"vertical":(748,896)}
+          for name,size in sizes.items():
+              assert Image.open(caps / (name+".png")).size == size
+          PY
+      - name: Upload store draft art and screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: DataCenterTycoon-Store-Drafts
+          path: |
+            build/store-capsules/
+            build/store-screenshots/
+          if-no-files-found: error
       - name: Upload gameplay screenshots and state manifest
         uses: actions/upload-artifact@v4
         with:

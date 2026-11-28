@@ -70,3 +70,9 @@ Optional sandbox/endless premium contracts add real demand, require a refundable
 
 ## RC27 Immersion & QA
 Original synthesized crisis music layer, power-outage generator ambience, incident-specific warning sounds, save/failure cues and priority protection for alarms. Graphics settings persist low/balanced/high map refresh targets (20/30/60 Hz), simplified particles/shadows in low mode and cached shadow vectors. CI adds audio metadata and settings assertions plus two actual rendering benchmarks at 1440x900 and 1920x1080, with per-quality FPS, p95 frame interval, map redraws and static memory counters and screenshots. CI runner measurements do not establish Windows hardware FPS or RAM guarantees. Existing long-run and campaign tests retained; no launch packaging. Listening tests, interactive playtests and physical PC benchmarks remain pending.
+
+## RC28 Launch Candidate (development)
+- 23 stable local achievement IDs across campaign completions, gold medals, career awards and growth. Not Steam achievements until registered and a Steamworks runtime adapter is implemented.
+- Demo mode (`-- --demo` or a custom Godot export feature named `demo`) restricts normal play to chapter 1 and uses separate settings and save paths. This is not DRM and no public demo depot has been created.
+- New project icon, original draft store capsules in four required dimensions, native 1920×1080 real-game capture route, and CI verification. Store drafts need manual art review; no upload to Steam.
+- See STEAM_LAUNCH.md for cloud root paths, store copy, trailer storyboard and remaining gates. RC27 software-rendered CI observed about 17–23 FPS; no 60 FPS claim. Physical Windows, human playtests, audio/translation review, SDK and Steam account configuration are outstanding. Release packaging is still manual launch-only.

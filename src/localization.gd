@@ -1,6 +1,9 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Play demo chapter": ["체험판 챕터 플레이","体験版をプレイ","试玩章节"],
+ "Demo complete. Thank you for playing!": ["체험판 완료. 플레이해 주셔서 감사합니다!","体験版クリア。プレイありがとうございます！","试玩完成，感谢游玩！"],
+ "Local achievements: %d/%d": ["로컬 업적: %d/%d","ローカル実績：%d/%d","本地成就：%d/%d"],
  "Graphics quality": ["그래픽 품질","グラフィック品質","画质"],
  "Low": ["낮음","低","低"],
  "Balanced": ["균형","標準","均衡"],
