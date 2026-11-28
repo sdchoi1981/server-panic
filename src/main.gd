@@ -17,7 +17,7 @@ var buy_buttons: Dictionary = {}
 var contract_buttons: Dictionary = {}
 var log_view: RichTextLabel
 var status: Label
-var map_view: Control
+var map_view: RackMap
 var pause_button: Button
 var load_bar: ProgressBar
 
@@ -124,7 +124,7 @@ func _ready() -> void:
 	root.add_child(body)
 	var left := panel_box(body)
 	left.custom_minimum_size.x = 320
-	left.get_parent().size_flags_horizontal = Control.SIZE_FILL
+	(left.get_parent() as Control).size_flags_horizontal = Control.SIZE_FILL
 	left.add_child(label("INFRASTRUCTURE", 20, BLUE))
 	left.add_child(label("Buy capacity and reduce operational risk.", 13, MUTED))
 	for key in Simulation.EQUIPMENT:
@@ -136,7 +136,7 @@ func _ready() -> void:
 		left.add_child(btn)
 		buy_buttons[k] = btn
 	var middle := panel_box(body)
-	middle.get_parent().size_flags_stretch_ratio = 2.5
+	(middle.get_parent() as Control).size_flags_stretch_ratio = 2.5
 	middle.add_child(label("DATA CENTER  /  LIVE TOPOLOGY", 20, BLUE))
 	map_view = RackMap.new()
 	map_view.model = sim
@@ -152,7 +152,7 @@ func _ready() -> void:
 	middle.add_child(status)
 	var right := panel_box(body)
 	right.custom_minimum_size.x = 300
-	right.get_parent().size_flags_horizontal = Control.SIZE_FILL
+	(right.get_parent() as Control).size_flags_horizontal = Control.SIZE_FILL
 	right.add_child(label("CUSTOMER CONTRACTS", 20, BLUE))
 	right.add_child(label("Grow reputation to unlock clients.", 13, MUTED))
 	for i in range(Simulation.CONTRACTS.size()):
@@ -162,7 +162,7 @@ func _ready() -> void:
 		right.add_child(btn)
 		contract_buttons[i] = btn
 	right.add_child(label("Active contracts earn daily revenue. Poor service reduces payment and reputation.", 14, MUTED))
-	right.get_child(right.get_child_count() - 1).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	(right.get_child(right.get_child_count() - 1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var bottom := panel_box(root)
 	bottom.add_child(label("INCIDENT & OPERATIONS LOG", 16, BLUE))
 	log_view = RichTextLabel.new()
