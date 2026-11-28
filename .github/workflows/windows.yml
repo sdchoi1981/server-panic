@@ -57,33 +57,39 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y xvfb xauth
           fi
-          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-preview
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-preview
           test -s build/DataCenterTycoon-Preview.png
-          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-showcase
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-showcase
           test -s build/DataCenterTycoon-Showcase.png
-          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-title
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-title
           test -s build/DataCenterTycoon-Title.png
-          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-ransomware
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-ransomware
           test -s build/DataCenterTycoon-Ransomware.png
-          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-team
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-team
           test -s build/DataCenterTycoon-Team.png
-          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-lab
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-lab
           test -s build/DataCenterTycoon-Lab.png
           for scenario in campus goals; do
-            timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-$scenario
+            timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-$scenario
           done
           test -s build/DataCenterTycoon-Campus.png
           test -s build/DataCenterTycoon-Goals.png
           for locale in ko ja zh_CN; do
-            timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-locale --locale=$locale
+            timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-locale --locale=$locale
             test -s build/DataCenterTycoon-$locale.png
           done
-          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-settings
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-settings
           test -s build/DataCenterTycoon-Settings.png
           for scenario in rooms stats immersion exterior night market; do
-            timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-$scenario
+            timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-$scenario
             test -s build/DataCenterTycoon-${scenario^}.png
           done
+          for scenario in pixel-campus pixel-night; do
+            timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-$scenario 2>&1 | tee /tmp/$scenario.log
+            if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/$scenario.log; then exit 1; fi
+          done
+          test -s build/DataCenterTycoon-PixelCampus.png
+          test -s build/DataCenterTycoon-PixelNight.png
       - name: Package release notes and checksum
         run: |
           cp RELEASE_README.md build/README.txt
