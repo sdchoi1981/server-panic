@@ -91,5 +91,17 @@ func _initialize() -> void:
 	regional.enterprise.simulate_rivals(regional)
 	if not check(regional.enterprise.rival_firms[0]!=old_firm,"rival business decisions"):
 		return
+	var region_map = preload("res://src/region_map.gd").new()
+	region_map.size = Vector2(600,400)
+	region_map.slots = 24
+	for i in range(24):
+		if not check(region_map.hit_cell(region_map.center_of(i))==i,"isometric cell picking"):
+			region_map.free()
+			return
+	region_map.free()
+	if not check(ConstructionMap.equipment_art("suppression").region.size==Vector2(128,128),"dedicated fire suppression artwork"):
+		return
+	if not check(model.enterprise.service_results.has("training") and model.enterprise.service_results.training.sla>=0.0,"per-product SLA results"):
+		return
 	print("Enterprise equipment, revenue, routing, workforce, market and migration checks passed.")
 	quit(0)

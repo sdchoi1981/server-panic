@@ -7,6 +7,7 @@ const Rc11Art = preload("res://src/rc11_art.gd")
 const Rc12Art = preload("res://src/rc12_art.gd")
 const Rc13Art = preload("res://src/rc13_art.gd")
 const ENTERPRISE_ART = preload("res://assets/art/rc16_equipment.svg")
+const SUPPRESSION_ART = preload("res://assets/art/rc17_suppression.svg")
 const ENTERPRISE_KEYS = ["gpu","liquid","storage"]
 var zoom_goal: float = -1.0
 var zoom_anchor := Vector2.ZERO
@@ -101,6 +102,11 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 static func equipment_art(key: String) -> AtlasTexture:
+	if key=="suppression":
+		var suppression := AtlasTexture.new()
+		suppression.atlas = SUPPRESSION_ART
+		suppression.region = Rect2(0,0,128,128)
+		return suppression
 	if key in ENTERPRISE_KEYS:
 		var tex := AtlasTexture.new()
 		tex.atlas = ENTERPRISE_ART

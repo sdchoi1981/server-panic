@@ -42,6 +42,7 @@ var last_revenue: int = 0
 var last_cost: int = 0
 var last_sla: float = 100.0
 var last_served: int = 0
+var service_results: Dictionary = {}
 var hr_enabled: bool = false
 var benefits: bool = false
 var shifts: bool = false
@@ -92,6 +93,7 @@ func hr_cost(staff_count: int) -> int:
 	return staff_count*((40 if benefits else 0)+(35 if shifts else 0)) if hr_enabled else 0
 
 func tick(model, online: Dictionary) -> Dictionary:
+	service_results.clear()
 	if not enabled():
 		last_revenue = 0
 		last_cost = 0
@@ -158,7 +160,9 @@ func tick(model, online: Dictionary) -> Dictionary:
 		elif key=="db":
 			db_free -= supplied
 		var sla: float = supplied/maxf(1.0,requested)*100.0
-		revenue += roundi(float(item.base)*price_factor*supplied/maxf(1.0,float(item.units)))
+		var product_revenue: int = roundi(float(item.base)*price_factor*supplied/maxf(1.0,float(item.units)))
+		revenue += product_revenue
+		service_results[key] = {"served":roundi(supplied),"demand":roundi(requested),"revenue":product_revenue,"sla":sla}
 		if sla<float(item.sla):
 			cost += roundi(float(item.base)*(1.0-sla/100.0)*0.35)
 		cost += 45
@@ -179,7 +183,7 @@ func tick(model, online: Dictionary) -> Dictionary:
 	return {"revenue":revenue,"cost":cost}
 
 func snapshot() -> Dictionary:
-	return {"plans":plans.duplicate(),"sites":sites.duplicate(),"site_layouts":site_layouts.duplicate(true),"rival_firms":rival_firms.duplicate(true),"regional_loss":regional_loss,"routing":routing,"remote_incident":remote_incident,"remote_days":remote_days,"remote_event":remote_event,"share":share,"rival_weights":rival_weights.duplicate(),"last_revenue":last_revenue,"last_cost":last_cost,"last_sla":last_sla,"last_served":last_served,"hr_enabled":hr_enabled,"benefits":benefits,"shifts":shifts,"fatigue":fatigue,"morale":morale}
+	return {"plans":plans.duplicate(),"sites":sites.duplicate(),"site_layouts":site_layouts.duplicate(true),"rival_firms":rival_firms.duplicate(true),"regional_loss":regional_loss,"routing":routing,"remote_incident":remote_incident,"remote_days":remote_days,"remote_event":remote_event,"share":share,"rival_weights":rival_weights.duplicate(),"last_revenue":last_revenue,"last_cost":last_cost,"last_sla":last_sla,"last_served":last_served,"service_results":service_results.duplicate(true),"hr_enabled":hr_enabled,"benefits":benefits,"shifts":shifts,"fatigue":fatigue,"morale":morale}
 
 func restore(data) -> void:
 	if not data is Dictionary:
@@ -226,6 +230,12 @@ func restore(data) -> void:
 	last_cost = maxi(0,int(data.get("last_cost",0)))
 	last_sla = clampf(float(data.get("last_sla",100)),0,100)
 	last_served = maxi(0,int(data.get("last_served",0)))
+	var results = data.get("service_results",{})
+	if results is Dictionary:
+		for key in results:
+			var value = results[key]
+			if SERVICES.has(key) and value is Dictionary and value.has_all(["served","demand","revenue","sla"]):
+				service_results[key] = {"served":maxi(0,int(value.served)),"demand":maxi(0,int(value.demand)),"revenue":maxi(0,int(value.revenue)),"sla":clampf(float(value.sla),0.0,100.0)}
 	hr_enabled = bool(data.get("hr_enabled",false))
 	benefits = bool(data.get("benefits",false))
 	shifts = bool(data.get("shifts",false))

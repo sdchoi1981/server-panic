@@ -33,3 +33,8 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 - Rival firms maintain cash, capacity, price, quality and profit and independently invest or change prices. Employees can be promoted individually at skill levels 2 and 3, increasing payroll and role effectiveness. Regional fire and insider breach may impose losses; Fire suppression/firewall modules reduce duration and expense. Save compatibility retained with optional v11 fields.
 
 - Regional floor-plan dialog adds a 40th runtime screenshot. Fire suppression currently uses the cooling-equipment icon as a placeholder.
+
+## RC17 Premium UI & Visual
+- Enterprise navigation splits business, regions, market and people; dashboard shows cloud net profit, SLA, share and regional capacity, with per-product daily delivery results and rival market meters.
+- Regional construction uses an interactive depth-sorted isometric tile view, equipment preview, hover states, buy/sell interactions and dedicated suppression art. It remains a regional module grid rather than the full local campus editor (no regional manual cabling).
+- Four-language labels and 41 runtime capture cases. Existing campaign and save version maintained; per-product results are optional fields. Release packaging stays opt-in.

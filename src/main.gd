@@ -9,6 +9,7 @@ const HistoryChart = preload("res://src/history_chart.gd")
 const Simulation = preload("res://src/simulation.gd")
 const ScenarioCatalog = preload("res://src/scenario_catalog.gd")
 const Enterprise = preload("res://src/enterprise.gd")
+const RegionMap = preload("res://src/region_map.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
 const MASCOT = preload("res://assets/art/pixel_cat.svg")
@@ -111,6 +112,13 @@ var current_sidebar: String = "Clients"
 var overview_panel: VBoxContainer
 var enterprise_panel: VBoxContainer
 var enterprise_summary: Label
+var enterprise_sections: Dictionary = {}
+var enterprise_nav: Dictionary = {}
+var enterprise_kpis: Dictionary = {}
+var enterprise_market: Dictionary = {}
+var enterprise_page: String = "Business"
+var enterprise_service_details: Dictionary = {}
+var enterprise_region_details: Dictionary = {}
 var enterprise_plans: Dictionary = {}
 var enterprise_regions: Dictionary = {}
 var enterprise_build_buttons: Dictionary = {}
@@ -434,7 +442,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play") or args.has("--capture-enterprise") or args.has("--capture-regional-builder"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play") or args.has("--capture-enterprise") or args.has("--capture-regional-builder") or args.has("--capture-enterprise-market"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -659,7 +667,8 @@ func refresh() -> void:
 
 func capture_preview() -> void:
 	var regional_capture := OS.get_cmdline_user_args().has("--capture-regional-builder")
-	var enterprise_capture := OS.get_cmdline_user_args().has("--capture-enterprise") or regional_capture
+	var enterprise_market_capture := OS.get_cmdline_user_args().has("--capture-enterprise-market")
+	var enterprise_capture := OS.get_cmdline_user_args().has("--capture-enterprise") or regional_capture or enterprise_market_capture
 	if enterprise_capture:
 		populate_architecture_showroom(sim)
 		for key in ["gpu","liquid","storage"]:
@@ -675,6 +684,8 @@ func capture_preview() -> void:
 		sim.tick()
 		select_shop("AI")
 		open_sidebar("Enterprise")
+		if enterprise_market_capture:
+			select_enterprise_page("Market")
 		refresh()
 		if regional_capture:
 			for i in range(4):
@@ -905,7 +916,7 @@ func capture_preview() -> void:
 	elif scenario_play_capture:
 		filename = "DataCenterTycoon-ScenarioPlay.png"
 	if enterprise_capture:
-		filename = "DataCenterTycoon-RegionalBuilder.png" if regional_capture else "DataCenterTycoon-Enterprise.png"
+		filename = "DataCenterTycoon-RegionalBuilder.png" if regional_capture else ("DataCenterTycoon-EnterpriseMarket.png" if enterprise_market_capture else "DataCenterTycoon-Enterprise.png")
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -1034,7 +1045,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC16  /  Enterprise Edition", 12, MUTED)
+	var version := label("v1.0 RC17  /  Premium UI & Visual", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1968,18 +1979,48 @@ func show_scenarios() -> void:
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered(Vector2i(560,400))
 
+
 func setup_enterprise(parent: VBoxContainer) -> void:
 	enterprise_panel = VBoxContainer.new()
+	enterprise_panel.add_theme_constant_override("separation",8)
 	parent.add_child(enterprise_panel)
-	enterprise_panel.add_child(label("Enterprise",22,BLUE))
-	enterprise_summary = label("",13,INK)
+	var heading := label("Enterprise",22,BLUE)
+	enterprise_panel.add_child(heading)
+	var metrics_card := panel_box(enterprise_panel)
+	var metrics := GridContainer.new()
+	metrics.columns = 2
+	metrics_card.add_child(metrics)
+	for key in ["Net cloud profit","Service SLA","Market share","Regional RPS"]:
+		var cell := VBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		metrics.add_child(cell)
+		cell.add_child(label(key,11,MUTED))
+		var value := label("—",19,GREEN)
+		cell.add_child(value)
+		enterprise_kpis[key] = value
+	enterprise_summary = label("",12,MUTED)
 	enterprise_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	enterprise_panel.add_child(enterprise_summary)
-	enterprise_panel.add_child(label("Cloud and AI products",17,BLUE))
+	metrics_card.add_child(enterprise_summary)
+	var nav := GridContainer.new()
+	nav.columns = 2
+	enterprise_panel.add_child(nav)
+	for section in ["Business","Regions","Market","People"]:
+		var id: String = section
+		var btn := action(id,func(): select_enterprise_page(id))
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nav.add_child(btn)
+		enterprise_nav[id] = btn
+		var content := VBoxContainer.new()
+		content.add_theme_constant_override("separation",7)
+		enterprise_panel.add_child(content)
+		enterprise_sections[id] = content
+	var business: VBoxContainer = enterprise_sections["Business"]
+	business.add_child(label("Cloud and AI products",17,BLUE))
 	for key in Enterprise.SERVICES:
 		var id: String = key
+		var card := panel_box(business)
 		var row := HBoxContainer.new()
-		enterprise_panel.add_child(row)
+		card.add_child(row)
 		var name_label := label(str(Enterprise.SERVICES[key].name),13,INK)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
@@ -1991,43 +2032,96 @@ func setup_enterprise(parent: VBoxContainer) -> void:
 		row.add_child(picker)
 		picker.item_selected.connect(func(index: int): sim.enterprise.set_plan(id,index); refresh())
 		enterprise_plans[key] = picker
-	enterprise_panel.add_child(label("Regional capacity",17,BLUE))
+		var details := label("",11,MUTED)
+		details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(details)
+		enterprise_service_details[key] = details
+	var regions: VBoxContainer = enterprise_sections["Regions"]
+	regions.add_child(label("Regional capacity",17,BLUE))
 	for region in Enterprise.REGIONS:
 		var id: String = region
+		var card := panel_box(regions)
+		card.add_child(label(id,15,BLUE))
+		var details := label("",12,MUTED)
+		details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(details)
+		enterprise_region_details[region] = details
 		var btn := action("",func(): sim.buy_region(id); refresh())
-		enterprise_panel.add_child(btn)
+		card.add_child(btn)
 		enterprise_regions[region] = btn
 		var build_btn := action("Regional floor plan",func(): show_region_builder(id))
-		enterprise_panel.add_child(build_btn)
+		card.add_child(build_btn)
 		enterprise_build_buttons[region] = build_btn
 	enterprise_routing = action("",func(): sim.enterprise.routing = "Disaster recovery" if sim.enterprise.routing=="Active-active" else "Active-active"; refresh())
-	enterprise_panel.add_child(enterprise_routing)
-	enterprise_panel.add_child(label("Workforce policies",17,BLUE))
+	regions.add_child(enterprise_routing)
+	var market: VBoxContainer = enterprise_sections["Market"]
+	market.add_child(label("Market competition",17,BLUE))
+	for i in range(4):
+		var card := panel_box(market)
+		card.add_child(label("Your company" if i==0 else str(Enterprise.RIVALS[i-1]),15,BLUE))
+		var info := label("",12,INK)
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(info)
+		var meter := ProgressBar.new()
+		meter.custom_minimum_size.y = 9
+		meter.show_percentage = false
+		style_meter(meter)
+		card.add_child(meter)
+		enterprise_market[i] = {"info":info,"meter":meter}
+	var people: VBoxContainer = enterprise_sections["People"]
+	people.add_child(label("Workforce policies",17,BLUE))
 	enterprise_hr = action("",func(): sim.enterprise.hr_enabled = not sim.enterprise.hr_enabled; refresh())
-	enterprise_panel.add_child(enterprise_hr)
+	people.add_child(enterprise_hr)
 	enterprise_shifts = action("",func(): sim.enterprise.shifts = not sim.enterprise.shifts; refresh())
-	enterprise_panel.add_child(enterprise_shifts)
+	people.add_child(enterprise_shifts)
 	enterprise_benefits = action("",func(): sim.enterprise.benefits = not sim.enterprise.benefits; refresh())
-	enterprise_panel.add_child(enterprise_benefits)
+	people.add_child(enterprise_benefits)
+	people.add_child(action("Your crew",func(): open_sidebar("Team")))
+	select_enterprise_page("Business")
 	enterprise_panel.hide()
+
+func select_enterprise_page(page: String) -> void:
+	enterprise_page = page
+	for key in enterprise_sections:
+		enterprise_sections[key].visible = key==page
+		enterprise_nav[key].modulate = Color("#a5ead4") if key==page else Color.WHITE
+
 
 func refresh_enterprise() -> void:
 	if not is_instance_valid(enterprise_summary):
 		return
 	var e = sim.enterprise
 	var online: Dictionary = sim.online_counts()
-	enterprise_summary.text = t("Cloud revenue $%d · Costs $%d\nService SLA %.1f%% · Market share %.1f%%\nGPU online %d · Remote RPS %d\nFatigue %.0f%% · Morale %.0f%%") % [e.last_revenue,e.last_cost,e.last_sla,e.share,int(online.get("gpu",0)),roundi(e.site_capacity()),e.fatigue,e.morale]
+	var profit: int = e.last_revenue-e.last_cost
+	enterprise_kpis["Net cloud profit"].text = "$%d" % profit
+	enterprise_kpis["Net cloud profit"].add_theme_color_override("font_color",GREEN if profit>=0 else RED)
+	enterprise_kpis["Service SLA"].text = "%.1f%%" % e.last_sla
+	enterprise_kpis["Service SLA"].add_theme_color_override("font_color",GREEN if e.last_sla>=98.0 else AMBER)
+	enterprise_kpis["Market share"].text = "%.1f%%" % e.share
+	enterprise_kpis["Regional RPS"].text = "%d" % roundi(e.site_capacity())
+	enterprise_summary.text = t("GPU online %d · Fatigue %.0f%% · Morale %.0f%%") % [int(online.get("gpu",0)),e.fatigue,e.morale]
 	if e.remote_days>0:
 		enterprise_summary.text += "\n"+t(str(e.remote_event))+" / "+t(str(e.remote_incident))+" · "+str(e.remote_days)
+	enterprise_market[0].info.text = t("%.1f%% share · $%d/day profit") % [e.share,profit]
+	enterprise_market[0].meter.value = e.share
 	for i in range(Enterprise.RIVALS.size()):
 		var firm: Dictionary = e.rival_firms[i]
-		enterprise_summary.text += "\n%s %.1f%% · %d RPS · $%.2f" % [Enterprise.RIVALS[i],e.rival_share(i),int(firm.capacity),float(firm.price)]
+		enterprise_market[i+1].info.text = t("%.1f%% · %d RPS · $%.2f price") % [e.rival_share(i),int(firm.capacity),float(firm.price)]
+		enterprise_market[i+1].meter.value = e.rival_share(i)
 	for key in enterprise_plans:
 		var picker: OptionButton = enterprise_plans[key]
 		picker.select(int(e.plans.get(key,0)))
+		var item: Dictionary = Enterprise.SERVICES[key]
+		enterprise_service_details[key].text = t("%d units · $%d base · SLA %.0f%%") % [int(item.units),int(item.base),float(item.sla)]
+		if e.service_results.has(key):
+			var result: Dictionary = e.service_results[key]
+			enterprise_service_details[key].text += "\n"+t("Served %d/%d · $%d · %.0f%%") % [int(result.served),int(result.demand),int(result.revenue),float(result.sla)]
 	for region in enterprise_regions:
 		var btn: Button = enterprise_regions[region]
-		btn.text = "%s  L%d  /  $%d" % [t(str(region)),int(e.sites.get(region,0)),e.site_cost(str(region))]
+		var level: int = int(e.sites.get(region,0))
+		var info: Dictionary = e.region_stats(str(region))
+		enterprise_region_details[region].text = t("Not built") if level==0 else t("Lv.%d · %d RPS · %d/%d slots") % [level,roundi(info.capacity),e.site_layouts.get(region,{}).size(),e.region_slots(str(region))]
+		btn.text = t("Maximum level") if level>=3 else t("Expand facility")+"  $%d" % e.site_cost(str(region))
 		btn.disabled = not e.can_expand(str(region)) or sim.cash<e.site_cost(str(region))
 		enterprise_build_buttons[region].disabled = not e.sites.has(region)
 	enterprise_routing.text = t(str(e.routing))
@@ -2036,6 +2130,7 @@ func refresh_enterprise() -> void:
 	enterprise_benefits.text = t("Staff benefits")+": "+t("ON" if e.benefits else "Off")
 	enterprise_shifts.disabled = not e.hr_enabled
 	enterprise_benefits.disabled = not e.hr_enabled
+
 
 func show_region_builder(region: String) -> void:
 	if not sim.enterprise.sites.has(region):
@@ -2048,50 +2143,69 @@ func show_region_builder(region: String) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation",8)
 	dialog.add_child(column)
-	var summary := label("",14,INK)
+	var summary := label("",15,BLUE)
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(summary)
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation",12)
+	column.add_child(body)
+	var floor_map := RegionMap.new()
+	floor_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	floor_map.locale = locale
+	floor_map.slots = sim.enterprise.region_slots(region)
+	body.add_child(floor_map)
+	var controls := VBoxContainer.new()
+	controls.custom_minimum_size.x = 220
+	body.add_child(controls)
+	controls.add_child(label("Regional equipment",17,BLUE))
 	var picker := OptionButton.new()
 	style_option(picker)
 	var keys: Array = Enterprise.MODULES.keys()
 	for key in keys:
 		picker.add_item(t(str(Enterprise.MODULES[key].name))+"  $%d" % int(Enterprise.MODULES[key].cost))
 	picker.add_item(t("Sell equipment"))
-	column.add_child(picker)
-	var grid := GridContainer.new()
-	grid.columns = 4
-	column.add_child(grid)
-	var cells: Array[Button] = []
-	var count: int = sim.enterprise.region_slots(region)
+	controls.add_child(picker)
+	var icon_preview := TextureRect.new()
+	icon_preview.custom_minimum_size = Vector2(150,140)
+	icon_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	controls.add_child(icon_preview)
+	var detail := label("",13,MUTED)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controls.add_child(detail)
+	var notice := label("",13,INK)
+	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(notice)
 	var update := func():
 		var info: Dictionary = sim.enterprise.region_stats(region)
 		summary.text = t("Regional RPS %d · Cash $%d\nPower %d / %d W · Cooling %d / %d W") % [roundi(info.capacity),sim.cash,int(info.power),int(info.supply),int(info.heat),int(info.cooling)]
-		var layout: Dictionary = sim.enterprise.site_layouts.get(region,{})
-		for i in range(cells.size()):
-			var key: String = str(layout.get(str(i),""))
-			var btn: Button = cells[i]
-			btn.text = t("Empty slot") if key.is_empty() else t(str(Enterprise.MODULES[key].name))
-			btn.icon = null if key.is_empty() else ConstructionMap.equipment_art("liquid" if key=="suppression" else key)
-			btn.disabled = (key.is_empty() and picker.selected==keys.size()) or (not key.is_empty() and picker.selected!=keys.size())
-	for i in range(count):
-		var cell: int = i
-		var btn := action("",func():
-			if picker.selected==keys.size():
-				sim.sell_region_module(region,cell)
-			else:
-				sim.build_region_module(region,cell,str(keys[picker.selected]))
-			update.call()
-			refresh())
-		btn.custom_minimum_size = Vector2(120,72)
-		btn.expand_icon = true
-		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		btn.add_theme_constant_override("icon_max_width",44)
-		btn.add_theme_font_size_override("font_size",12)
-		grid.add_child(btn)
-		cells.append(btn)
+		floor_map.layout = sim.enterprise.site_layouts.get(region,{}).duplicate()
+		floor_map.selling = picker.selected==keys.size()
+		if floor_map.selling:
+			icon_preview.texture = null
+			detail.text = t("Click installed equipment to sell for 60% of purchase price.")
+		else:
+			var key: String = str(keys[picker.selected])
+			var item: Dictionary = Enterprise.MODULES[key]
+			icon_preview.texture = ConstructionMap.equipment_art(key)
+			detail.text = t("Cost $%d · Upkeep $%d/day\nPower %d W · Heat %d W") % [int(item.cost),int(item.upkeep),int(item.power),int(item.heat)]
+		floor_map.queue_redraw()
+	floor_map.cell_pressed.connect(func(cell: int):
+		var ok: bool = sim.sell_region_module(region,cell) if picker.selected==keys.size() else sim.build_region_module(region,cell,str(keys[picker.selected]))
+		notice.text = t("Regional equipment updated." if ok else "Cannot build or sell here.")
+		notice.add_theme_color_override("font_color",GREEN if ok else RED)
+		if ok:
+			audio.play_effect("build")
+		update.call()
+		refresh())
+	floor_map.cell_hovered.connect(func(cell: int):
+		if cell>=0:
+			var key: String = str(floor_map.layout.get(str(cell),""))
+			notice.text = "%02d · %s" % [cell+1,t("Empty slot") if key.is_empty() else t(str(Enterprise.MODULES[key].name))]
+			notice.add_theme_color_override("font_color",MUTED))
 	picker.item_selected.connect(func(_index: int): update.call())
 	update.call()
+	notice.text = t("Select equipment, then click a floor tile.")
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
-	dialog.popup_centered(Vector2i(560,mini(700,220+ceili(count/4.0)*78)))
+	dialog.popup_centered(Vector2i(780,580))
