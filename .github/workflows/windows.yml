@@ -80,7 +80,7 @@ jobs:
           done
           timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-settings
           test -s build/DataCenterTycoon-Settings.png
-          for scenario in rooms stats; do
+          for scenario in rooms stats immersion; do
             timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-$scenario
             test -s build/DataCenterTycoon-${scenario^}.png
           done
