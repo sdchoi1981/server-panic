@@ -10,7 +10,7 @@ func sync(model) -> void:
 	var roles: Array = []
 	for worker in model.staff:
 		roles.append([worker.id,worker.role])
-	var fingerprint: int = hash([model.grid_size,model.layout,model.rooms,model.zones,roles])
+	var fingerprint: int = hash([model.get_instance_id(),model.grid_size,model.layout,model.rooms,model.zones,roles])
 	if fingerprint==signature:
 		return
 	signature = fingerprint
@@ -58,7 +58,7 @@ func sync(model) -> void:
 				best = path.size()
 				destination = cell
 		goals[destination] = true
-		agents.append({"index":index,"cell":spawn,"next":spawn,"home":spawn,"goal":destination,"returning":false,"dwell":0,"working":false})
+		agents.append({"index":index,"cell":spawn,"next":spawn,"home":spawn,"goal":destination,"returning":false,"dwell":0,"working":false,"wait":0})
 	plan(model)
 
 func plan(model) -> void:
@@ -81,7 +81,19 @@ func plan(model) -> void:
 		var path: Array = model.walking_path(agent.cell,target,reserved)
 		if path.size()>1:
 			agent.next = path[1]
+			agent.wait = 0
 			reserved[agent.next] = true
+		else:
+			agent.wait += 1
+			if agent.wait>=4:
+				# Yield into an available adjacent tile instead of forcing a collision.
+				for delta in [Vector2i.LEFT,Vector2i.UP,Vector2i.RIGHT,Vector2i.DOWN]:
+					var alternate: Vector2i = agent.cell+delta
+					if not reserved.has(alternate) and model.can_walk(agent.cell,alternate):
+						agent.next = alternate
+						reserved[alternate] = true
+						agent.wait = 0
+						break
 
 func advance(model,delta: float) -> void:
 	sync(model)
