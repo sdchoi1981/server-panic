@@ -705,6 +705,7 @@ func capture_preview() -> void:
 		toggle_focus()
 		refresh()
 	if diorama_day or diorama_detail:
+		populate_diorama_showroom(sim)
 		map_view.lighting_mode = 1
 		toggle_focus()
 		if diorama_detail:
@@ -811,6 +812,7 @@ func show_title() -> void:
 	build_demo_rooms(demo)
 	for pos in [Vector2i(1,2),Vector2i(0,2),Vector2i(2,2),Vector2i(3,6)]:
 		demo.connect_at(Vector2i(2,0),pos)
+	populate_diorama_showroom(demo)
 	var title_map := ConstructionMap.new()
 	title_map.model = demo
 	title_map.locale = locale
@@ -1569,3 +1571,22 @@ func toggle_focus() -> void:
 		focus_sidebar.show()
 		set_shop_visible(focus_shop_was_visible)
 	focus_button.text = t("Exit focus" if campus_focus_active else "Focus")
+
+# Only used for the title and the two dedicated showcase captures.
+# All visible objects are installed using the real simulation API.
+func populate_diorama_showroom(model: Simulation) -> void:
+	model.cash += 25000
+	while model.grid_size<9:
+		if not model.expand():
+			break
+	var additions := {"firewall":Vector2i(0,3),"switch":Vector2i(1,3),"ups":Vector2i(3,7),"backup":Vector2i(2,7),"cooler":Vector2i(4,7),"router":Vector2i(5,7)}
+	for key in additions:
+		var cell: Vector2i = additions[key]
+		if model.buy_at(key,cell) and model.is_network_device(model.cell_id(cell)):
+			model.connect_at(Vector2i(2,0),cell)
+	while model.staff.size()<6:
+		if not model.hire_staff():
+			break
+	model.assign_staff(4,"Operations")
+	model.assign_staff(5,"Security")
+	model.assign_staff(6,"Research")
