@@ -18,6 +18,8 @@ var won: int = 0
 var lost: int = 0
 var churn: int = 0
 var expired: int = 0
+var missed_tenders: int=0
+var sector_wins: Array[int]=[0,0,0,0]
 var total_net: int = 0
 var last_net: int = 0
 var last_result: String = ""
@@ -64,7 +66,7 @@ func quote(model,tier: int) -> Dictionary:
 	var capacity_ratio: float=minf(1.0,model.capacity()/maxf(1.0,peak))
 	var competition: float=clampf(model.enterprise.average_rival_price(),0.7,1.4)
 	# Price discounts win points but permanently reduce the daily fee on this lease.
-	var score: int=roundi(model.reputation*0.35+model.uptime*0.20+capacity_ratio*25.0+(1.2-PRICES[tier])*48.0+(competition-1.0)*12.0)
+	var score: int=roundi(model.reputation*0.35+model.uptime*0.20+capacity_ratio*25.0+(1.2-PRICES[tier])*48.0+(competition-1.0)*12.0)+model.strategy.bid_bonus(offer)
 	var ready: bool=requirements(model,item)
 	var eligible: bool=model.reputation>=float(item.rep) and ready and leases.size()<MAX_LEASES
 	var rival: Dictionary=model.market_economy.competing_bid(model,item)
@@ -82,6 +84,7 @@ func bid(model,tier: int) -> bool:
 	if q.wins:
 		leases.append({"id":serial,"sector":offer,"tier":tier,"remaining":int(SECTORS[offer].term),"misses":0,"earned":0,"fee":int(q.fee)})
 		won+=1
+		sector_wins[offer]+=1
 		last_result="Market bid won"
 	else:
 		lost+=1
@@ -103,6 +106,11 @@ func tick(model) -> Dictionary:
 	if not enabled or not allowed(model) or model.day<=last_tick_day:
 		return {"revenue":0,"cost":0}
 	last_tick_day=model.day
+	if model.strategy.enabled and model.day>=next_day+3:
+		model.market_economy.book_rival(model.market_economy.competing_bid(model,SECTORS[offer]),SECTORS[offer])
+		missed_tenders+=1
+		last_result="Tender expired"
+		advance_offer(model)
 	for i in range(leases.size()-1,-1,-1):
 		var lease: Dictionary=leases[i]
 		var item: Dictionary=SECTORS[int(lease.sector)]
@@ -128,7 +136,7 @@ func tick(model) -> Dictionary:
 	return {"revenue":revenue,"cost":cost}
 
 func snapshot() -> Dictionary:
-	return {"enabled":enabled,"offer":offer,"next_day":next_day,"serial":serial,"leases":leases.duplicate(true),"won":won,"lost":lost,"churn":churn,"expired":expired,"total_net":total_net,"last_net":last_net,"last_result":last_result,"last_tick_day":last_tick_day}
+	return {"enabled":enabled,"offer":offer,"next_day":next_day,"serial":serial,"leases":leases.duplicate(true),"won":won,"lost":lost,"churn":churn,"expired":expired,"missed_tenders":missed_tenders,"sector_wins":sector_wins.duplicate(),"total_net":total_net,"last_net":last_net,"last_result":last_result,"last_tick_day":last_tick_day}
 
 func restore(data) -> void:
 	if not data is Dictionary:
@@ -141,6 +149,11 @@ func restore(data) -> void:
 	lost=maxi(0,int(data.get("lost",0)))
 	churn=maxi(0,int(data.get("churn",0)))
 	expired=maxi(0,int(data.get("expired",0)))
+	missed_tenders=maxi(0,int(data.get("missed_tenders",0)))
+	var wins=data.get("sector_wins",[])
+	if wins is Array and wins.size()==4:
+		for i in range(4):
+			sector_wins[i]=maxi(0,int(wins[i]))
 	total_net=int(data.get("total_net",0))
 	last_net=int(data.get("last_net",0))
 	last_result=str(data.get("last_result",""))
