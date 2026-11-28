@@ -115,10 +115,7 @@ func _ready() -> void:
 	build_hint = label("", 13, MUTED)
 	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(build_hint)
-	var help := label("Wheel: zoom  /  Middle drag: pan  /  Right-click: cancel", 12, MUTED)
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	build_hint.tooltip_text = help.text
-	help.free()
+	build_hint.tooltip_text = "Wheel: zoom / Middle drag: pan / Right-click: cancel"
 	load_bar = ProgressBar.new()
 	load_bar.custom_minimum_size.y = 9
 	load_bar.show_percentage = false
@@ -315,6 +312,7 @@ func load_game() -> void:
 func new_game() -> void:
 	sim = Simulation.new()
 	map_view.model = sim
+	map_view.floating_effects.clear()
 	map_view.cancel_selection()
 	map_view.reset_camera()
 	running = false
@@ -363,6 +361,7 @@ func capture_preview() -> void:
 	if title_capture:
 		show_title()
 	var showcase := OS.get_cmdline_user_args().has("--capture-showcase")
+	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
 		sim.buy_at("firewall", Vector2i(0,2))
@@ -396,6 +395,7 @@ func show_title() -> void:
 		return
 	running = false
 	refresh()
+	hud.hide()
 	title_layer = Control.new()
 	add_child(title_layer)
 	title_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -449,3 +449,4 @@ func close_title() -> void:
 		title_layer.hide()
 		title_layer.queue_free()
 		title_layer = null
+		hud.show()
