@@ -107,14 +107,17 @@ func neighbors(id: String) -> Array[String]:
 	return result
 
 func reachable(root: String) -> Dictionary:
-	# End devices terminate a route; only networking gear forwards it.
-	var seen: Dictionary = {root: true}
+	# Network gear forwards requests; compute can reach its directly attached data services.
+	var seen: Dictionary = {}
+	seen[root] = true
 	var queue: Array[String] = [root]
 	while not queue.is_empty():
 		var id: String = queue.pop_front()
-		if not layout[id] in TRANSIT_KEYS:
+		if not layout[id] in TRANSIT_KEYS and layout[id] != "server":
 			continue
 		for next in neighbors(id):
+			if layout[id] == "server" and not layout[next] in ["database","cache","backup"]:
+				continue
 			if not seen.has(next):
 				seen[next] = true
 				queue.append(next)
