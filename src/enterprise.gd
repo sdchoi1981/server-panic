@@ -123,7 +123,7 @@ func tick(model, online: Dictionary, local_outage: bool = false) -> Dictionary:
 		remote_free = 0.0
 	var shared: float = local_free+remote_free
 	var remote_enabled: bool = routing!="Disaster recovery" or outage
-	var gpu_free: float = int(online.get("gpu",0))*1200.0*model.power_factor()*model.thermal_factor()
+	var gpu_free: float = maxf(0.0,int(online.get("gpu",0))*1200.0*model.power_factor()*model.thermal_factor()-model.customer_market.reserved_gpu())
 	var local_factor: float = model.power_factor()*model.thermal_factor()
 	var storage_free: float = int(online.get("storage",0))*900.0*local_factor
 	var db_free: float = int(online.get("database",0))*500.0*local_factor
