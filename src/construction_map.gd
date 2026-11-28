@@ -4,6 +4,9 @@ signal changed
 signal built
 signal inspected(cell: Vector2i)
 const Rc11Art = preload("res://src/rc11_art.gd")
+const Rc12Art = preload("res://src/rc12_art.gd")
+var zoom_goal: float = -1.0
+var zoom_anchor := Vector2.ZERO
 const GLOW = preload("res://assets/art/premium_glow.svg")
 var cinematic := false
 const STAGE_ART = preload("res://assets/art/diorama_stage.svg")
@@ -71,6 +74,12 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	phase += delta
+	if zoom_goal>0.0 and model!=null:
+		var next_zoom := lerpf(zoom,zoom_goal,1.0-exp(-delta*15.0))
+		if absf(next_zoom-zoom_goal)<0.004:
+			next_zoom = zoom_goal
+			zoom_goal = -1.0
+		zoom_at(next_zoom/zoom,zoom_anchor)
 	if model!=null:
 		navigation.advance(model,delta)
 		var identity: int = model.get_instance_id()
@@ -91,7 +100,8 @@ func _process(delta: float) -> void:
 static func equipment_art(key: String) -> AtlasTexture:
 	if Rc11Art.EQUIPMENT.has(key) and Rc11Art.texture()!=null:
 		return Rc11Art.sprite(int(Rc11Art.EQUIPMENT[key]))
-	return legacy_equipment_art(key)
+	var premium := Rc12Art.equipment(key)
+	return premium if premium!=null else legacy_equipment_art(key)
 
 static func legacy_equipment_art(key: String) -> AtlasTexture:
 	var idx: int = maxi(0,STUDIO_KEYS.find(key))
@@ -109,6 +119,7 @@ func show_profit(amount: int) -> void:
 		show_effect(Vector2i(model.grid_size-1, model.grid_size-1), "+$%d" % amount, Color("#12875b"))
 
 func reset_camera() -> void:
+	zoom_goal = -1.0
 	zoom = 1.0
 	pan = Vector2.ZERO
 	queue_redraw()
@@ -194,8 +205,8 @@ func cancel_selection() -> void:
 
 func tile_size() -> Vector2:
 	var n: float = float(model.grid_size)
-	var usable_width := size.x*(0.69 if cinematic else 1.0)
-	var fit := minf((usable_width - 38.0) / (2.0 * n + 0.9), (size.y - 24.0) / (n + 2.45)) * zoom
+	var usable_width := size.x*(0.72 if cinematic else 1.0)
+	var fit := minf((usable_width - 24.0) / (2.0 * n + (2.2 if exterior else 0.9)), (size.y - 24.0) / (n + (3.7 if exterior else 2.45))) * zoom
 	var half_width := maxf(12.0,floorf(fit/2.0)*2.0)
 	return Vector2(half_width,half_width*0.5)
 
@@ -218,17 +229,19 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		hover = cell_at(event.position)
 		if event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+			zoom_goal = -1.0
 			pan += event.relative
 			hover = cell_at(event.position)
 		queue_redraw()
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom_at(1.12 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0/1.12,event.position)
+			queue_zoom(1.12 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0/1.12,event.position)
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			cancel_selection()
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
+			zoom_goal = -1.0
 			if exterior:
 				accept_event()
 				return
@@ -302,6 +315,7 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	draw_plinth(n,tile)
 	if exterior:
+		draw_premium_grounds(n,tile)
 		draw_exterior(n,tile)
 		draw_platform_details(n,tile)
 		draw_lighting(n,tile)
@@ -413,7 +427,7 @@ func _draw() -> void:
 	draw_sleeping_cat(project_cell(float(n)-0.5,float(n)-0.15),tile.x)
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
 		var p := project_cell(hover.x+0.5,hover.y+0.5)
-		var illustrated: bool = Rc11Art.EQUIPMENT.has(selected) and Rc11Art.texture()!=null
+		var illustrated: bool = (Rc11Art.EQUIPMENT.has(selected) and Rc11Art.texture()!=null) or selected in Rc12Art.EQUIPMENT
 		var ghost_size := tile.x*(1.76 if illustrated else 2.05)
 		var ghost := equipment_art(selected)
 		draw_texture_rect(ghost,Rect2(p-Vector2(ghost_size*0.5,ghost_size*(0.95 if illustrated else 0.91)),Vector2.ONE*ghost_size),false,Color("#ffffff80"))
@@ -434,7 +448,7 @@ func _draw() -> void:
 	draw_incident_banner(font)
 
 func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: int = 0) -> void:
-	var new_art: bool = Rc11Art.EQUIPMENT.has(key) and Rc11Art.texture()!=null
+	var new_art: bool = (Rc11Art.EQUIPMENT.has(key) and Rc11Art.texture()!=null) or key in Rc12Art.EQUIPMENT
 	var side := tile.x*(1.76 if new_art else 2.05)
 	var target := Rect2((p-Vector2(side*0.5,side*(0.95 if new_art else 0.91))).round(),Vector2.ONE*side)
 	draw_soft_shadow(p+Vector2(tile.x*0.16,tile.y*0.14),tile.x*0.70,tile.y*0.48)
@@ -470,6 +484,12 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: 
 		draw_detail_art(p+Vector2(tile.x*0.29,tile.y*0.25),tile.x*0.44,5)
 	elif not new_art and key=="cooler":
 		draw_detail_art(p+Vector2(-tile.x*0.28,tile.y*0.18),tile.x*0.38,2)
+	if new_art:
+		var led := p+Vector2((0.30 if orientation==0 else -0.30)*tile.x,-tile.x*0.52)
+		var tint := Color("#78f3ce") if model.uptime>=85.0 else Color("#ff887d")
+		draw_circle(led,maxf(1.0,tile.x*0.035),tint)
+		if is_night():
+			glow_at(led,tile.x*0.40,Color(tint.r,tint.g,tint.b,0.35))
 	var alert: bool = (model.incident == "DDoS" and key == "network") or (model.incident in ["Ransomware","Data breach"] and key == "database") or (model.uptime < 85.0 and key == "server")
 	if (model.power_factor()<0.99 or model.thermal_factor()<0.99) and key in ["server","database"]:
 		alert = true
@@ -523,53 +543,24 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walk
 		var name_role: String = model.staff[idx].role
 		role = 1 if name_role=="Security" else (2 if name_role=="Research" else 0)
 	var frame := 4+floori(phase*5.0)%2 if working else (floori(phase*8.0+idx)%4 if walking else 0)
-	var row := role*4+idx%4
 	if direction.length_squared()>0.0:
 		staff_facing[idx] = direction
 	var facing: Vector2 = staff_facing.get(idx,Vector2(1,0))
-	if Rc11Art.texture()!=null:
-		var side := maxf(16.0,roundf(tile.x*1.37))
-		var bob := absf(sin(phase*8.0+float(idx)))*2.0 if walking else (sin(phase*5.0+idx)*0.65 if working else 0.0)
-		var point := p.round()-Vector2(0,bob)
-		var rect := Rect2((point-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side)
-		draw_soft_shadow(p,tile.x*0.27,tile.y*0.24)
-		var sprite := Rc11Art.sprite(12+role)
-		if facing.x-facing.y<0.0:
-			draw_set_transform(point,0.0,Vector2(-1,1))
-			draw_texture_rect(sprite,Rect2(rect.position-point,rect.size),false)
-			draw_set_transform(Vector2.ZERO)
-		else:
-			draw_texture_rect(sprite,rect,false)
-		if working:
-			var work_color := Color("#ffce71") if role==0 else (Color("#81dfff") if role==1 else Color("#9dec9d"))
-			var pulse := 0.55+0.35*sin(phase*6.0+idx)
-			draw_circle(p-Vector2(0,side*0.42),maxf(1.5,side*0.055),Color(work_color.r,work_color.g,work_color.b,pulse))
+	var side := maxf(16.0,roundf(tile.x*1.48))
+	var bob := absf(sin(phase*8.0+float(idx)))*1.5 if walking else 0.0
+	var point := p.round()-Vector2(0,bob)
+	var rect := Rect2((point-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side)
+	var region := Rc12Art.worker_region(role,facing.x+facing.y<0.0,frame)
+	draw_soft_shadow(p,tile.x*0.27,tile.y*0.24)
+	if facing.x-facing.y<0.0:
+		draw_set_transform(point,0.0,Vector2(-1,1))
+		draw_texture_rect_region(Rc12Art.STAFF_ATLAS,Rect2(rect.position-point,rect.size),region)
+		draw_set_transform(Vector2.ZERO)
 	else:
-		var worker_texture: Texture2D = BACK_WORKER_ART if facing.x+facing.y<0.0 else WORKER_ART
-		var height := maxf(14.0,roundf(tile.x*1.34))
-		var dims := Vector2(roundf(height*2.0/3.0),height)
-		var dest := Rect2((p-Vector2(dims.x*0.5,dims.y*0.94)).round(),dims)
-		draw_soft_shadow(p,tile.x*0.24,tile.y*0.24)
-		if facing.x-facing.y<0.0:
-			draw_set_transform(p.round(),0.0,Vector2(-1,1))
-			draw_texture_rect_region(worker_texture,Rect2(dest.position-p.round(),dest.size),Rect2(frame*64,row*96,64,96))
-			draw_set_transform(Vector2.ZERO)
-		else:
-			draw_texture_rect_region(worker_texture,dest,Rect2(frame*64,row*96,64,96))
-		if working:
-			var marker := (p+Vector2(dims.x*0.20,-dims.y*0.55)).round()
-			var work_color := Color("#ffce71") if role==0 else (Color("#81dfff") if role==1 else Color("#9dec9d"))
-			if frame==5:
-				draw_rect(Rect2(marker,Vector2(2,2)),work_color)
-				draw_rect(Rect2(marker+Vector2(4,-3),Vector2(2,2)),work_color)
-			var arm := p+Vector2(dims.x*(0.38 if facing.x-facing.y>=0 else -0.38),-dims.y*0.40)
-			var reach := arm+Vector2(3.0*sin(phase*9.0),-2.0-absf(sin(phase*9.0))*4.0)
-			draw_line(arm,reach,Color("#d4b08a"),maxf(2.0,dims.x*0.12),false)
-			if role==0:
-				draw_line(reach,reach+Vector2(3,-4),Color("#bed4d7"),2.0,false)
-			else:
-				draw_rect(Rect2(reach-Vector2(3,3),Vector2(6,5)),Color("#243f50"))
-				draw_line(reach-Vector2(2,1),reach+Vector2(2,-1),work_color,1.0,false)
+		draw_texture_rect_region(Rc12Art.STAFF_ATLAS,rect,region)
+	if working:
+		var tint := Color("#ffce71") if role==0 else (Color("#81dfff") if role==1 else Color("#9dec9d"))
+		draw_circle(p-Vector2(0,side*0.45),maxf(1.5,side*0.04),Color(tint.r,tint.g,tint.b,0.55+0.35*sin(phase*6.0+idx)))
 	if not cinematic and idx<model.staff.size() and (tile.x>=34.0 or working):
 		var font := get_theme_default_font()
 		var name_text: String = model.staff[idx].name
@@ -744,6 +735,7 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 	draw_line(a+h,d+h,Color("#b9d1d3"),5.0,false)
 	draw_roof_service_block(n,tile,h)
 	draw_master_roof(n,tile,h)
+	draw_premium_roof(n,tile,h)
 	var parapet := Vector2(0,-tile.x*0.13)
 	poly([d+h,c+h,c+h+parapet,d+h+parapet],Color("#728c9d"))
 	poly([c+h,b+h,b+h+parapet,c+h+parapet],Color("#425e72"))
@@ -758,6 +750,7 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 	var door_b := project_cell(n/2.0+0.5,n)
 	draw_arch_entrance(door_a,door_b,h,tile)
 	draw_master_facade(n,tile,h)
+	draw_premium_facade(n,tile,h)
 	draw_art_facade_feature(n,tile)
 	var canopy := h*0.82
 	var outward := project_cell(0,n+0.48)-project_cell(0,n)
@@ -776,7 +769,7 @@ func glow_at(p: Vector2,diameter: float,tint: Color) -> void:
 func draw_lighting(n: int,tile: Vector2) -> void:
 	if not is_night():
 		return
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#0b1c3333"))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#0b1c3325"))
 	for i in range(n):
 		var p := project_cell(i+0.5,0)-Vector2(0,tile.x*0.73)
 		glow_at(p,tile.x*1.6,Color(0.65,0.90,1.0,0.52))
@@ -844,6 +837,7 @@ func draw_zone_detail(p: Vector2, tile: Vector2, art_index: int) -> void:
 		draw_soft_shadow(p,tile.x*0.56,tile.y*0.38)
 		draw_texture_rect(Rc11Art.sprite(int(Rc11Art.FURNITURE[art_index])),Rect2((p-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side),false)
 		if art_index==1:
+			draw_soc_display(p,tile)
 			# Live status stays visible without covering the illustrated monitor.
 			var live := clampf(model.traffic/maxf(1.0,model.capacity()),0.0,1.0)
 			var origin_point := p+Vector2(-tile.x*0.28,tile.y*0.24)
@@ -1157,8 +1151,8 @@ func draw_soc_wall_segment(cell: Vector2i,tile: Vector2) -> void:
 	# Continuous wall-mounted display; a segment per room cell, independent of desks.
 	var a := project_cell(cell.x+0.04,cell.y+0.06)
 	var b := project_cell(cell.x+0.04,cell.y+0.94)
-	var h := Vector2(0,-tile.x*0.42)
-	var base := Vector2(0,-tile.x*0.69)
+	var h := Vector2(0,-tile.x*0.55)
+	var base := Vector2(0,-tile.x*0.60)
 	poly([a+base,b+base,b+base+h,a+base+h],Color("#102738"))
 	var l := a.lerp(b,0.06)+base
 	var r := a.lerp(b,0.94)+base
@@ -1169,6 +1163,9 @@ func draw_soc_wall_segment(cell: Vector2i,tile: Vector2) -> void:
 		draw_line(l+yy,r+yy,Color("#477c8e"),1.0,false)
 		draw_line(l+yy,l.lerp(r,value)+yy,Color("#75e4ce") if model.uptime>=85.0 else Color("#f28b80"),2.0,false)
 	draw_line(a+base+h,b+base+h,Color("#9ac8cd"),2.0,false)
+	draw_line(l+h*0.52,r+h*0.52,Color("#142c40"),2.0,false)
+	var mid := l.lerp(r,0.50)
+	draw_line(mid+h*0.08,mid+h*0.92,Color("#142c40"),2.0,false)
 
 func master_prism(x: float,y: float,w: float,d: float,roof: Vector2,rise: float,top_color: Color,front_color: Color,side_color: Color) -> void:
 	var a := project_cell(x,y)+roof
@@ -1224,3 +1221,56 @@ func draw_art_facade_feature(n: int,tile: Vector2) -> void:
 	draw_set_transform(p,0.0,Vector2(-1,1))
 	draw_texture_rect(sprite,Rect2(rect.position-p,rect.size),false,Color("#fff0d2") if is_night() else Color.WHITE)
 	draw_set_transform(Vector2.ZERO)
+
+# Camera interpolation applies the same anchor-preserving projection used by the immediate API.
+func queue_zoom(factor: float,anchor: Vector2) -> void:
+	zoom_anchor = anchor
+	zoom_goal = clampf((zoom_goal if zoom_goal>0.0 else zoom)*factor,0.65,2.5)
+
+# Decorative campus apron: outside buildable grid; never adds collision or save state.
+func draw_premium_grounds(n: int,tile: Vector2) -> void:
+	var edge := float(n)+0.95
+	var a := project_cell(-0.25,float(n)+0.27)
+	var b := project_cell(float(n)+0.27,float(n)+0.27)
+	var c := project_cell(float(n)+0.27,edge)
+	var d := project_cell(-0.25,edge)
+	poly([a,b,c,d],Color("#415361"))
+	var e := project_cell(edge,-0.25)
+	var f := project_cell(edge,edge)
+	poly([project_cell(float(n)+0.27,-0.25),e,f,c],Color("#405260"))
+	for i in range(n):
+		var lane := project_cell(float(i)+0.5,float(n)+0.70)
+		draw_line(lane-Vector2(tile.x*0.20,tile.y*0.20),lane+Vector2(tile.x*0.20,tile.y*0.20),Color("#e9cb89"),2.0,false)
+		if i%2==0:
+			var parking := project_cell(float(n)+0.63,float(i)+0.5)
+			draw_line(parking-Vector2(tile.x*0.25,-tile.y*0.25),parking+Vector2(tile.x*0.25,-tile.y*0.25),Color("#b0c3ca"),1.5,false)
+			if i%4==0:
+				master_prism(float(n)+0.36,float(i)+0.15,0.45,0.68,Vector2.ZERO,tile.x*0.12,Color("#d3dce0"),Color("#6c8b9a"),Color("#426478"))
+			else:
+				draw_plant(parking,tile.x*0.55)
+	var entry := project_cell(float(n)*0.5,float(n)+0.62)
+	for i in range(4):
+		var mark := entry+Vector2(float(i-2)*tile.x*0.12,float(i-2)*tile.y*0.12)
+		draw_line(mark-Vector2(tile.x*0.13,-tile.y*0.13),mark+Vector2(tile.x*0.13,-tile.y*0.13),Color("#d7ddd8"),2.0,false)
+	master_prism(float(n)+0.34,float(n)-1.0,0.48,0.68,Vector2.ZERO,tile.x*0.42,Color("#9ba8a8"),Color("#617783"),Color("#3e5364"))
+
+func draw_premium_roof(n: int,tile: Vector2,roof: Vector2) -> void:
+	for i in range(2,n-1,3):
+		master_prism(float(i),float(n)-1.25,0.75,0.65,roof,tile.x*0.20,Color("#b6c6c8"),Color("#617c8d"),Color("#435f70"))
+		var p := project_cell(float(i)+0.38,float(n)-0.92)+roof-Vector2(0,tile.x*0.20)
+		draw_circle(p,tile.x*0.13,Color("#304c5b"))
+		draw_arc(p,tile.x*0.11,phase*2.0,phase*2.0+PI,12,Color("#a3bec4"),2.0,true)
+
+func draw_premium_facade(n: int,tile: Vector2,h: Vector2) -> void:
+	for i in range(n):
+		var a := project_cell(float(i)+0.08,float(n))
+		var b := project_cell(float(i)+0.92,float(n))
+		var top := h*0.91
+		var bottom := h*0.78
+		poly([a+top,b+top,b+bottom,a+bottom],Color("#567687"))
+		draw_line(a+top,b+top,Color("#b5d1d5"),2.0,false)
+		if i%2==0:
+			var p := a.lerp(b,0.5)+h*0.68
+			draw_circle(p,maxf(1.0,tile.x*0.035),Color("#fff1c4"))
+			if is_night():
+				glow_at(p,tile.x*0.72,Color(1.0,0.78,0.47,0.55))
