@@ -5,6 +5,8 @@ var scenario_id: String = ""
 var scenario_state: String = "active"
 var scenario_event_started: bool = false
 var scenario_event_days_ok: int = 0
+var scenario_completed_day: int = 0
+var scenario_failure: String = ""
 
 const EQUIPMENT = {
 	"server": {"name": "Compute rack", "cost": 1500, "upkeep": 75, "max": 16},
@@ -873,7 +875,7 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 10, "scenario_id":scenario_id, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
+	return {"version": 10, "scenario_id":scenario_id, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
 
 func restore(data: Dictionary) -> bool:
 	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
@@ -1051,6 +1053,8 @@ func restore(data: Dictionary) -> bool:
 		scenario_state = "active"
 	scenario_event_started = bool(data.get("scenario_event_started",false)) if not scenario_id.is_empty() else false
 	scenario_event_days_ok = clampi(int(data.get("scenario_event_days_ok",0)),0,day)
+	scenario_completed_day = clampi(int(data.get("scenario_completed_day",day if scenario_state=="won" else 0)),0,day) if scenario_state=="won" else 0
+	scenario_failure = str(data.get("scenario_failure","")) if scenario_state=="failed" else ""
 	return true
 
 # Scenario presets are only applied to a fresh company, never to loaded saves.
@@ -1062,6 +1066,8 @@ func start_scenario(id: String) -> bool:
 	scenario_state = "active"
 	scenario_event_started = false
 	scenario_event_days_ok = 0
+	scenario_completed_day = 0
+	scenario_failure = ""
 	var scale: float = 1.5 if difficulty=="Relaxed" else (0.85 if difficulty=="Expert" else 1.0)
 	cash = roundi(float(item.cash)*scale)
 	grid_size = int(item.grid)
@@ -1100,11 +1106,17 @@ func update_scenario() -> void:
 		return
 	if scenario_ready() and day<=int(item.days):
 		scenario_state = "won"
+		scenario_completed_day = day
 		cash += int(item.reward)
 		log_event("Scenario complete!")
-	elif cash<0 or day>=int(item.days):
+	elif cash<0 or day>=int(item.days) or incident_goal_impossible():
 		scenario_state = "failed"
+		scenario_failure = "Company insolvent" if cash<0 else ("Incident target missed" if incident_goal_impossible() else "Deadline reached")
 		log_event("Scenario failed.")
+
+func incident_goal_impossible() -> bool:
+	return scenario_id in ["c3","power","ddos"] and scenario_event_started and scenario_event_days_ok+incident_days<2
+
 
 func scenario_progress(locale: String = "en") -> String:
 	var language = preload("res://src/localization.gd")

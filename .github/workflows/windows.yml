@@ -39,6 +39,8 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Simulation tests
         run: timeout 60 godot --headless --path . --script res://tests/simulation_test.gd
+      - name: Scenario playthrough tests
+        run: timeout 90 godot --headless --path . --script res://tests/scenario_playthrough_test.gd
       - name: Scene smoke test
         shell: bash
         run: |

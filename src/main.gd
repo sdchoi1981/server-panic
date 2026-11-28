@@ -77,6 +77,9 @@ var scenario_label: Label
 var scenario_header: Label
 var campaign_unlocked: int = 0
 var scenario_next: Button
+var scenario_retry: Button
+var scenario_best_days: Dictionary = {}
+var next_day_button: Button
 var settings_layer: Control
 var music_volume: float = 0.65
 var effects_volume: float = 0.8
@@ -181,7 +184,8 @@ func _ready() -> void:
 	
 	pause_button = action("START", toggle_running)
 	header.add_child(pause_button)
-	header.add_child(action("NEXT DAY", advance))
+	next_day_button = action("NEXT DAY", advance)
+	header.add_child(next_day_button)
 	speed_button = action("1x SPEED", toggle_speed)
 	header.add_child(speed_button)
 	header.add_child(action("SAVE", save_game))
@@ -485,7 +489,7 @@ func advance() -> void:
 		running = false
 		open_sidebar("Goals")
 	sim.update_tutorial()
-	if autosave and sim.day%3==0:
+	if autosave and (sim.day%3==0 or sim.scenario_state!=prior_scenario_state):
 		if not SaveService.write_save(slot_path(true),sim.snapshot()):
 			sim.log_event("Autosave failed.")
 	map_view.show_profit(sim.daily_profit)
@@ -608,6 +612,7 @@ func refresh() -> void:
 	speed_button.text = t("%dx SPEED") % int(speed)
 	mascot_tip.text = t("Check power and cooling!" if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else ("Connect devices with CABLE." if sim.network_capacity() <= 0.0 else ("Uh-oh! Check the affected equipment." if sim.incident != "None" else ("Great work! Your clients are happy." if sim.uptime >= 98.0 else "Let’s add more capacity!"))))
 	pause_button.disabled = sim.cash < 0 or sim.scenario_state=="failed"
+	next_day_button.disabled = pause_button.disabled
 	for key in buy_buttons:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var btn: Button = buy_buttons[key]
@@ -993,7 +998,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC14  /  Campaign Edition", 12, MUTED)
+	var version := label("v1.0 RC15  /  Gameplay & Balance", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1183,6 +1188,9 @@ func read_settings() -> void:
 		save_slot = clampi(int(config.get_value("game","slot",0)),0,2)
 		new_difficulty = str(config.get_value("game","difficulty","Standard"))
 		campaign_unlocked = clampi(int(config.get_value("campaign","unlocked",0)),0,5)
+		var stored_records = config.get_value("campaign","best_days",{})
+		if stored_records is Dictionary:
+			scenario_best_days = stored_records.duplicate()
 		fullscreen = bool(config.get_value("game","fullscreen",false))
 		window_choice = clampi(int(config.get_value("game","window",0)),0,2)
 		music_enabled = bool(config.get_value("game","music_enabled",true))
@@ -1205,6 +1213,7 @@ func write_settings() -> void:
 	config.set_value("game","slot",save_slot)
 	config.set_value("game","difficulty",new_difficulty)
 	config.set_value("campaign","unlocked",campaign_unlocked)
+	config.set_value("campaign","best_days",scenario_best_days)
 	config.set_value("game","fullscreen",fullscreen)
 	config.set_value("game","window",window_choice)
 	config.set_value("game","music_enabled",music_enabled)
@@ -1263,6 +1272,8 @@ func setup_goals(parent: VBoxContainer) -> void:
 	goals_panel.add_child(scenario_label)
 	scenario_next = action("Choose another scenario",show_title)
 	goals_panel.add_child(scenario_next)
+	scenario_retry = action("Retry scenario",confirm_scenario_retry)
+	goals_panel.add_child(scenario_retry)
 	goals_panel.add_child(label("Tutorial",20,BLUE))
 	tutorial_label = label("",14,INK)
 	tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1330,11 +1341,18 @@ func refresh_goals() -> void:
 	scenario_header.visible = not item.is_empty()
 	scenario_label.visible = not item.is_empty()
 	scenario_next.visible = not item.is_empty() and sim.scenario_state!="active"
+	scenario_retry.visible = not item.is_empty() and sim.scenario_state=="failed"
 	if not item.is_empty():
 		var progress: String = sim.scenario_progress(locale)
 		var state_text := t("Scenario complete!" if sim.scenario_state=="won" else ("Scenario failed." if sim.scenario_state=="failed" else "In progress"))
 		var limit_text: String = t("Day %d / %d") % [sim.day,int(item.days)] if int(item.days)>0 else t("No deadline")
 		scenario_label.text = "%s\n%s · %s\n%s\n%s" % [t(str(item.title)),state_text,limit_text,t(str(item.goal)),progress]
+		if sim.scenario_state=="won":
+			scenario_label.text += "\n"+t("Completed on day %d · Reward $%d") % [sim.scenario_completed_day,int(item.reward)]
+		elif sim.scenario_state=="failed" and not sim.scenario_failure.is_empty():
+			scenario_label.text += "\n"+t(sim.scenario_failure)
+		elif item.has("event") and not sim.scenario_event_started:
+			scenario_label.text += "\n"+t("Incoming incident: %s · Day %d") % [t(str(item.event)),int(item.event_day)]
 		scenario_label.add_theme_color_override("font_color",GREEN if sim.scenario_state=="won" else (RED if sim.scenario_state=="failed" else INK))
 	var done: bool = sim.tutorial_step>=Simulation.TUTORIAL.size()
 	var message: String = t("Tutorial complete!") if done else "%d/%d · %s" % [sim.tutorial_step+1,Simulation.TUTORIAL.size(),t(Simulation.TUTORIAL[sim.tutorial_step])]
@@ -1831,9 +1849,38 @@ func update_campaign_unlock() -> void:
 	if sim.scenario_state!="won":
 		return
 	var index: int = ScenarioCatalog.CAMPAIGN.find(sim.scenario_id)
+	var dirty := false
 	if index>=0 and mini(index+1,5)>campaign_unlocked:
 		campaign_unlocked = mini(index+1,5)
+		dirty = true
+	var record_key: String = sim.scenario_id+"|"+sim.difficulty
+	var finish_day: int = maxi(1,sim.scenario_completed_day)
+	if not scenario_best_days.has(record_key) or finish_day<int(scenario_best_days[record_key]):
+		scenario_best_days[record_key] = finish_day
+		dirty = true
+	if dirty:
 		write_settings()
+
+func confirm_scenario_retry() -> void:
+	if sim.scenario_id.is_empty():
+		return
+	var id: String = sim.scenario_id
+	var previous_difficulty: String = sim.difficulty
+	var dialog := ConfirmationDialog.new()
+	dialog.title = t("Retry scenario")
+	dialog.dialog_text = t("Restart this scenario? Unsaved progress will be lost.")
+	dialog.ok_button_text = t("Retry scenario")
+	dialog.cancel_button_text = t("Cancel")
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		chosen_slot = save_slot
+		new_difficulty = previous_difficulty
+		new_game(id)
+		open_sidebar("Goals")
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()
+
 
 func show_scenarios() -> void:
 	var dialog := ConfirmationDialog.new()
@@ -1848,7 +1895,9 @@ func show_scenarios() -> void:
 	var picker := OptionButton.new()
 	var options: Array = ScenarioCatalog.SCENARIOS
 	for item in options:
-		picker.add_item("%s / %s" % [t(str(item.mode)),t(str(item.title))])
+		var chapter: int = ScenarioCatalog.CAMPAIGN.find(str(item.id))
+		var prefix: String = t("[LOCKED]")+" " if chapter>campaign_unlocked else ""
+		picker.add_item(prefix+"%s / %s" % [t(str(item.mode)),t(str(item.title))])
 	style_option(picker)
 	content.add_child(picker)
 	var detail := label("",16,INK)
@@ -1861,6 +1910,9 @@ func show_scenarios() -> void:
 		var locked: bool = chapter>campaign_unlocked
 		var deadline: String = t("Day %d / %d") % [1,int(item.days)] if int(item.days)>0 else t("No deadline")
 		detail.text = "%s\n\n%s\n\n%s\n$%d · %s%s" % [t(str(item.brief)),t(str(item.goal)),t("Start a new company in the selected save slot."),int(item.cash),deadline,("\n"+t("Complete the previous chapter to unlock.")) if locked else ""]
+		var best_key: String = str(item.id)+"|"+new_difficulty
+		if scenario_best_days.has(best_key):
+			detail.text += "\n"+t("Best completion: day %d") % int(scenario_best_days[best_key])
 		dialog.get_ok_button().disabled = locked
 	picker.item_selected.connect(update)
 	picker.select(0)
