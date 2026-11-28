@@ -19,3 +19,5 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 ## RC15 Gameplay & Balance
 - Scenario incident countdowns, immediate failure when the incident target is no longer achievable, retry confirmation, result summaries, automatic result saves and best completion records per difficulty.
 - Lean startup starts with $8,500 at Standard, preserving the difficulty scaling. Old saves remain readable. Release packaging stays opt-in.
+
+- CI exercises all 11 finite scenarios at each of the three difficulties with two fixed seeds (66 routes), including public gameplay actions and save/load during the run. It also checks impossible incident failure and endless mode.
