@@ -700,7 +700,30 @@ const WORDS = {
   "%s | 위험 %d/5\n탐지 %d%% | 감염 %d\n격리 %d | 남은 %d일",
   "%s | 脅威 %d/5\n検知 %d%% | 感染 %d\n隔離 %d | 残り%d日",
   "%s | 威胁 %d/5\n检测 %d%% | 感染 %d\n隔离 %d | 剩余%d天"
- ]
+ ],
+"[ACTIVE]": ["[계약 중]","[契約中]","[已签约]"],
+"[SIGN]": ["[계약]","[契約]","[签约]"],
+"[REP %d]": ["[평판 %d]","[評判 %d]","[声誉 %d]"],
+"%s  %s\n%d RPS  /  $%d daily": ["%s %s\n%d RPS / $%d/일","%s %s\n%d RPS / $%d/日","%s %s\n%d RPS / $%d/天"],
+"Check power and cooling!": ["전력과 냉각을 확인하세요!","電力と冷却を確認！","检查电力和冷却！"],
+"Connect devices with CABLE.": ["장비를 연결하세요.","機器を配線で接続。","请连接设备。"],
+"Uh-oh! Check the affected equipment.": ["장애 장비를 확인하세요!","障害機器を確認！","检查故障设备！"],
+"Great work! Your clients are happy.": ["잘했어요! 고객이 만족하고 있어요.","順調です！顧客は満足。","干得好！客户很满意。"],
+"Let’s add more capacity!": ["처리 용량을 늘려 보세요!","容量を増やしましょう！","增加处理容量吧！"],
+"INSOLVENT  /  Start a new company or load a save.": ["파산 / 새 게임을 시작하거나 저장 파일을 불러오세요.","資金不足 / 新規開始または保存を読込。","破产 / 新建公司或读取存档。"],
+"Cable mode: click two network devices. Click an existing pair to remove.": ["장비 두 개를 클릭해 연결하거나 기존 연결을 제거하세요.","機器2台を選択して配線または解除。","点击两台设备连接或移除连线。"],
+"Click equipment, then an empty tile to relocate it.": ["장비를 클릭하고 이동할 빈 타일을 선택하세요.","機器を選択して空きタイルへ移動。","选择设备，再点击空格移动。"],
+"Isolation mode: click a network device to quarantine or reconnect.": ["네트워크 장비를 클릭해 격리하거나 연결을 복원하세요.","機器を選択して隔離または再接続。","点击网络设备隔离或重新连接。"],
+"Installed! Place another or right-click to cancel.": ["설치 완료! 계속 설치하거나 우클릭해 취소하세요.","設置完了！続けるか右クリックで取消。","安装成功！继续放置或右键取消。"],
+"Facility expanded. More floor tiles are available.": ["시설 확장 완료! 새 타일을 이용하세요.","施設拡張完了！新しいタイルが利用可能。","设施已扩建！可使用新格子。"],
+"Cable updated. Select another pair.": ["연결 변경 완료. 다음 장비를 선택하세요.","配線更新完了。次の機器を選択。","连线已更新，选择下一组。"],
+"Equipment relocated. Select another rack.": ["장비 이동 완료. 다음 장비를 선택하세요.","移動完了。次の機器を選択。","设备已移动，选择下一台。"],
+"Choose the destination tile.": ["이동할 타일을 선택하세요.","移動先を選択。","选择目标格子。"],
+"Place %s on a free tile.": ["빈 타일에 %s 설치","空きタイルに%sを設置","在空格放置%s"],
+"Review": ["다시 확인","確認","查看"],
+"Research maxed": ["연구 완료","研究完了","研究完成"],
+"Research L%d  $%d": ["연구 L%d $%d","研究 L%d $%d","研究 L%d $%d"],
+"Wheel: zoom / Middle drag: pan / Right-click: cancel": ["휠: 확대/축소 · 휠 드래그: 이동 · 우클릭: 취소","ホイール：拡縮・中ボタン：移動・右クリック：取消","滚轮：缩放 · 中键：平移 · 右键：取消"]
 }
 
 static func phrase(key: String, locale: String) -> String:
