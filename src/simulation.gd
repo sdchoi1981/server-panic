@@ -475,7 +475,7 @@ func power_draw() -> float:
 func power_supply() -> float:
 	var grid: float = 0.0 if incident == "Power outage" and incident_days > 0 else BASE_POWER
 	var backup: float = float(equipment.ups) * 2500.0 if grid == 0.0 else 0.0
-	return grid + float(equipment.generator) * 6000.0 + backup
+	return grid + float(equipment.generator) * 6000.0 + backup + (6000.0 if grid==0.0 and customer_market.standby_active(self,"Power outage") else 0.0)
 
 func power_factor() -> float:
 	return minf(1.0,power_supply()/maxf(1.0,power_draw()))
@@ -872,6 +872,7 @@ func tick() -> void:
 		incident_days = rng.randi_range(3, 5) if incident in CYBER_EVENTS else rng.randi_range(1, 3)
 		cyber_stage = 1 if incident in CYBER_EVENTS else 0
 		log_event("Incident: %s detected!" % incident)
+	var standby_expense: int=customer_market.prepare_standby(self)
 	staff_day()
 	var auto_cost: int = cash
 	automated_response()
@@ -899,8 +900,10 @@ func tick() -> void:
 				loss = roundi(2600.0 * severity * response_factor * pow(0.40, online.backup + equipment.security + research_level))
 			"Hardware failure":
 				penalty = 22.0 / maxf(1.0, equipment.server + staff_skill("Operations"))
+				if customer_market.standby_active(self,"Hardware failure"):
+					penalty*=0.25
 			"Traffic surge":
-				traffic *= 2.2
+				traffic *= 1.35 if customer_market.standby_active(self,"Traffic surge") else 2.2
 	uptime = clampf(minf(100.0, capacity() / maxf(1.0, traffic) * 100.0) - penalty, 0.0, 100.0)
 	if power_factor() < 0.99:
 		log_event("Power shortage: capacity reduced.")
@@ -911,19 +914,22 @@ func tick() -> void:
 		if scenario_event_started and not scenario.is_empty() and incident==str(scenario.get("event","")):
 			if uptime>=(85.0 if incident=="DDoS" else 90.0):
 				scenario_event_days_ok += 1
-		incident_days -= 1
+		if not strategy.customer_driven:
+			incident_days -= 1
 	response_guard = maxi(0,response_guard-1)
 	var revenue := roundi(income() * uptime / 100.0 * (1.12 if difficulty=="Relaxed" else (0.92 if difficulty=="Expert" else 1.0)))
 	var business: Dictionary = enterprise.tick(self,online,had_outage)
 	revenue += int(business.revenue)
 	var market_result: Dictionary=customer_market.tick(self)
+	if strategy.customer_driven and had_outage:
+		incident_days=maxi(0,incident_days-1)
 	revenue+=int(market_result.revenue)+strategy.story_revenue(self)
 	var financing: Dictionary=market_economy.tick(self)
 	if market_economy.enabled:
 		if not enterprise.enabled():
 			enterprise.simulate_rivals(self)
 		market_economy.settle_rivals(self)
-	var expenses := upkeep() + loss + auto_cost + int(business.cost)+int(market_result.cost)+int(financing.interest)
+	var expenses := upkeep() + loss + auto_cost + int(business.cost)+int(market_result.cost)+int(financing.interest)+standby_expense
 	daily_profit = revenue - expenses
 	cash += daily_profit + auto_cost-int(financing.principal)
 	record_history(revenue,expenses)
