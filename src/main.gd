@@ -122,7 +122,18 @@ var tech_panel: VBoxContainer
 var tech_status: Label
 var tech_buttons: Dictionary = {}
 var sidebar_tabs: Dictionary = {}
-const SIDEBAR_GROUPS = {"Operate":["Overview","Clients","SOC","Device"],"Build & grow":["Rooms","Team","Lab","Enterprise"],"Progress":["Goals","Stats"]}
+const SIDEBAR_GROUPS = {"Operate":["Overview","Clients","SOC","Device"],"Build & grow":["Rooms","Team","Lab","Enterprise"],"Progress":["Goals","Stats","Strategy"]}
+var strategy_panel: VBoxContainer
+var strategy_enable: Button
+var strategy_summary: Label
+var strategy_layout: Label
+var strategy_profiles: Array[Button]=[]
+var strategy_story: Label
+var strategy_choices: Array[Button]=[]
+var strategy_goals: Label
+var guide_text: Label
+var guide_button: Button
+var guide_target: String="Clients"
 var sidebar_group_buttons: Dictionary = {}
 var sidebar_context: Label
 var economy_card: VBoxContainer
@@ -213,6 +224,7 @@ func _ready() -> void:
 	elif not qa_mode:
 		sim.customer_market.activate(sim)
 		sim.market_economy.activate(sim)
+		sim.strategy.activate(sim)
 	var theme_data := Theme.new()
 	game_theme = theme_data
 	font_regular = ThemeDB.fallback_font
@@ -433,7 +445,7 @@ func _ready() -> void:
 	var side_tabs:=GridContainer.new()
 	side_tabs.columns=2
 	right.add_child(side_tabs)
-	for tab in ["Overview","Clients","SOC","Device","Rooms","Team","Lab","Enterprise","Goals","Stats"]:
+	for tab in ["Overview","Clients","SOC","Device","Rooms","Team","Lab","Enterprise","Goals","Stats","Strategy"]:
 		var key: String=tab
 		var button:=action(key,func(): open_sidebar(key))
 		button.add_theme_font_size_override("font_size",14)
@@ -477,6 +489,7 @@ func _ready() -> void:
 	setup_inspector(right)
 	setup_overview(right)
 	setup_enterprise(right)
+	setup_strategy(right)
 	open_sidebar("Overview")
 	var build_panel := panel_box(root)
 	var shop_header := HBoxContainer.new()
@@ -595,6 +608,8 @@ func advance() -> void:
 		return
 	var previous_incident: String = sim.incident
 	var prior_scenario_state: String = sim.scenario_state
+	var prior_story: bool=sim.strategy.pending
+	var prior_milestones: int=sim.strategy.milestones.size()
 	var prior_tariff: float=sim.market_economy.tariff(sim.day)
 	var prior_market_offer: bool=not sim.customer_market.current(sim).is_empty()
 	var prior_market_churn: int=sim.customer_market.churn
@@ -609,6 +624,9 @@ func advance() -> void:
 	if sim.customer_market.churn>prior_market_churn or (not prior_market_offer and not sim.customer_market.current(sim).is_empty() and sim.customer_market.leases.size()<3):
 		running=false
 		open_sidebar("Clients")
+	if sim.strategy.pending and not prior_story or sim.strategy.milestones.size()>prior_milestones:
+		running=false
+		open_sidebar("Strategy")
 	update_campaign_unlock()
 	if sim.scenario_state!=prior_scenario_state:
 		running = false
@@ -627,7 +645,7 @@ func advance() -> void:
 			select_sidebar(true)
 	elif sim.scenario_state=="failed" and prior_scenario_state!="failed":
 		audio.play_effect("failure")
-	elif sim.decisions.successes>prior_decisions or sim.business_depth.completed>previous_bids or sim.polish.completed>previous_opportunities or sim.enterprise.milestones.size()>previous_milestones or sim.scenario_state=="won" and prior_scenario_state!="won":
+	elif sim.strategy.milestones.size()>prior_milestones or sim.decisions.successes>prior_decisions or sim.business_depth.completed>previous_bids or sim.polish.completed>previous_opportunities or sim.enterprise.milestones.size()>previous_milestones or sim.scenario_state=="won" and prior_scenario_state!="won":
 		audio.play_effect("milestone")
 	elif previous_incident!="None" and sim.incident=="None":
 		audio.play_effect("recovery")
@@ -708,6 +726,7 @@ func new_game(scenario_id: String = "") -> void:
 	if not demo_mode and sim.customer_market.allowed(sim):
 		sim.customer_market.activate(sim)
 		sim.market_economy.activate(sim)
+		sim.strategy.activate(sim)
 	map_view.model = sim
 	map_view.floating_effects.clear()
 	map_view.cancel_selection()
@@ -740,6 +759,8 @@ func refresh() -> void:
 	refresh_management_decisions()
 	refresh_customer_market()
 	refresh_market_economy()
+	refresh_strategy()
+	refresh_next_action()
 	refresh_premium_bids()
 	refresh_enterprise()
 	refresh_pulse()
@@ -1188,7 +1209,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC31  /  Market Economy", 12, MUTED)
+	var version := label("v1.0 RC37  /  Strategic Growth", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1263,6 +1284,8 @@ func refresh_soc() -> void:
 	research_button.disabled = sim.research_level>=3 or sim.cash<sim.research_cost()
 
 func open_sidebar(key: String) -> void:
+	if current_sidebar!=key and is_instance_valid(focus_sidebar):
+		focus_sidebar.set_deferred("scroll_vertical",0)
 	current_sidebar = key
 	clients_panel.visible = key == "Clients"
 	soc_panel.visible = key == "SOC"
@@ -1274,6 +1297,8 @@ func open_sidebar(key: String) -> void:
 	inspector_panel.visible = key == "Device"
 	overview_panel.visible = key == "Overview"
 	enterprise_panel.visible = key == "Enterprise"
+	if is_instance_valid(strategy_panel):
+		strategy_panel.visible=key=="Strategy"
 	if key!="Device":
 		sale_armed = false
 	var active_group: String="Operate"
@@ -1320,7 +1345,7 @@ func refresh_staff() -> void:
 	repair_button.disabled = sim.cash<250 or sim.wear<=0.0
 	auto_button.text = t("Auto response: ON" if sim.automation else "Auto response: OFF")
 	auto_button.modulate = Color("#b9e9d8") if sim.automation else Color.WHITE
-	var signature: String = str(sim.get_instance_id())+"|"+locale+"|"+str(mini(sim.cash,1400))+"|"+JSON.stringify(sim.staff)
+	var signature: String = str(sim.get_instance_id())+"|"+locale+"|"+str(mini(sim.cash,1400))+"|"+JSON.stringify(sim.staff)+"|"+JSON.stringify(sim.strategy.snapshot())
 	if signature==_staff_ui_signature:
 		return
 	_staff_ui_signature = signature
@@ -1358,6 +1383,11 @@ func refresh_staff() -> void:
 		var promotion := action(t("Promote") + "  R%d · $%d" % [rank+1,800+rank*600],func(): sim.promote_staff(id); refresh.call_deferred())
 		promotion.disabled = not sim.can_promote(worker)
 		entry.add_child(promotion)
+		if sim.strategy.enabled:
+			var trained: bool=sim.strategy.certification(worker)>0
+			var train:=action("Certified" if trained else "Train employee  $700",func(): sim.strategy.train(sim,id); refresh.call_deferred())
+			train.disabled=trained or not sim.strategy.training.is_empty() or sim.cash<700
+			entry.add_child(train)
 
 func setup_tech(parent: VBoxContainer) -> void:
 	tech_panel = VBoxContainer.new()
@@ -1381,6 +1411,8 @@ func refresh_tech() -> void:
 	if not is_instance_valid(tech_status):
 		return
 	tech_status.text = t("Research skill: %d") % sim.staff_skill("Research") + "\n" + (t("No active project") if sim.research_job.is_empty() else "%s  %d/%d" % [t(sim.research_job.capitalize()),sim.research_progress,3+int(sim.tech[sim.research_job])*2])
+	if sim.strategy.research_bonus()>0:
+		tech_status.text+="\n"+t("Specialization research bonus +%d") % sim.strategy.research_bonus()
 	var descriptions := {"compute":"+20% compute / level","efficiency":"-8% power / level","cooling":"+15% cooling / level"}
 	for key in tech_buttons:
 		var button: Button = tech_buttons[key]
@@ -2024,6 +2056,13 @@ func setup_overview(parent: VBoxContainer) -> void:
 	overview_panel = VBoxContainer.new()
 	parent.add_child(overview_panel)
 	overview_panel.add_child(label("Operations overview",20,BLUE))
+	var guide:=panel_box(overview_panel)
+	guide.add_child(label("Recommended next action",16,GREEN))
+	guide_text=label("",13,INK)
+	guide_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	guide.add_child(guide_text)
+	guide_button=action("Inspect",go_to_recommended)
+	guide.add_child(guide_button)
 	var meter_card := panel_box(overview_panel)
 	for key in ["Capacity","Power","Cooling","Availability"]:
 		var row := HBoxContainer.new()
@@ -2346,6 +2385,8 @@ func refresh_enterprise() -> void:
 		var level: int = int(e.sites.get(region,0))
 		var info: Dictionary = e.region_stats(str(region))
 		enterprise_region_details[region].text = t("Not built") if level==0 else t("Lv.%d · %d RPS · %d/%d slots") % [level,roundi(info.capacity),e.site_layouts.get(region,{}).size(),e.region_slots(str(region))]
+		if sim.strategy.enabled:
+			enterprise_region_details[region].text+="\n"+t("Regional capacity %.0f%% · Base site cost %.0f%%") % [sim.strategy.regional_capacity(str(region))*100.0, float(sim.strategy.REGIONS[region].tariff)*100.0]
 		btn.text = t("Maximum level") if level>=3 else t("Expand facility")+"  $%d" % e.site_cost(str(region))
 		btn.disabled = not e.can_expand(str(region)) or sim.cash<e.site_cost(str(region))
 		enterprise_build_buttons[region].disabled = not e.sites.has(region)
@@ -2459,6 +2500,10 @@ func refresh_pulse() -> void:
 		tint=AMBER
 	elif sim.incident!="None":
 		text_key="Incident active · Review operations"
+		tint=AMBER
+	elif sim.strategy.pending:
+		text_key="Story decision · Review in Strategy"
+		pulse_target="Strategy"
 		tint=AMBER
 	elif not sim.customer_market.current(sim).is_empty() and sim.customer_market.leases.size()<3:
 		text_key="New customer tender · Review in Clients"
@@ -2776,6 +2821,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F4: open_sidebar("Team")
 		KEY_F5: open_sidebar("Enterprise")
 		KEY_F6: map_view.reset_camera()
+		KEY_F7: open_sidebar("Strategy")
 		_: return
 	get_viewport().set_input_as_handled()
 
@@ -3123,3 +3169,136 @@ func refresh_market_economy() -> void:
 	for i in range(Enterprise.RIVALS.size()):
 		lines.append(Enterprise.RIVALS[i]+" · "+t("%d wins · %d RPS reserved") % [e.rival_wins[i],roundi(e.rival_reserved(i))])
 	economy_summary.text="\n".join(lines)
+
+func setup_strategy(parent: VBoxContainer) -> void:
+	strategy_panel=VBoxContainer.new()
+	parent.add_child(strategy_panel)
+	strategy_panel.add_child(label("Strategy headquarters",22,BLUE))
+	strategy_enable=action("Enable strategic rules",func(): sim.strategy.activate(sim); refresh())
+	strategy_panel.add_child(strategy_enable)
+	strategy_summary=label("",14,INK)
+	strategy_summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	strategy_panel.add_child(strategy_summary)
+	var design:=panel_box(strategy_panel)
+	design.add_child(label("Facility design",17,BLUE))
+	strategy_layout=label("",13,INK)
+	strategy_layout.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	design.add_child(strategy_layout)
+	design.add_child(action("Inspect heat map",func(): map_view.exterior=false; map_view.heat_view=true; refresh()))
+	var specialties:=panel_box(strategy_panel)
+	specialties.add_child(label("Business specialization",17,BLUE))
+	for i in range(4):
+		var index: int=i
+		var btn:=action("",func(): sim.strategy.choose_profile(sim,index); refresh())
+		btn.custom_minimum_size.y=46
+		specialties.add_child(btn)
+		strategy_profiles.append(btn)
+	var story:=panel_box(strategy_panel)
+	story.add_child(label("Boardroom decisions",17,BLUE))
+	strategy_story=label("",13,INK)
+	strategy_story.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	story.add_child(strategy_story)
+	for i in range(2):
+		var choice: int=i
+		var btn:=action("",func(): sim.strategy.choose_story(sim,choice); refresh())
+		btn.custom_minimum_size.y=42
+		story.add_child(btn)
+		strategy_choices.append(btn)
+	var career:=panel_box(strategy_panel)
+	career.add_child(label("Career roadmap",17,BLUE))
+	strategy_goals=label("",13,INK)
+	strategy_goals.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	career.add_child(strategy_goals)
+	strategy_panel.hide()
+
+func refresh_strategy() -> void:
+	if not is_instance_valid(strategy_panel):
+		return
+	var st=sim.strategy
+	strategy_enable.visible=not st.enabled and st.allowed(sim)
+	strategy_summary.text=t("Available in sandbox and endless.") if not st.allowed(sim) else t("Enable for layout efficiency, career decisions and strategic goals.")
+	for child in strategy_panel.get_children():
+		if child is PanelContainer:
+			child.visible=st.enabled
+	if not st.enabled:
+		return
+	strategy_summary.text=t(str(st.PROFILES[st.profile].name))+"\n"+t("Certified employees %d · Stable profitable days %d") % [st.active_certifications(sim),st.total_stable]
+	if not st.training.is_empty():
+		strategy_summary.text+="\n"+t("Training: %s · %d days") % [t(str(st.training.role)),int(st.training.left)]
+	var m: Dictionary=st.metrics(sim)
+	strategy_layout.text=t("Rack heat %.0f%% · Layout power %.0f%%") % [float(m.heat)*100.0,float(m.power)*100.0]+"\n"+t("Hotspots %d · Cooled racks %d/%d") % [int(m.hotspots),int(m.cooled),int(m.racks)]+"\n"+t("Leave aisles and place cooling next to hot equipment.")
+	for i in range(strategy_profiles.size()):
+		var btn: Button=strategy_profiles[i]
+		var item: Dictionary=st.PROFILES[i]
+		btn.text=t(str(item.name))+"\n"+t("Active" if i==st.profile else "Switch $1000")
+		btn.tooltip_text=t(str(item.brief))
+		btn.disabled=i==st.profile or sim.cash<1000 or sim.day-st.last_switch<7
+		btn.modulate=Color("#a8efca") if i==st.profile else Color.WHITE
+	var item: Dictionary=st.current_story()
+	if not item.is_empty():
+		strategy_story.text=t(str(item.title))+"\n"+t(str(item.brief))+"\n"+t("Choose before advancing; otherwise the free option is used.")
+	elif st.active_story>=0:
+		strategy_story.text=t(str(st.STORIES[st.active_story].title))+"\n"+t("Days remaining %d · Successful days %d/2") % [st.story_remaining,st.story_days_ok]
+	else:
+		strategy_story.text=t(st.story_result)+"\n"+t("Next boardroom decision: day %d") % st.story_due
+	for i in range(2):
+		var btn: Button=strategy_choices[i]
+		btn.visible=not item.is_empty()
+		if not item.is_empty():
+			btn.text=t(str(item.paid if i==0 else item.free))+("  $%d" % int(item.cost) if i==0 else "  $0")
+			btn.disabled=i==0 and sim.cash<int(item.cost)
+	var lines: PackedStringArray=[]
+	for pair in [["foundation","Foundation: 7 stable days and 2 market wins"],["specialist","Specialist: 2 certified staff, 2 story wins and $15000 customer net"],["international","International: 2 equipped regions and $50000 cloud profit at 98% SLA"],["legacy","Legacy: all earlier goals, 90 stable days and $100000 cash"]]:
+		lines.append(("✓ " if pair[0] in st.milestones else "○ ")+t(str(pair[1])))
+	strategy_goals.text=t("Milestones %d/4") % st.milestones.size()+"\n"+"\n".join(lines)
+
+func refresh_next_action() -> void:
+	if not is_instance_valid(guide_text):
+		return
+	guide_target="Goals"
+	var key: String="Review objectives and plan your next investment."
+	if sim.strategy.pending:
+		guide_target="Strategy"
+		key="A boardroom decision needs your attention."
+	elif sim.cyber_active():
+		guide_target="SOC"
+		key="Contain the incident before buying more servers."
+	elif sim.power_factor()<0.99:
+		guide_target="generator"
+		key="Add generation before adding more compute."
+	elif sim.thermal_factor()<0.99:
+		guide_target="cooler"
+		key="Cooling is limiting capacity. Place a cooling unit."
+	elif sim.strategy.enabled and int(sim.strategy.metrics(sim).hotspots)>0:
+		guide_target="Strategy"
+		key="Hot racks detected. Inspect the local heat map."
+	elif sim.capacity()<sim.demand()*1.15:
+		var online: Dictionary=sim.online_counts()
+		guide_target="wire" if int(online.server)<int(sim.equipment.server) or int(online.database)<int(sim.equipment.database) else ("server" if int(online.server)*850<=int(online.database)*900 else "database")
+		key="Prepare 15% traffic headroom before taking another client."
+	elif not sim.customer_market.current(sim).is_empty() and sim.customer_market.leases.size()<3:
+		guide_target="Clients"
+		key="Compare customer bids, expected income and penalties."
+	elif sim.strategy.enabled and sim.strategy.profile==0 and sim.cash>=3000:
+		guide_target="Strategy"
+		key="Choose a business specialization to shape your company."
+	elif sim.staff.is_empty() and sim.cash>=2000:
+		guide_target="Team"
+		key="Hire staff to reduce wear and prepare for research."
+	guide_text.text=t(key)
+	guide_button.text=t("Inspect")+" · "+t(guide_target.capitalize())
+
+func go_to_recommended() -> void:
+	if guide_target=="wire":
+		map_view.exterior=false
+		map_view.select_wire()
+	elif Simulation.EQUIPMENT.has(guide_target):
+		map_view.exterior=false
+		for category in SHOP_GROUPS:
+			if guide_target in SHOP_GROUPS[category]:
+				select_shop(str(category))
+				break
+		purchase(guide_target)
+	else:
+		open_sidebar(guide_target)
+	refresh()
