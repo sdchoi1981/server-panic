@@ -79,6 +79,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 var _redraw_elapsed: float = 0.0
+var graphics_quality: int = 1
+var redraw_count: int = 0
+var shadow_unit: PackedVector2Array = PackedVector2Array()
 var visual_active: Dictionary = {}
 var visual_power: float = 1.0
 var visual_thermal: float = 1.0
@@ -113,7 +116,7 @@ func _process(delta: float) -> void:
 	for i in range(floating_effects.size()-1, -1, -1):
 		if phase - float(floating_effects[i].start) > 1.6:
 			floating_effects.remove_at(i)
-	if _redraw_elapsed>=1.0/30.0 or zoom_goal>0.0:
+	if _redraw_elapsed>=1.0/float(redraw_rate(graphics_quality)) or zoom_goal>0.0:
 		_redraw_elapsed = 0.0
 		queue_redraw()
 
@@ -346,6 +349,7 @@ func tile_points(x: int, y: int) -> PackedVector2Array:
 	return PackedVector2Array([project_cell(x,y), project_cell(x+1,y), project_cell(x+1,y+1), project_cell(x,y+1)])
 
 func _draw() -> void:
+	redraw_count+=1
 	draw_stage()
 	if model == null:
 		return
@@ -548,7 +552,7 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: 
 		draw_detail_art(p+Vector2(-tile.x*0.28,tile.y*0.18),tile.x*0.38,2)
 
 	var alert: bool = (model.incident == "DDoS" and key == "network") or (model.incident in ["Ransomware","Data breach"] and key == "database") or (model.uptime < 85.0 and key == "server")
-	if (model.power_factor()<0.99 or model.thermal_factor()<0.99) and key in ["server","database"]:
+	if (visual_power<0.99 or visual_thermal<0.99) and key in ["server","database"]:
 		alert = true
 	if alert:
 		var pulse := fposmod(phase*0.65+index*0.13,1.0)
@@ -615,7 +619,7 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walk
 		draw_set_transform(Vector2.ZERO)
 	else:
 		draw_texture_rect_region(Rc13Art.STAFF,rect,region)
-	if working and tile.x>=24.0:
+	if working and tile.x>=24.0 and graphics_quality>0:
 		var tool_pos := point+Vector2(side*0.20,-side*0.42)
 		var work_color := Color("#ffd18a") if role==0 else (Color("#85d9ff") if role==1 else Color("#a0f3bd"))
 		for spark in range(3):
@@ -718,14 +722,21 @@ func draw_prop(p: Vector2,side: float,index: int) -> void:
 	var dest := Rect2((p-Vector2(side*0.5,side*0.83)).round(),Vector2.ONE*side)
 	draw_texture_rect_region(PROP_ART,dest,Rect2(index*48,0,48,48))
 
+static func redraw_rate(quality: int) -> int:
+	return [20,30,60][clampi(quality,0,2)]
+
 func draw_soft_shadow(p: Vector2, rx: float, ry: float) -> void:
-	for layer in range(4,0,-1):
-		var points := PackedVector2Array()
-		var spread := 1.0+float(layer)*0.12
+	if shadow_unit.is_empty():
 		for i in range(32):
 			var angle := TAU*float(i)/32.0
-			points.append(p+Vector2(cos(angle)*rx*spread,sin(angle)*ry*spread))
-		draw_colored_polygon(points,Color(0.05,0.11,0.18,0.075))
+			shadow_unit.append(Vector2(cos(angle),sin(angle)))
+	var layers: int = 1 if graphics_quality==0 else (3 if graphics_quality==1 else 4)
+	for layer in range(layers,0,-1):
+		var points := PackedVector2Array()
+		var spread := 1.0+float(layer)*0.12
+		for unit in shadow_unit:
+			points.append(p+unit*Vector2(rx,ry)*spread)
+		draw_colored_polygon(points,Color(0.05,0.11,0.18,0.15 if layers==1 else 0.075))
 
 func draw_stage() -> void:
 	var night := model!=null and is_night()
@@ -1109,7 +1120,7 @@ func draw_overhead_network(tile: Vector2,active: Dictionary) -> void:
 	for edge in model.links:
 		var a: Vector2i = model.parse_cell(edge[0])
 		var b: Vector2i = model.parse_cell(edge[1])
-		var live: bool = active.has(edge[0]) and active.has(edge[1]) and model.power_factor()>0.0
+		var live: bool = active.has(edge[0]) and active.has(edge[1]) and visual_power>0.0
 		var cursor := a
 		while cursor!=b:
 			var next_cell := cursor
@@ -1450,13 +1461,13 @@ func draw_operating_device(p: Vector2,tile: Vector2,key: String,id: String,orien
 	var lamp := p+Vector2(sign_x*tile.x*0.30,-tile.x*0.52)
 	var alpha: float = 0.9 if state==0 else 0.60+0.40*absf(sin(phase*(7.0 if state>=2 else 2.5)+p.x*0.03))
 	draw_circle(lamp,maxf(1.5,tile.x*0.042),Color(tint.r,tint.g,tint.b,alpha))
-	if key in ["cooler","liquid"] and state!=0:
+	if key in ["cooler","liquid"] and state!=0 and graphics_quality>0:
 		var hub := p+Vector2(sign_x*tile.x*0.17,-tile.x*0.27)
 		var radius := tile.x*0.095
 		for blade in range(3):
 			var angle := phase*8.0+float(blade)*TAU/3.0
 			draw_line(hub,hub+Vector2(cos(angle),sin(angle)*0.60)*radius,Color(0.57,0.92,1.0,0.8),maxf(1.0,tile.x*0.035),true)
-	elif key=="generator" and state==3:
+	elif key=="generator" and state==3 and graphics_quality>0:
 		for i in range(3):
 			var age := fposmod(phase*0.7+float(i)/3.0,1.0)
 			var exhaust := p+Vector2(sign_x*tile.x*0.20+sin(age*3.0)*tile.x*0.12,-tile.x*(0.64+age*0.6))
