@@ -409,8 +409,8 @@ func _initialize() -> void:
 		projection_ok = projection_ok and is_equal_approx(dims.x,dims.y*2.0)
 		for x in range(city_copy.grid_size):
 			for y in range(city_copy.grid_size):
-				var cell := Vector2i(x,y)
-				projection_ok = projection_ok and pixel_map.cell_at(pixel_map.project_cell(x+0.5,y+0.5))==cell
+				var pixel_cell := Vector2i(x,y)
+				projection_ok = projection_ok and pixel_map.cell_at(pixel_map.project_cell(x+0.5,y+0.5))==pixel_cell
 	pixel_map.free()
 	if not check(projection_ok,"Pixel 2:1 projection preserves cell picking at all zoom levels"):
 		return
