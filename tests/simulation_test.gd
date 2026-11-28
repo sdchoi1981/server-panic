@@ -297,6 +297,40 @@ func _initialize() -> void:
 		return
 	if not check(L10N.log_line("D002  Signed: Online retailer.","ko")=="D002  계약 체결: 온라인 쇼핑몰." and L10N.log_line("D003  Mission reward: $1800.","ja")=="D003  ミッション報酬：$1800。","Dynamic journal localization"):
 		return
+	var studio = Simulation.new()
+	studio.cash = 100000
+	studio.expand()
+	var cash_before_room: int = studio.cash
+	if not check(studio.construct_room(Vector2i(3,3),Vector2i(4,4),"Office") and studio.cash==cash_before_room-610 and studio.rooms.size()==1,"Paid rectangular construction"):
+		return
+	if not check(not studio.construct_room(Vector2i(4,4),Vector2i(5,5),"Break") and not studio.construct_room(Vector2i(0,0),Vector2i(1,1),"SOC") and not studio.construct_room(Vector2i(5,5),Vector2i(5,5),"Break"),"Reject overlap occupied and undersized rooms"):
+		return
+	if not check(not studio.buy_at("server",Vector2i(3,3)) and not studio.move_at(Vector2i(0,0),Vector2i(3,3)) and not studio.set_zone(Vector2i(3,3),"Server"),"Room occupancy and zoning rules"):
+		return
+	studio.hire_staff()
+	studio.assign_staff(1,"Research")
+	if not check(studio.zone_bonus("Research")==1,"Built room grants existing role bonus"):
+		return
+	studio.rng.seed = 42
+	studio.tick()
+	if not check(studio.history.size()==1 and studio.history[0].profit==studio.daily_profit and studio.history[0].revenue-studio.history[0].expenses==studio.daily_profit and studio.history[0].cash==studio.cash,"Historical income and expenses reconcile"):
+		return
+	var studio_copy = Simulation.new()
+	if not check(studio_copy.restore(studio.snapshot()) and studio_copy.rooms==studio.rooms and studio_copy.history==studio.history,"Room and history persistence"):
+		return
+	if not check(studio_copy.demolish_room(Vector2i(3,3)) and studio_copy.rooms.is_empty() and studio_copy.zone_at(Vector2i(4,4))=="Server" and studio_copy.buy_at("server",Vector2i(3,3)),"Demolition releases floor without removing equipment"):
+		return
+	for i in range(100):
+		studio.day += 1
+		studio.record_history(100,50)
+	if not check(studio.history.size()==90 and studio.history[-1].day==studio.day,"History retention"):
+		return
+	var old7: Dictionary = relaxed.snapshot()
+	old7["version"] = 7
+	old7.erase("rooms")
+	old7.erase("history")
+	if not check(studio_copy.restore(old7) and studio_copy.rooms.is_empty() and studio_copy.history.is_empty() and studio_copy.victory,"v7 migration preserves victory"):
+		return
 	var sound = CozyAudio.new()
 	var tune: AudioStreamWAV = sound.make_tune([440.0,660.0],0.1,true)
 	var audio_ok: bool = tune.data.size() == 8820 and tune.loop_end == 4410 and tune.loop_mode == AudioStreamWAV.LOOP_FORWARD
