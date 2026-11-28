@@ -3310,7 +3310,10 @@ func refresh_next_action() -> void:
 		key="Hot racks detected. Inspect the local heat map."
 	elif sim.capacity()<sim.demand()*1.15:
 		var online: Dictionary=sim.online_counts()
-		guide_target="wire" if int(online.server)<int(sim.equipment.server) or int(online.database)<int(sim.equipment.database) else ("server" if int(online.server)*850<=int(online.database)*900 else "database")
+		var compute: float=float(online.server)*850.0*(1.0+int(sim.tech.compute)*0.20)
+		var database: float=float(online.database)*900.0*(1.0+int(online.cache)*0.22)
+		var network: float=float(online.network)*1200.0
+		guide_target="wire" if int(online.server)<int(sim.equipment.server) or int(online.database)<int(sim.equipment.database) or int(online.network)<int(sim.equipment.network) else ("network" if network<=minf(compute,database) else ("server" if compute<=database else "database"))
 		key="Prepare 15% traffic headroom before taking another client."
 	elif not sim.customer_market.current(sim).is_empty() and sim.customer_market.leases.size()<3:
 		guide_target="Clients"
@@ -3323,6 +3326,7 @@ func refresh_next_action() -> void:
 		key="Hire staff to reduce wear and prepare for research."
 	guide_text.text=t(key)
 	guide_button.text=t("Inspect")+" · "+t(guide_target.capitalize())
+	guide_button.disabled=Simulation.EQUIPMENT.has(guide_target) and (not sim.can_buy(guide_target) or not sim.valid_cell(sim.first_free()))
 
 func go_to_recommended() -> void:
 	if guide_target=="wire":
