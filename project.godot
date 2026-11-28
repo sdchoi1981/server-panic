@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Data Center Tycoon"
-config/version="1.0.0-rc.18"
+config/version="1.0.0-rc.19"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
