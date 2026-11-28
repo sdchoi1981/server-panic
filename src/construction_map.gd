@@ -683,7 +683,8 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walk
 			var offset := Vector2(cos(float(spark)*2.1),-absf(sin(float(spark)*2.1)))*side*0.24*age
 			draw_circle(tool_pos+offset,maxf(1.0,side*0.035),Color(work_color.r,work_color.g,work_color.b,1.0-age))
 	if working and graphics_quality>0 and tile.x>=26.0:
-		var progress: float=fposmod(phase*0.4+idx*0.13,1.0)
+		# Work pulse is a visual animation, not a task-completion meter.
+		var progress: float=0.35+0.65*absf(sin(phase*2.0+idx*0.4))
 		var bar:=Rect2(point+Vector2(-side*0.22,-side*0.99),Vector2(side*0.44,3.0))
 		draw_rect(bar,Color("#182e3c"))
 		draw_rect(Rect2(bar.position,Vector2(bar.size.x*progress,bar.size.y)),Color("#9ee2ce") if role!=0 else Color("#f1c578"))
@@ -968,6 +969,10 @@ func draw_incident_banner(font: Font) -> void:
 		draw_disaster_effects()
 	var tint := Color("#76d5ad") if recovered else Color("#f59a80")
 	var caption := L10N.phrase("Service restored" if recovered else model.incident,locale)
+	if not recovered:
+		caption+="  ·  %.0f%% SLA" % model.uptime
+		if model.customer_market.standby_active(model,model.incident):
+			caption+="  ·  "+L10N.phrase("Standby active",locale)
 	var w := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
 	var pos := Vector2(size.x-w-42,8)
 	draw_rect(Rect2(pos,Vector2(w+34,29)),Color("#263a44ee"))
@@ -1181,27 +1186,31 @@ func tray_view_active() -> bool:
 func draw_overhead_network(tile: Vector2,active: Dictionary) -> void:
 	# Split links into unit segments; shared physical routes are drawn once.
 	var lift := Vector2(0,-tile.x*1.25)
-	var segments: Dictionary = {}
-	var anchors: Dictionary = {}
-	for edge in model.links:
-		var a: Vector2i = model.parse_cell(edge[0])
-		var b: Vector2i = model.parse_cell(edge[1])
-		var live: bool = active.has(edge[0]) and active.has(edge[1]) and visual_power>0.0
-		var cursor := a
-		while cursor!=b:
-			var next_cell := cursor
-			if cursor.x!=b.x:
-				next_cell.x += 1 if b.x>cursor.x else -1
-			else:
-				next_cell.y += 1 if b.y>cursor.y else -1
-			var left: String = model.cell_id(cursor)
-			var right: String = model.cell_id(next_cell)
-			var k := left+":"+right if left<right else right+":"+left
-			var enabled: bool = live or bool(segments.get(k,[cursor,next_cell,false])[2])
-			segments[k] = [cursor,next_cell,enabled]
-			anchors[cursor] = true
-			anchors[next_cell] = true
-			cursor = next_cell
+	var signature: int=hash([model.get_instance_id(),model.links,active,visual_power>0.0])
+	if signature!=_tray_signature:
+		_tray_signature=signature
+		_tray_segments.clear()
+		_tray_anchors.clear()
+		for edge in model.links:
+			var a: Vector2i=model.parse_cell(edge[0])
+			var b: Vector2i=model.parse_cell(edge[1])
+			var live: bool=active.has(edge[0]) and active.has(edge[1]) and visual_power>0.0
+			var cursor:=a
+			while cursor!=b:
+				var next_cell:=cursor
+				if cursor.x!=b.x:
+					next_cell.x+=1 if b.x>cursor.x else -1
+				else:
+					next_cell.y+=1 if b.y>cursor.y else -1
+				var left: String=model.cell_id(cursor)
+				var right: String=model.cell_id(next_cell)
+				var k:=left+":"+right if left<right else right+":"+left
+				var enabled: bool=live or bool(_tray_segments.get(k,[cursor,next_cell,false])[2])
+				_tray_segments[k]=[cursor,next_cell,enabled]
+				_tray_anchors[cursor]=true
+				_tray_anchors[next_cell]=true
+	var anchors: Dictionary=_tray_anchors
+	var segments: Dictionary=_tray_segments
 	# Support rods attach to rack tops or floor posts on free cells; no collision state changes.
 	for value in anchors:
 		var cell: Vector2i = value
@@ -1430,9 +1439,9 @@ func draw_material_wall(a: Vector2,b: Vector2,up: Vector2,tint: Color) -> void:
 	draw_polygon(PackedVector2Array([a,b,b+up,a+up]),PackedColorArray([tint,tint,tint,tint]),PackedVector2Array([Vector2(0,1),Vector2(1,1),Vector2(1,0),Vector2(0,0)]),Rc13Art.WALL)
 
 func draw_disaster_effects() -> void:
-	var tile: Vector2 = tile_size()
+	var tile: Vector2 = _frame_tile if _drawing_projection else tile_size()
 	if model.incident=="Power outage":
-		draw_rect(Rect2(Vector2.ZERO,size),Color(0.02,0.07,0.15,0.40 if model.power_factor()<0.99 else 0.20))
+		draw_rect(Rect2(Vector2.ZERO,size),Color(0.02,0.07,0.15,0.40 if visual_power<0.99 else 0.20))
 		for id in model.layout:
 			if model.layout[id] in ["generator","ups"]:
 				var cell: Vector2i = model.parse_cell(id)
@@ -1443,7 +1452,7 @@ func draw_disaster_effects() -> void:
 			var cell: Vector2i = model.parse_cell(id)
 			var p: Vector2 = project_cell(cell.x+0.5,cell.y+0.5)
 			glow_at(p-Vector2(0,tile.x*0.50),tile.x*1.5,Color(1.0,0.08,0.22,0.5))
-			for i in range(5):
+			for i in range(1 if graphics_quality==0 else 5):
 				var age: float = fposmod(phase*0.8+i*0.2,1.0)
 				draw_rect(Rect2(p+Vector2(sin(i*2.3+phase)*tile.x*0.3,-age*tile.x*1.4),Vector2(3,3)),Color(1.0,0.30,0.35,1.0-age))
 	elif model.incident in ["Traffic surge","DDoS"]:
@@ -1451,7 +1460,7 @@ func draw_disaster_effects() -> void:
 			if model.layout[id]=="network":
 				var cell: Vector2i = model.parse_cell(id)
 				var p: Vector2 = project_cell(cell.x+0.5,cell.y+0.5)
-				for i in range(3):
+				for i in range(1 if graphics_quality==0 else 3):
 					var age: float = fposmod(phase*1.3+i/3.0,1.0)
 					draw_arc(p,tile.x*(0.3+age),0,TAU,32,Color(1.0,0.35,0.13,(1.0-age)*0.85),2.0,true)
 
@@ -1525,6 +1534,10 @@ func draw_operating_device(p: Vector2,tile: Vector2,key: String,id: String,orien
 	var lamp := p+Vector2(sign_x*tile.x*0.30,-tile.x*0.52)
 	var alpha: float = 0.9 if state==0 else 0.60+0.40*absf(sin(phase*(7.0 if state>=2 else 2.5)+p.x*0.03))
 	draw_circle(lamp,maxf(1.5,tile.x*0.042),Color(tint.r,tint.g,tint.b,alpha))
+	if state>=2 and graphics_quality>0 and tile.x>=28.0:
+		var alert_pos:=p+Vector2(sign_x*tile.x*0.31,-tile.x*0.70)
+		draw_rect(Rect2(alert_pos-Vector2(4,2),Vector2(8,4)),Color("#203b49"))
+		draw_rect(Rect2(alert_pos-Vector2(3,1),Vector2(6,2)),Color(tint.r,tint.g,tint.b,0.5+0.5*absf(sin(phase*5.0))))
 	if key in ["cooler","liquid"] and state!=0 and graphics_quality>0:
 		var hub := p+Vector2(sign_x*tile.x*0.17,-tile.x*0.27)
 		var radius := tile.x*0.095
