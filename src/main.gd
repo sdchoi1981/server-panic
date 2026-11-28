@@ -125,6 +125,11 @@ var sidebar_tabs: Dictionary = {}
 const SIDEBAR_GROUPS = {"Operate":["Overview","Clients","SOC","Device"],"Build & grow":["Rooms","Team","Lab","Enterprise"],"Progress":["Goals","Stats"]}
 var sidebar_group_buttons: Dictionary = {}
 var sidebar_context: Label
+var economy_card: VBoxContainer
+var economy_summary: Label
+var economy_activate: Button
+var economy_loans: Array[Button]=[]
+var economy_repay: Button
 var market_card: VBoxContainer
 var market_offer: Label
 var market_portfolio: Label
@@ -207,6 +212,7 @@ func _ready() -> void:
 		sim.start_scenario("c1")
 	elif not qa_mode:
 		sim.customer_market.activate(sim)
+		sim.market_economy.activate(sim)
 	var theme_data := Theme.new()
 	game_theme = theme_data
 	font_regular = ThemeDB.fallback_font
@@ -589,6 +595,7 @@ func advance() -> void:
 		return
 	var previous_incident: String = sim.incident
 	var prior_scenario_state: String = sim.scenario_state
+	var prior_tariff: float=sim.market_economy.tariff(sim.day)
 	var prior_market_offer: bool=not sim.customer_market.current(sim).is_empty()
 	var prior_market_churn: int=sim.customer_market.churn
 	var prior_decisions: int=sim.decisions.successes
@@ -596,6 +603,9 @@ func advance() -> void:
 	var previous_opportunities: int = sim.polish.completed
 	var previous_milestones: int = sim.enterprise.milestones.size()
 	sim.tick()
+	if sim.market_economy.enabled and sim.market_economy.tariff(sim.day)!=prior_tariff:
+		running=false
+		open_sidebar("Overview")
 	if sim.customer_market.churn>prior_market_churn or (not prior_market_offer and not sim.customer_market.current(sim).is_empty() and sim.customer_market.leases.size()<3):
 		running=false
 		open_sidebar("Clients")
@@ -697,6 +707,7 @@ func new_game(scenario_id: String = "") -> void:
 		sim.start_scenario(scenario_id)
 	if not demo_mode and sim.customer_market.allowed(sim):
 		sim.customer_market.activate(sim)
+		sim.market_economy.activate(sim)
 	map_view.model = sim
 	map_view.floating_effects.clear()
 	map_view.cancel_selection()
@@ -728,6 +739,7 @@ func refresh() -> void:
 	refresh_overview()
 	refresh_management_decisions()
 	refresh_customer_market()
+	refresh_market_economy()
 	refresh_premium_bids()
 	refresh_enterprise()
 	refresh_pulse()
@@ -1176,7 +1188,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC30  /  Customer Market", 12, MUTED)
+	var version := label("v1.0 RC31  /  Market Economy", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -2034,6 +2046,7 @@ func setup_overview(parent: VBoxContainer) -> void:
 		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info_card.add_child(value)
 		overview_values[key] = value
+	setup_market_economy(overview_panel)
 	setup_management_decisions(overview_panel)
 	var growth_card := panel_box(overview_panel)
 	growth_card.add_child(label("Long-term growth",17,BLUE))
@@ -3027,6 +3040,8 @@ func refresh_customer_market() -> void:
 		btn.text=t(["Budget","Standard","Premium"][tier])+" · $%d/day" % int(q.fee)+"\n"+t("Bid %d/%d · %s") % [int(q.score),int(q.threshold),t("Likely win" if q.wins else ("Likely loss" if q.eligible else "Not eligible"))]
 		btn.disabled=not q.eligible
 		btn.tooltip_text=t("Peak demand %d RPS · Daily penalty $%d") % [int(q.peak),int(q.penalty)]
+		if int(q.rival.index)>=0:
+			btn.tooltip_text+="\n"+t("Competing bid: %s · $%d/day") % [Enterprise.RIVALS[int(q.rival.index)],int(q.rival.fee)]
 		btn.modulate=Color("#a8efca") if q.wins else Color.WHITE
 	market_skip.visible=not item.is_empty()
 	market_status.visible=market.enabled
@@ -3037,7 +3052,53 @@ func refresh_customer_market() -> void:
 		lines.append(t("Customer net lifetime $%d") % market.total_net)
 		for lease in market.leases:
 			var sector: Dictionary=market.SECTORS[int(lease.sector)]
-			lines.append(t(str(sector.name))+" · "+t("%d days left · %d/2 SLA misses") % [int(lease.remaining),int(lease.misses)])
+			lines.append(t(str(sector.name))+" · $%d/day" % int(lease.get("fee",0))+" · "+t("%d days left · %d/2 SLA misses") % [int(lease.remaining),int(lease.misses)])
 		lines.append(t("Two consecutive SLA misses lose the customer."))
 	market_portfolio.text="\n".join(lines)
 	market_portfolio.visible=market.enabled
+
+func setup_market_economy(parent: VBoxContainer) -> void:
+	economy_card=panel_box(parent)
+	economy_card.add_child(label("Market & financing",18,BLUE))
+	economy_activate=action("Enable dynamic economy",func(): sim.market_economy.activate(sim); refresh())
+	economy_card.add_child(economy_activate)
+	economy_summary=label("",13,INK)
+	economy_summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	economy_card.add_child(economy_summary)
+	for i in range(2):
+		var index: int=i
+		var btn:=action("",func(): sim.market_economy.borrow(sim,index); refresh())
+		btn.custom_minimum_size.y=42
+		economy_card.add_child(btn)
+		economy_loans.append(btn)
+	economy_repay=action("Repay outstanding loan",func(): sim.market_economy.repay(sim,sim.market_economy.loan_balance); refresh())
+	economy_card.add_child(economy_repay)
+
+func refresh_market_economy() -> void:
+	if not is_instance_valid(economy_card):
+		return
+	var e=sim.market_economy
+	economy_card.get_parent().visible=e.allowed(sim)
+	economy_activate.visible=not e.enabled
+	economy_summary.visible=e.enabled
+	economy_repay.visible=e.enabled and e.loan_balance>0
+	economy_repay.disabled=sim.cash<e.loan_balance
+	for i in range(economy_loans.size()):
+		var btn: Button=economy_loans[i]
+		var item: Dictionary=e.PACKAGES[i]
+		btn.visible=e.enabled and e.loan_balance==0
+		btn.disabled=not e.can_borrow(sim,i)
+		btn.text=t(str(item.name))+"  $%d\n" % int(item.amount)+t("%d days · %.1f%% daily interest") % [int(item.days),float(item.rate)*100.0]
+	if not e.enabled:
+		return
+	var phase: Dictionary=e.phase(sim.day)
+	var lines: PackedStringArray=[]
+	lines.append(t(str(phase.name))+" · "+t("Energy price %.0f%%") % (e.tariff(sim.day)*100.0))
+	lines.append(t("Next market shift: day %d") % (1+(floori(float(sim.day-1)/7.0)+1)*7))
+	lines.append(t("Outstanding debt $%d · %d days left") % [e.loan_balance,e.term_left])
+	lines.append(t("Next principal $%d + interest $%d") % [mini(e.loan_balance,e.installment),e.estimated_interest()])
+	lines.append(t("Last cashflow: principal $%d · interest $%d") % [e.last_principal,e.last_interest])
+	lines.append(t("Rival customer contracts"))
+	for i in range(Enterprise.RIVALS.size()):
+		lines.append(Enterprise.RIVALS[i]+" · "+t("%d wins · %d RPS reserved") % [e.rival_wins[i],roundi(e.rival_reserved(i))])
+	economy_summary.text="\n".join(lines)
