@@ -5,3 +5,13 @@ IT infrastructure & cybersecurity tycoon.
 Build. Scale. Defend. Survive.
 
 Godot 4 / Windows PC / single-player. All incidents are fictional simulations.
+
+## RC13 development
+Raster floors, modular wall material, six staff rows (36 poses mirrored to four facings), eight furniture variants and four mascot poses. Existing equipment art and simulation rules are retained. CI exports a development executable and 36 runtime captures; release packaging requires an explicit manual launch-only option.
+
+
+## RC14 Campaign Edition
+- Six standalone, sequentially unlocked campaign chapters, two timed challenges, three disaster scenarios and an endless preset. The existing new-company mode remains the original sandbox.
+- Scheduled fictional incidents, deadlines, progress and one-time rewards use the existing simulation. Scenario state is saved in version 10; older saves load as sandbox. Campaign unlock is stored in settings.
+- AI-era goals use existing compute and cooling research, not a new GPU equipment type. Chapter presets start a new company rather than carrying buildings between chapters.
+- Release packaging remains opt-in only. Development CI retains Windows EXE and screenshot artifacts.

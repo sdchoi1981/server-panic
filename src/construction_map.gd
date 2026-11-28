@@ -5,6 +5,7 @@ signal built
 signal inspected(cell: Vector2i)
 const Rc11Art = preload("res://src/rc11_art.gd")
 const Rc12Art = preload("res://src/rc12_art.gd")
+const Rc13Art = preload("res://src/rc13_art.gd")
 var zoom_goal: float = -1.0
 var zoom_anchor := Vector2.ZERO
 const GLOW = preload("res://assets/art/premium_glow.svg")
@@ -328,11 +329,11 @@ func _draw() -> void:
 		for j in range(n):
 			var points := tile_points(i,j)
 			var zone: String = model.zone_at(Vector2i(i,j))
-			var index := 1 if zone=="SOC" else (2 if zone=="Office" or zone=="Break" else 0)
+			var index := Rc13Art.floor_index(zone)
 			var tile_tint := Color.WHITE if (i+j)%2==0 else Color("#e1e8e9")
 			var dest := Rect2(points[3],Vector2(tile.x*2.0,tile.y*2.0))
 			dest.position.y = points[0].y
-			draw_texture_rect_region(TILE_ART,dest,Rect2(index*128,0,128,64),tile_tint)
+			draw_texture_rect_region(Rc13Art.FLOORS,dest,Rc13Art.floor_region(index),tile_tint)
 			draw_floor_detail(Vector2i(i,j),tile,zone)
 			if not heat_view:
 				draw_floor_light(Vector2i(i,j),tile,zone)
@@ -411,7 +412,7 @@ func _draw() -> void:
 					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),5.5,Color("#f7bd54"))
 					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),2.5,Color("#875724"))
 			elif model.zone_at(Vector2i(x,y)) != "Server":
-				draw_zone_detail(project_cell(x+0.5,y+0.5),tile,model.furniture_at(Vector2i(x,y)))
+				draw_zone_detail(project_cell(x+0.5,y+0.5),tile,model.furniture_at(Vector2i(x,y)),x+y)
 			if walls_visible:
 				draw_room_edges(Vector2i(x,y),tile,true)
 		for agent in navigation.agents:
@@ -535,7 +536,7 @@ func draw_pixel_wall(a: Vector2,b: Vector2,kind: int) -> void:
 
 func draw_plant(p: Vector2, scale_value: float) -> void:
 	var side := scale_value*1.4
-	draw_texture_rect(Rc12Art.world_sprite(Rc12Art.WORLD_PLANT),Rect2((p-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side),false)
+	draw_texture_rect_region(Rc13Art.WORLD,Rect2((p-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side),Rc13Art.world_region(7))
 
 func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walking: bool = true, direction: Vector2 = Vector2.ZERO) -> void:
 	var role := 0
@@ -550,14 +551,14 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walk
 	var bob := absf(sin(phase*8.0+float(idx)))*1.5 if walking else 0.0
 	var point := p.round()-Vector2(0,bob)
 	var rect := Rect2((point-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side)
-	var region := Rc12Art.worker_region(role,facing.x+facing.y<0.0,frame)
+	var region := Rc13Art.worker_region(role,facing.x+facing.y<0.0,frame)
 	draw_soft_shadow(p,tile.x*0.27,tile.y*0.24)
 	if facing.x-facing.y<0.0:
 		draw_set_transform(point,0.0,Vector2(-1,1))
-		draw_texture_rect_region(Rc12Art.STAFF_ATLAS,Rect2(rect.position-point,rect.size),region)
+		draw_texture_rect_region(Rc13Art.STAFF,Rect2(rect.position-point,rect.size),region)
 		draw_set_transform(Vector2.ZERO)
 	else:
-		draw_texture_rect_region(Rc12Art.STAFF_ATLAS,rect,region)
+		draw_texture_rect_region(Rc13Art.STAFF,rect,region)
 	if working:
 		var tint := Color("#ffce71") if role==0 else (Color("#81dfff") if role==1 else Color("#9dec9d"))
 		draw_circle(p-Vector2(0,side*0.45),maxf(1.5,side*0.04),Color(tint.r,tint.g,tint.b,0.55+0.35*sin(phase*6.0+idx)))
@@ -636,11 +637,15 @@ func draw_desk(p: Vector2, tile: Vector2) -> void:
 	draw_line(screen,screen+Vector2(0,w*0.12),Color("#486a7d"),3.0,true)
 
 func draw_sleeping_cat(p: Vector2,scale_value: float) -> void:
-	var side := maxf(12.0,roundf(scale_value*0.70))
-	draw_texture_rect(Rc12Art.world_sprite(Rc12Art.WORLD_CAT),Rect2((p-Vector2(side*0.5,side*0.93)).round(),Vector2.ONE*side),false)
-	if floori(phase*2.0)%3==1:
-		var font := get_theme_default_font()
-		draw_string(font,p-Vector2(0,side*0.6),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#c4e9e5"))
+	var side := maxf(12.0,roundf(scale_value*0.82))
+	var index := Rc13Art.cat_frame(phase)
+	var point := p
+	if index==15:
+		point.x += sin(fposmod(phase,22.0)*2.0)*side*0.24
+	var rect := Rect2((point-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side)
+	draw_texture_rect_region(Rc13Art.WORLD,rect,Rc13Art.world_region(index))
+	if index==12 and floori(phase*2.0)%3==1:
+		draw_string(get_theme_default_font(),p-Vector2(0,side*0.6),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#c4e9e5"))
 
 func draw_prop(p: Vector2,side: float,index: int) -> void:
 	var dest := Rect2((p-Vector2(side*0.5,side*0.83)).round(),Vector2.ONE*side)
@@ -715,7 +720,7 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 		for y in range(n):
 			var points := tile_points(x,y)
 			var dest := Rect2(Vector2(points[3].x,points[0].y)+h,Vector2(tile.x*2,tile.y*2))
-			draw_texture_rect_region(TILE_ART,dest,Rect2(128,0,128,64),Color("#b7c9cf"))
+			draw_texture_rect_region(Rc13Art.FLOORS,dest,Rc13Art.floor_region(0),Color("#a9bdcb"))
 	for x in range(1,n-1,2):
 		for y in range(1,n-1,3):
 			var p := project_cell(x+0.5,y+0.5)+h
@@ -723,7 +728,7 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 			var conduit := project_cell(x+0.5,0.5)+h
 			draw_line(conduit,p,Color("#314f61"),5.0,false)
 			draw_line(conduit-Vector2(0,2),p-Vector2(0,2),Color("#c3c9bc"),2.0,false)
-			draw_texture_rect(legacy_equipment_art("cooler"),Rect2((p-Vector2(side*0.5,side*0.91)).round(),Vector2.ONE*side),false)
+			draw_texture_rect(Rc12Art.world_sprite(Rc12Art.WORLD_HVAC),Rect2((p-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side),false)
 			var steam := floori(phase*3.0+float(x+y))%4
 			draw_rect(Rect2((p-Vector2(2.0,tile.x*0.8+float(steam)*3.0)).round(),Vector2(4+steam*2,4)),Color(0.8,0.9,0.94,0.5-float(steam)*0.1))
 	draw_line(d+h,c+h,Color("#d8e3e7"),3.0,false)
@@ -764,7 +769,7 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 	draw_string(font,sign-Vector2(24,0),"DC-01",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#b4f4e3"))
 
 func glow_at(p: Vector2,diameter: float,tint: Color) -> void:
-	draw_texture_rect(GLOW,Rect2((p-Vector2.ONE*diameter*0.5).round(),Vector2.ONE*diameter),false,tint)
+	draw_texture_rect(Rc13Art.GLOW,Rect2((p-Vector2.ONE*diameter*0.5).round(),Vector2.ONE*diameter),false,tint)
 
 func draw_lighting(n: int,tile: Vector2) -> void:
 	if not is_night():
@@ -829,36 +834,19 @@ func draw_break_corner(p: Vector2, tile: Vector2) -> void:
 	draw_circle(p+Vector2(-u*0.25,-u*0.38),u*0.14,Color("#906447"))
 	draw_circle(p+Vector2(u*0.35,-u*0.12),u*0.22,Color("#d5f1dd"))
 
-func draw_zone_detail(p: Vector2, tile: Vector2, art_index: int) -> void:
-	if art_index<0:
+func draw_zone_detail(p: Vector2, tile: Vector2, art_index: int, variant: int = 0) -> void:
+	var index := Rc13Art.furniture_index(art_index,variant)
+	if index<0:
 		return
-	if art_index in [0,2]:
-		var world_side := tile.x*1.70
-		var world_index: int = Rc12Art.WORLD_DESK if art_index==0 else Rc12Art.WORLD_SOFA
-		draw_soft_shadow(p,tile.x*0.56,tile.y*0.38)
-		draw_texture_rect(Rc12Art.world_sprite(world_index),Rect2((p-Vector2(world_side*0.5,world_side*0.95)).round(),Vector2.ONE*world_side),false)
-		return
-	if Rc11Art.texture()!=null and art_index<Rc11Art.FURNITURE.size():
-		var side := tile.x*(1.70 if art_index in [0,1,2,5] else 1.15)
-		draw_soft_shadow(p,tile.x*0.56,tile.y*0.38)
-		draw_texture_rect(Rc11Art.sprite(int(Rc11Art.FURNITURE[art_index])),Rect2((p-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side),false)
-		if art_index==1:
-			draw_soc_display(p,tile)
-			# Live status stays visible without covering the illustrated monitor.
-			var live := clampf(model.traffic/maxf(1.0,model.capacity()),0.0,1.0)
-			var origin_point := p+Vector2(-tile.x*0.28,tile.y*0.24)
-			draw_rect(Rect2(origin_point,Vector2(tile.x*0.56,3)),Color("#183e4c"))
-			draw_rect(Rect2(origin_point,Vector2(tile.x*0.56*live,3)),Color("#7ce4c4") if model.uptime>=85.0 else Color("#ed8b76"))
-		return
-	var side := tile.x*2.05
-	var region := Rect2((art_index%3)*256,floori(art_index/3.0)*256,256,256)
-	draw_texture_rect_region(INTERIOR_ART,Rect2((p-Vector2(side*0.5,side*0.91)).round(),Vector2.ONE*side),region)
+	var side := tile.x*(1.68 if art_index in [0,1,2,4,5] else 1.15)
+	draw_soft_shadow(p,tile.x*0.56,tile.y*0.38)
+	draw_texture_rect_region(Rc13Art.WORLD,Rect2((p-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side),Rc13Art.world_region(index))
 	if art_index==1:
 		draw_soc_display(p,tile)
-	if art_index==0 or art_index==1:
-		draw_detail_art(p+Vector2(tile.x*0.20,tile.y*0.33),tile.x*0.56,0)
-	elif art_index==2:
-		draw_detail_art(p+Vector2(-tile.x*0.31,tile.y*0.21),tile.x*0.59,3)
+		var live := clampf(model.traffic/maxf(1.0,model.capacity()),0.0,1.0)
+		var origin_point := p+Vector2(-tile.x*0.28,tile.y*0.24)
+		draw_rect(Rect2(origin_point,Vector2(tile.x*0.56,3)),Color("#183e4c"))
+		draw_rect(Rect2(origin_point,Vector2(tile.x*0.56*live,3)),Color("#7ce4c4") if model.uptime>=85.0 else Color("#ed8b76"))
 
 func draw_room_edges(cell: Vector2i,tile: Vector2,front: bool) -> void:
 	var index: int = model.room_index(cell)
@@ -895,6 +883,7 @@ func draw_partition(a: Vector2,b: Vector2,tile: Vector2,front: bool,door: bool) 
 		return
 	# Glass stays translucent, so the cutaway never conceals furniture or workers.
 	poly([a,b,b+h*0.23,a+h*0.23],Color("#4c6979"))
+	draw_material_wall(a,b,h*0.23,Color("#718b9e"))
 	poly([a+h*0.23,b+h*0.23,b+h,a+h],Color("#91c9d53a") if front else Color("#a4dce05e"))
 	draw_line(a+h,b+h,Color("#c7e2df"),3.0,false)
 	draw_line(a,b,Color("#405c6a"),2.0,false)
@@ -983,6 +972,7 @@ func draw_arch_wall(a: Vector2,b: Vector2,tile: Vector2,kind: int,height: float 
 	if normal.y>0.0:
 		normal = -normal
 	poly([a,b,b+up,a+up],Color("#8ba6b4") if kind!=1 else Color("#a6b8bc"))
+	draw_material_wall(a,b,up,Color("#b5c6d2") if kind==1 else Color("#7897b0"))
 	poly([a+up,b+up,b+up+normal,a+up+normal],Color("#d0dedb"))
 	poly([b,b+normal,b+normal+up,b+up],Color("#496477"))
 	var sill := up*0.19
@@ -1282,3 +1272,7 @@ func draw_premium_facade(n: int,tile: Vector2,h: Vector2) -> void:
 			draw_circle(p,maxf(1.0,tile.x*0.035),Color("#fff1c4"))
 			if is_night():
 				glow_at(p,tile.x*0.72,Color(1.0,0.78,0.47,0.55))
+
+# Project a flat raster material onto the existing scalable wall geometry.
+func draw_material_wall(a: Vector2,b: Vector2,up: Vector2,tint: Color) -> void:
+	draw_polygon(PackedVector2Array([a,b,b+up,a+up]),PackedColorArray([tint,tint,tint,tint]),PackedVector2Array([Vector2(0,1),Vector2(1,1),Vector2(1,0),Vector2(0,0)]),Rc13Art.WALL)

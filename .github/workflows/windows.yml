@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      package_release:
+        description: 'Create the release package (launch only)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -106,13 +111,20 @@ jobs:
           test -s build/DataCenterTycoon-ArtNight.png
           test -s build/DataCenterTycoon-ArtExterior.png
           test -s build/DataCenterTycoon-ArtOverview.png
+          for scenario in scenario-menu scenario-play; do
+            timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-$scenario 2>&1 | tee /tmp/$scenario.log
+            if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/$scenario.log; then exit 1; fi
+          done
+          test -s build/DataCenterTycoon-ScenarioMenu.png
+          test -s build/DataCenterTycoon-ScenarioPlay.png
       - name: Package release notes and checksum
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release && github.ref == 'refs/heads/main' }}
         run: |
           cp RELEASE_README.md build/README.txt
           cd build
           sha256sum DataCenterTycoon.exe > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: DataCenterTycoon-Windows
+          name: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release && github.ref == 'refs/heads/main' && 'DataCenterTycoon-Windows-Release' || 'DataCenterTycoon-Windows-Dev' }}
           path: build/
           if-no-files-found: error

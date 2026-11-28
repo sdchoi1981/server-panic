@@ -5,6 +5,52 @@ const SaveService = preload("res://src/save_service.gd")
 const L10N = preload("res://src/localization.gd")
 
 func _initialize() -> void:
+	var catalog = preload("res://src/scenario_catalog.gd")
+	for item in catalog.SCENARIOS:
+		var scenario = Simulation.new()
+		if not check(scenario.start_scenario(str(item.id)) and scenario.scenario_id==item.id and scenario.cash==int(item.cash),"Scenario preset: "+str(item.id)):
+			return
+		var loaded = Simulation.new()
+		if not check(loaded.restore(scenario.snapshot()) and loaded.scenario_id==item.id and loaded.scenario_state=="active","Scenario save: "+str(item.id)):
+			return
+	var outage = Simulation.new()
+	outage.start_scenario("power")
+	outage.tick()
+	if not check(outage.scenario_event_started and outage.incident=="Power outage","Scripted blackout starts on day 2"):
+		return
+	var outage_copy = Simulation.new()
+	if not check(outage_copy.restore(outage.snapshot()) and outage_copy.scenario_event_started and outage_copy.incident_days==outage.incident_days,"Scenario incident persists across save"):
+		return
+	var campaign = Simulation.new()
+	campaign.start_scenario("c1")
+	campaign.day = 3
+	campaign.grid_size = 6
+	campaign.contracts = [0,1]
+	campaign.equipment.server = 2
+	campaign.equipment.database = 2
+	campaign.equipment.network = 2
+	campaign.rebuild_layout()
+	campaign.migrate_links()
+	var before_campaign_reward: int = campaign.cash
+	campaign.update_scenario()
+	campaign.update_scenario()
+	if not check(campaign.scenario_state=="won" and campaign.cash==before_campaign_reward+1800,"Scenario reward awarded once"):
+		return
+	var expired = Simulation.new()
+	expired.start_scenario("budget")
+	expired.day = 18
+	expired.update_scenario()
+	var expired_day: int = expired.day
+	expired.tick()
+	if not check(expired.scenario_state=="failed" and expired.day==expired_day,"Scenario deadline freezes failed run"):
+		return
+	var old_save = Simulation.new().snapshot()
+	old_save["version"] = 9
+	for key in ["scenario_id","scenario_state","scenario_event_started","scenario_event_days_ok"]:
+		old_save.erase(key)
+	var legacy_scenario = Simulation.new()
+	if not check(legacy_scenario.restore(old_save) and legacy_scenario.scenario_id=="","Legacy save remains sandbox"):
+		return
 	var sim = Simulation.new()
 	sim.rng.seed = 42
 	var initial: int = sim.cash
@@ -480,6 +526,23 @@ func _initialize() -> void:
 		var world_sprite: AtlasTexture = premium_art.world_sprite(world_index)
 		premium_ok = premium_ok and world_sprite!=null and world_sprite.region.size==Vector2(128,128) and Rect2(Vector2.ZERO,world_sprite.atlas.get_size()).encloses(world_sprite.region)
 	if not check(premium_ok,"RC12 world atlas, nine devices, 36 directional worker frames and icon atlas"):
+		return
+	var world_art = preload("res://src/rc13_art.gd")
+	var world_ok: bool = world_art.WORLD.get_size()==Vector2(512,512) and world_art.STAFF.get_size()==Vector2(768,768) and world_art.FLOORS.get_size()==Vector2(512,64) and world_art.WALL.get_size()==Vector2(128,128) and world_art.UI.get_size()==Vector2(64,64) and world_art.GLOW.get_size()==Vector2(128,128)
+	for i in range(16):
+		world_ok = world_ok and Rect2(0,0,512,512).encloses(world_art.world_region(i))
+	for i in range(4):
+		world_ok = world_ok and Rect2(0,0,512,64).encloses(world_art.floor_region(i))
+	for role in range(3):
+		for back in [false,true]:
+			for frame in range(6):
+				world_ok = world_ok and Rect2(0,0,768,768).encloses(world_art.worker_region(role,back,frame))
+	for index in range(6):
+		for variant in range(2):
+			world_ok = world_ok and world_art.furniture_index(index,variant) in range(4,12)
+	world_ok = world_ok and world_art.furniture_index(-1,0)==-1 and world_art.cat_frame(0.0)==12 and world_art.cat_frame(14.0)==14 and world_art.cat_frame(18.0)==15 and world_art.cat_frame(22.0)==12
+	world_ok = world_ok and world_art.floor_index("Server")==0 and world_art.floor_index("SOC")==1 and world_art.floor_index("Office")==3 and world_art.floor_index("Break")==2
+	if not check(world_ok,"RC13 raster atlas bounds, furniture variants, floor mapping and mascot poses"):
 		return
 	var sound = CozyAudio.new()
 	var hum: AudioStreamWAV = sound.make_ambience()
