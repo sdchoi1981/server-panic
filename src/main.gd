@@ -2591,7 +2591,7 @@ func capture_checkpoint(stage: String, panel: String, outside: bool = false) -> 
 	var filename: String = "%s-%s-D%03d.png" % [playthrough_id,stage,sim.day]
 	if img==null or img.is_empty() or img.save_png("res://build/playthrough/"+filename)!=OK:
 		return false
-	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal,"decision_active":sim.decisions.active,"decision_successes":sim.decisions.successes,"decision_failures":sim.decisions.failures,"market_leases":sim.customer_market.leases.size(),"market_won":sim.customer_market.won,"market_churn":sim.customer_market.churn,"market_expired":sim.customer_market.expired,"market_net":sim.customer_market.total_net,"debt":sim.market_economy.loan_balance,"tariff":sim.market_economy.tariff(sim.day),"loan_interest":sim.market_economy.total_interest,"rival_wins":sim.market_economy.rival_wins.duplicate(),"strategy_profile":sim.strategy.profile,"layout_heat":sim.strategy.metrics(sim).heat,"certified":sim.strategy.active_certifications(sim),"story_pending":sim.strategy.pending,"story_success":sim.strategy.story_success,"story_fail":sim.strategy.story_fail})
+	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal,"decision_active":sim.decisions.active,"decision_successes":sim.decisions.successes,"decision_failures":sim.decisions.failures,"market_leases":sim.customer_market.leases.size(),"market_won":sim.customer_market.won,"market_churn":sim.customer_market.churn,"market_expired":sim.customer_market.expired,"market_net":sim.customer_market.total_net,"debt":sim.market_economy.loan_balance,"tariff":sim.market_economy.tariff(sim.day),"loan_interest":sim.market_economy.total_interest,"rival_wins":sim.market_economy.rival_wins.duplicate(),"strategy_profile":sim.strategy.profile,"layout_heat":sim.strategy.metrics(sim).heat,"certified":sim.strategy.active_certifications(sim),"story_pending":sim.strategy.pending,"story_success":sim.strategy.story_success,"story_fail":sim.strategy.story_fail,"customer_driven":sim.strategy.customer_driven,"starter_rewarded":sim.strategy.starter_rewarded,"cloud_access":sim.strategy.cloud_access_factor(sim)})
 	print("PLAYTHROUGH %s %s day=%d state=%s cash=%d" % [playthrough_id,stage,sim.day,sim.scenario_state,sim.cash])
 	return true
 
@@ -2832,6 +2832,44 @@ func capture_playthrough() -> void:
 	while sim.strategy.active_story>=0 and sim.cash>=0:
 		sim.tick()
 	if not await capture_checkpoint("04-outcome","Strategy"):
+		get_tree().quit(1)
+		return
+	playthrough_id="first-customer"
+	if not reset_playthrough("","Relaxed"):
+		get_tree().quit(1)
+		return
+	sim.strategy.activate(sim)
+	sim.customer_market.activate(sim)
+	sim.market_economy.activate(sim)
+	sim.strategy.enable_customer_growth(sim)
+	if not await capture_checkpoint("01-start","Overview"):
+		get_tree().quit(1)
+		return
+	if not PlaythroughRoutes.build_to(sim,{"server":2,"database":2,"network":2,"cooler":2,"generator":1}) or not sim.hire_staff():
+		get_tree().quit(1)
+		return
+	if not await capture_checkpoint("02-tender","Clients"):
+		get_tree().quit(1)
+		return
+	if not sim.customer_market.bid(sim,0) or sim.customer_market.leases.size()!=1:
+		get_tree().quit(1)
+		return
+	sim.tick()
+	if not await capture_checkpoint("03-payment","Clients"):
+		get_tree().quit(1)
+		return
+	while not sim.customer_market.leases.is_empty() and sim.cash>=0 and sim.day<15:
+		if sim.cyber_active():
+			if not sim.infected.is_empty():
+				sim.respond("restore")
+			elif sim.incident=="DDoS":
+				sim.respond("mitigate")
+			else:
+				sim.respond("contain")
+		if sim.wear>20.0:
+			sim.repair_facility()
+		sim.tick()
+	if not await capture_checkpoint("04-outcome","Overview"):
 		get_tree().quit(1)
 		return
 	var manifest := FileAccess.open("res://build/playthrough/manifest.json",FileAccess.WRITE)
