@@ -4,6 +4,8 @@ signal changed
 signal built
 var model
 var phase: float = 0.0
+var locale: String = "en"
+const L10N = preload("res://src/localization.gd")
 var last_layout_hash: int = 0
 var staff_routes: Array = []
 var zoom: float = 1.0
@@ -207,12 +209,12 @@ func _draw() -> void:
 		return
 	var n: int = model.grid_size
 	var tile := tile_size()
-	var font := ThemeDB.fallback_font
+	var font := get_theme_default_font()
 	draw_room(n, tile)
 	for i in range(n):
 		for j in range(n):
 			var points := tile_points(i,j)
-			var color := Color("#eaf0ef") if (i+j)%2 == 0 else Color("#dce6e8")
+			var color := Color("#e0e9e7") if (i+j)%2 == 0 else Color("#c8d9dd")
 			if i == n-1 or j == n-1:
 				color = Color("#c0dfd6")
 			var zone: String = model.zone_at(Vector2i(i,j))
@@ -226,6 +228,7 @@ func _draw() -> void:
 			outline.append(points[0])
 			draw_polyline(outline, Color("#a9bec5"), 1.0, true)
 			draw_line(points[0]+Vector2(0,2),points[1]+Vector2(-2,2),Color("#ffffffa0"),1.5,true)
+			draw_line(points[2]-Vector2(0,1),points[3]+Vector2(2,0),Color("#607f9128"),2.0,true)
 			if (i+j)%2 == 0:
 				var corner := points[0].lerp(points[2],0.17)
 				draw_circle(corner,1.2,Color("#9cb3bb"))
@@ -287,6 +290,8 @@ func _draw() -> void:
 			var a: Vector2 = Vector2(route[step])
 			var b: Vector2 = Vector2(route[mini(step+1,route.size()-1)])
 			var pos := a.lerp(b, progress-step)
+			if route_index < model.staff.size() and fposmod(phase+route_index*1.7,7.0)>4.8:
+				pos = a
 			if floori(pos.x+pos.y+0.5) == depth:
 				draw_staff(project_cell(pos.x+0.5,pos.y+0.5), tile, route_index)
 	draw_desk(project_cell(float(n)+0.32,float(n)-0.95),tile)
@@ -307,7 +312,7 @@ func _draw() -> void:
 		var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
 		draw_string_outline(font,pos-Vector2(width/2.0,0),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,5,Color(1,1,1,color.a))
 		draw_string(font,pos-Vector2(width/2.0,0),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,color)
-	draw_string(font, Vector2(12,20), "FACILITY  /  %d x %d  /  %d%% ZOOM" % [n,n,roundi(zoom*100)], HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("#326b81"))
+	draw_string(font, Vector2(12,20), L10N.phrase("FACILITY / %d x %d / %d%% ZOOM",locale) % [n,n,roundi(zoom*100)], HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("#d4e8e9"))
 
 func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 	if key == "security":
@@ -319,6 +324,12 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 	var idx: int = maxi(0,STUDIO_KEYS.find(key))
 	var region := Rect2((idx%5)*256,floori(idx/5.0)*256,256,256)
 	draw_texture_rect_region(STUDIO_ART,target,region)
+	if key in ["server","database","backup"]:
+		var glow := Color("#65f5c4") if model.uptime>=85.0 else Color("#ff7c8b")
+		for slot in range(3):
+			var led := target.position + Vector2(side*(0.40 if key=="server" else 0.32),side*(0.49+slot*0.09))
+			var alpha := 0.12+0.08*sin(phase*3.0+index+slot)
+			draw_circle(led,side*0.045,Color(glow.r,glow.g,glow.b,alpha))
 	if key == "server" and fposmod(phase+index*0.17,1.0)<0.65:
 		var led := target.position+Vector2(side*35.0/128.0,side*52.0/128.0)
 		draw_circle(led,maxf(1.6,side*0.022),Color("#ff7581") if model.uptime<85.0 else Color("#b9ffe5"))
@@ -345,9 +356,9 @@ func draw_room(n: int, tile: Vector2) -> void:
 	poly([c,b,b+lip,c+lip],Color("#a6c8cf"))
 	draw_line(d+thickness,c+thickness,Color("#4f7887"),2.0,true)
 	draw_line(c+thickness,b+thickness,Color("#3e687b"),2.0,true)
-	var h := Vector2(0,-tile.x*0.87)
-	poly([a,d,d+h,a+h],Color("#a5c2d0"))
-	poly([a,b,b+h,a+h],Color("#d7e9eb"))
+	var h := Vector2(0,-tile.x*0.94)
+	poly([a,d,d+h,a+h],Color("#8eaebf"))
+	poly([a,b,b+h,a+h],Color("#c4e0e3"))
 	poly([a,d,d+h*0.13,a+h*0.13],Color("#789ca9"))
 	poly([a,b,b+h*0.13,a+h*0.13],Color("#98b8c4"))
 	draw_line(a+h,d+h,Color("#ffffff"),3.0,true)
@@ -415,6 +426,10 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
 	var u := tile.x*0.34
 	var bob := sin(phase*9.0+idx)*u*0.08
 	var stride := sin(phase*8.0+idx)*u*0.12
+	var working: bool = idx < model.staff.size() and fposmod(phase+idx*1.7,7.0)>4.8
+	if working:
+		stride = sin(phase*18.0+idx)*u*0.06
+		bob = 0.0
 	var q := p+Vector2(0,bob)
 	draw_soft_shadow(p,u*0.95,u*0.38)
 	draw_circle(q+Vector2(-u*0.33,-u*0.18+stride),u*0.25,Color("#304c69"))
@@ -448,6 +463,10 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
 		draw_arc(head,u*0.80,3.2,6.2,12,Color("#5b568e"),3.0,true)
 	elif role=="Research":
 		draw_line(head+Vector2(-u*0.45,-u*0.02),head+Vector2(u*0.45,-u*0.02),Color("#6d604f"),1.4,true)
+	if working:
+		var item := q+Vector2(u*0.58,-u*0.64)
+		draw_rect(Rect2(item-Vector2(u*0.2,u*0.3),Vector2(u*0.45,u*0.6)),Color("#344c65"))
+		draw_rect(Rect2(item-Vector2(u*0.12,u*0.22),Vector2(u*0.28,u*0.40)),Color("#8de7c7"))
 	if idx < model.staff.size():
 		var font := ThemeDB.fallback_font
 		var name_text: String = str(model.staff[idx].name)
@@ -550,16 +569,16 @@ func draw_landscape() -> void:
 	# Calm studio lighting, with a brighter center behind the miniature.
 	for i in range(48):
 		var t := float(i)/48.0
-		var shade := Color("#d8e9ed").lerp(Color("#819fae"),t)
+		var shade := Color("#426477").lerp(Color("#1c3446"),t)
 		draw_rect(Rect2(0,floorf(size.y*t),size.x,ceilf(size.y/48.0)+1.0),shade)
 	for y in range(12,int(size.y),32):
 		for x in range(12,int(size.x),32):
-			draw_circle(Vector2(x,y),0.7,Color("#ffffff32"))
+			draw_circle(Vector2(x,y),0.7,Color("#c5e9e528"))
 	if model == null:
 		return
 	var font := ThemeDB.fallback_font
 	var left := Vector2(14,size.y-17)
-	draw_string(font,left,"CABLES  •  SERVICE FLOOR  •  UTILITIES",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#436e72"))
+	draw_string(font,left,L10N.phrase("CABLES  •  SERVICE FLOOR  •  UTILITIES",locale),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#d4e8e9"))
 
 func draw_break_corner(p: Vector2, tile: Vector2) -> void:
 	var u := tile.x*0.23
@@ -583,6 +602,8 @@ func draw_zone_detail(p: Vector2, tile: Vector2, zone: String, index: int) -> vo
 			poly([p+Vector2(-u*0.55,0),p+Vector2(u*1.45,0),p+Vector2(u*1.45,u*0.45),p+Vector2(-u*0.55,u*0.45)],Color("#c58f67"))
 	elif zone=="Office":
 		draw_desk(p,tile)
+		if index%3==0:
+			draw_plant(p+Vector2(u*0.8,u*0.3),tile.x*0.5)
 	else:
 		draw_desk(p,tile)
 		var q := p+Vector2(u*0.2,-u*1.5)

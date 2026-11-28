@@ -254,6 +254,49 @@ func _initialize() -> void:
 			return
 	if not check(L10N.phrase("START","ko")=="시작" and L10N.phrase("START","ja")=="開始" and L10N.phrase("START","zh_CN")=="开始","Translated locale selection"):
 		return
+	var relaxed = Simulation.new()
+	var standard = Simulation.new()
+	var expert = Simulation.new()
+	relaxed.configure_difficulty("Relaxed")
+	expert.configure_difficulty("Expert")
+	if not check(relaxed.cash==18000 and standard.cash==12000 and expert.cash==9000 and relaxed.incident_probability()<standard.incident_probability() and expert.incident_probability()>standard.incident_probability(),"Difficulty presets"):
+		return
+	relaxed.grid_size = 9
+	relaxed.contracts = [0,1,2,3]
+	relaxed.reputation = 85
+	relaxed.cash = 100000
+	for x in range(4):
+		relaxed.buy_at("server",Vector2i(x,2))
+		relaxed.connect_at(Vector2i(2,0),Vector2i(x,2))
+	for x in range(4):
+		relaxed.buy_at("database",Vector2i(x,3))
+		relaxed.connect_at(Vector2i(2,0),Vector2i(x,3))
+	for x in range(3):
+		relaxed.buy_at("network",Vector2i(x,4))
+		relaxed.connect_at(Vector2i(2,0),Vector2i(x,4))
+	relaxed.uptime = 99.5
+	relaxed.daily_profit = 200
+	for i in range(5):
+		relaxed.update_victory()
+	if not check(relaxed.victory and relaxed.stable_days==5,"Final growth milestone"):
+		return
+	var rc_copy = Simulation.new()
+	if not check(rc_copy.restore(relaxed.snapshot()) and rc_copy.difficulty=="Relaxed" and rc_copy.victory and rc_copy.stable_days==5,"RC save round trip"):
+		return
+	var old6: Dictionary = growth.snapshot()
+	old6["version"] = 6
+	for key in ["difficulty","victory","stable_days"]:
+		old6.erase(key)
+	if not check(rc_copy.restore(old6) and rc_copy.difficulty=="Standard" and not rc_copy.victory and rc_copy.zones==growth.zones,"v6 migration"):
+		return
+	var paths: Dictionary = {}
+	for slot in range(3):
+		for auto in [false,true]:
+			paths[SaveService.slot_path(slot,auto)] = true
+	if not check(paths.size()==6 and SaveService.slot_path(0,false)=="user://server_panic_v1.json","Six independent save paths"):
+		return
+	if not check(L10N.log_line("D002  Signed: Online retailer.","ko")=="D002  계약 체결: 온라인 쇼핑몰." and L10N.log_line("D003  Mission reward: $1800.","ja")=="D003  ミッション報酬：$1800。","Dynamic journal localization"):
+		return
 	var sound = CozyAudio.new()
 	var tune: AudioStreamWAV = sound.make_tune([440.0,660.0],0.1,true)
 	var audio_ok: bool = tune.data.size() == 8820 and tune.loop_end == 4410 and tune.loop_mode == AudioStreamWAV.LOOP_FORWARD

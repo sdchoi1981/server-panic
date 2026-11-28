@@ -26,6 +26,10 @@ const CONTRACTS = [
 	{"name": "Digital bank", "demand": 1800, "income": 3800, "rep": 75},
 	{"name": "Global cloud", "demand": 3200, "income": 6500, "rep": 90}
 ]
+const DIFFICULTIES = ["Relaxed","Standard","Expert"]
+var difficulty: String = "Standard"
+var victory: bool = false
+var stable_days: int = 0
 var cash: int = 12000
 var day: int = 1
 var reputation: float = 55.0
@@ -588,9 +592,31 @@ func automated_response() -> void:
 		last_auto_day = day
 		log_event("Security team: automatic response.")
 
+func configure_difficulty(value: String) -> void:
+	if day != 1 or not value in DIFFICULTIES:
+		return
+	difficulty = value
+	cash = 18000 if value=="Relaxed" else (9000 if value=="Expert" else 12000)
+
+func incident_probability() -> float:
+	var factor := 0.55 if difficulty=="Relaxed" else (1.35 if difficulty=="Expert" else 1.0)
+	return minf(0.65,minf(0.42,0.16+contracts.size()*0.045)*factor)
+
+func victory_ready() -> bool:
+	return grid_size>=9 and contracts.size()>=4 and network_capacity()>=3200.0 and reputation>=80.0 and stable_days>=5 and cash>=0
+
+func update_victory() -> void:
+	if uptime>=99.0 and daily_profit>0:
+		stable_days += 1
+	else:
+		stable_days = 0
+	if not victory and victory_ready():
+		victory = true
+		log_event("Milestone: regional cloud champion!")
+
 func tick() -> void:
 	day += 1
-	if incident_days == 0 and day > 4 and rng.randf() < minf(0.42, 0.16 + contracts.size() * 0.045):
+	if incident_days == 0 and day > (8 if difficulty=="Relaxed" else (3 if difficulty=="Expert" else 4)) and rng.randf() < incident_probability():
 		var events := ["DDoS", "Data breach", "Ransomware", "Hardware failure", "Traffic surge", "Power outage"]
 		incident = events[rng.randi_range(0, events.size() - 1)]
 		incident_days = rng.randi_range(3, 5) if incident in CYBER_EVENTS else rng.randi_range(1, 3)
@@ -633,7 +659,7 @@ func tick() -> void:
 	if incident_days > 0:
 		incident_days -= 1
 	response_guard = maxi(0,response_guard-1)
-	daily_profit = roundi(income() * uptime / 100.0) - upkeep() - loss - auto_cost
+	daily_profit = roundi(income() * uptime / 100.0 * (1.12 if difficulty=="Relaxed" else (0.92 if difficulty=="Expert" else 1.0))) - upkeep() - loss - auto_cost
 	cash += daily_profit + auto_cost
 	reputation = clampf(reputation + (0.65 if uptime >= 98.0 else -(100.0 - uptime) * 0.07) - loss / 1200.0, 0.0, 100.0)
 	if loss > 0:
@@ -643,14 +669,15 @@ func tick() -> void:
 		incident = "None"
 		cyber_stage = 0
 		response_guard = 0
+	update_victory()
 	if cash < 0:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 6, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
+	return {"version": 7, "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
 
 func restore(data: Dictionary) -> bool:
-	if not data.get("version") in [1, 2, 3, 4, 5, 6] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
+	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
 		return false
 	for key in EQUIPMENT:
 		if not data.equipment.has(key) and (int(data.get("version",1)) >= 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
@@ -775,4 +802,9 @@ func restore(data: Dictionary) -> bool:
 	tutorial_step = clampi(int(data.get("tutorial_step",0)),0,TUTORIAL.size())
 	tutorial_skipped = bool(data.get("tutorial_skipped",false))
 	update_tutorial()
+	difficulty = str(data.get("difficulty","Standard"))
+	if not difficulty in DIFFICULTIES:
+		difficulty = "Standard"
+	victory = bool(data.get("victory",false))
+	stable_days = maxi(0,int(data.get("stable_days",0)))
 	return true

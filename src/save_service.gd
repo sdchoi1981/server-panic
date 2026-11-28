@@ -35,3 +35,9 @@ static func candidates(path: String) -> Array:
 
 static func has_save(path: String) -> bool:
 	return not candidates(path).is_empty()
+
+static func slot_path(slot: int, auto: bool) -> String:
+	var index := clampi(slot,0,2)
+	if index==0:
+		return "user://autosave.json" if auto else "user://server_panic_v1.json"
+	return "user://slot_%d_%s.json" % [index+1,"auto" if auto else "manual"]

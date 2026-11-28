@@ -1,0 +1,22 @@
+# Data Center Tycoon — 1.0 RC1 / Cloud Empire
+
+Windows x64 release candidate, built using Godot 4.3. Extract the entire ZIP before launching DataCenterTycoon.exe. Verify SHA256SUMS.txt if desired. No installer required.
+
+## Play
+- Start a new company with Relaxed, Standard or Expert difficulty. Select a save slot in the menu.
+- Advance days, purchase equipment, connect network devices, sign clients and manage power/cooling.
+- Hire staff, designate room zones, research upgrades, respond to simulated security incidents.
+- Complete missions and the Cloud Champion objective. You can keep playing after victory.
+- Mouse wheel zoom; middle drag pan; right-click cancel. Settings offers window sizes, fullscreen and separate volume sliders.
+- Three independent save slots, with separate autosaves and previous-save backups. Slot 1 preserves old files. Do not delete original saves before testing migration.
+- English, Korean, Japanese and Simplified Chinese interface; system fonts required. Some strings may fall back to English.
+
+## Release gates (not yet verified)
+- Manual Windows 10/11 testing, several resolutions, CJK fonts, sound, save recovery and full playthrough on all difficulties.
+- Performance at 12x12 with maximum equipment; graphics readability and UX review.
+- Translation review by native speakers, accessibility and balancing.
+- Steamworks account/app ID, store capsule art, trailer, screenshots, pricing, depot setup, upload and review. No Steam credentials or SDK integration in this RC. No public release or Steam submission has occurred.
+- Original vector art and procedural audio; Lucide license in package. No paid assets. The source retains 2.5D renderer, shared-floor room zones, illustrative worker animations rather than individual task simulation.
+
+## Package
+Executable, screenshots, asset notices, README and executable SHA-256 checksum. This is a test release candidate, not a final commercial build.
