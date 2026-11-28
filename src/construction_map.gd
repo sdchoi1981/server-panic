@@ -3,6 +3,7 @@ extends Control
 signal changed
 signal built
 signal inspected(cell: Vector2i)
+const WorldExperience = preload("res://src/world_experience.gd")
 const Rc11Art = preload("res://src/rc11_art.gd")
 const Rc12Art = preload("res://src/rc12_art.gd")
 const Rc13Art = preload("res://src/rc13_art.gd")
@@ -78,6 +79,10 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 var _redraw_elapsed: float = 0.0
+var visual_active: Dictionary = {}
+var visual_power: float = 1.0
+var visual_thermal: float = 1.0
+var visual_utilization: float = 0.0
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
@@ -347,6 +352,11 @@ func _draw() -> void:
 	var n: int = model.grid_size
 	var tile := tile_size()
 	var font := get_theme_default_font()
+	visual_active = model.active_network()
+	visual_power = model.power_factor()
+	visual_thermal = model.thermal_factor()
+	visual_utilization = model.traffic/maxf(1.0,model.capacity())
+	draw_world_district(n,tile)
 	draw_plinth(n,tile)
 	if exterior:
 		draw_premium_grounds(n,tile)
@@ -408,8 +418,8 @@ func _draw() -> void:
 		var point: Vector2 = project_cell(c.x+0.5,c.y+0.5)
 		var radius: float = tile.x*(0.25+age*0.8)
 		draw_arc(point,radius,0,TAU,32,Color(0.37,0.96,0.73,1.0-age),2.5,true)
-	var active: Dictionary = model.active_network()
-	var power_available: bool = model.power_factor()>0.0
+	var active: Dictionary = visual_active
+	var power_available: bool = visual_power>0.0
 	for edge in model.links:
 		var from_cell: Vector2i = model.parse_cell(edge[0])
 		var to_cell: Vector2i = model.parse_cell(edge[1])
@@ -421,7 +431,7 @@ func _draw() -> void:
 		draw_cable_segment(start,mid,tile,cable_color)
 		draw_cable_segment(mid,finish,tile,cable_color)
 		if live:
-			var t := fposmod(phase*0.7+float(from_cell.x)*0.1,1.0)
+			var t := fposmod(phase*lerpf(0.35,2.0,clampf(visual_utilization,0.0,1.0))+float(from_cell.x)*0.1,1.0)
 			var packet := start.lerp(mid,t*2.0) if t<0.5 else mid.lerp(finish,(t-0.5)*2.0)
 			draw_rect(Rect2(packet.round()-Vector2(2,2),Vector2(4,4)),Color("#ef687e") if model.incident=="DDoS" else Color("#78f5c3"))
 	if wiring and model.valid_cell(source) and model.valid_cell(hover):
@@ -439,7 +449,10 @@ func _draw() -> void:
 			if walls_visible and model.zone_at(Vector2i(x,y))=="SOC":
 				draw_soc_wall_segment(Vector2i(x,y),tile)
 			if model.layout.has(id):
-				draw_rack(project_cell(x+0.5,y+0.5), str(model.layout[id]), tile, x+y,model.rotation_at(Vector2i(x,y)))
+				var rack_point := project_cell(x+0.5,y+0.5)
+				var rack_key: String = str(model.layout[id])
+				draw_rack(rack_point,rack_key,tile,x+y,model.rotation_at(Vector2i(x,y)))
+				draw_operating_device(rack_point,tile,rack_key,id,model.rotation_at(Vector2i(x,y)))
 				if str(model.layout[id]) in ["server","database","backup"]:
 					draw_rack_number(Vector2i(x,y),tile,font,model.rotation_at(Vector2i(x,y)))
 				if id in model.infected or id in model.isolated:
@@ -472,7 +485,14 @@ func _draw() -> void:
 		var illustrated: bool = (Rc11Art.EQUIPMENT.has(selected) and Rc11Art.texture()!=null) or selected in Rc12Art.EQUIPMENT or selected in ENTERPRISE_KEYS
 		var ghost_size := tile.x*(1.76 if illustrated else 2.05)
 		var ghost := equipment_art(selected)
-		draw_texture_rect(ghost,Rect2(p-Vector2(ghost_size*0.5,ghost_size*(0.95 if illustrated else 0.91)),Vector2.ONE*ghost_size),false,Color("#ffffff80"))
+		var allowed: bool = model.can_buy(selected) and model.room_index(hover)<0
+		var preview_color := Color("#75e8c6") if allowed else Color("#ff8c83")
+		draw_texture_rect(ghost,Rect2(p-Vector2(ghost_size*0.5,ghost_size*(0.95 if illustrated else 0.91)),Vector2.ONE*ghost_size),false,Color(1.0,1.0,1.0,0.58) if allowed else Color(1.0,0.48,0.48,0.50))
+		var price_text := "$%d" % int(model.EQUIPMENT[selected].cost)
+		var w := font.get_string_size(price_text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+		var tag := p+Vector2(-w*0.5,-ghost_size)
+		draw_rect(Rect2(tag-Vector2(6,17),Vector2(w+12,23)),Color("#112431ed"))
+		draw_string(font,tag,price_text,HORIZONTAL_ALIGNMENT_LEFT,-1,14,preview_color)
 	for effect in floating_effects:
 		var age: float = phase - float(effect.start)
 		var cell: Vector2i = effect.cell
@@ -605,6 +625,13 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walk
 		draw_set_transform(Vector2.ZERO)
 	else:
 		draw_texture_rect_region(Rc13Art.STAFF,rect,region)
+	if working and tile.x>=24.0:
+		var tool_pos := point+Vector2(side*0.20,-side*0.42)
+		var work_color := Color("#ffd18a") if role==0 else (Color("#85d9ff") if role==1 else Color("#a0f3bd"))
+		for spark in range(3):
+			var age := fposmod(phase*1.8+spark*0.33,1.0)
+			var offset := Vector2(cos(float(spark)*2.1),-absf(sin(float(spark)*2.1)))*side*0.24*age
+			draw_circle(tool_pos+offset,maxf(1.0,side*0.035),Color(work_color.r,work_color.g,work_color.b,1.0-age))
 	if working:
 		var tint := Color("#ffce71") if role==0 else (Color("#81dfff") if role==1 else Color("#9dec9d"))
 		draw_circle(p-Vector2(0,side*0.45),maxf(1.5,side*0.04),Color(tint.r,tint.g,tint.b,0.55+0.35*sin(phase*6.0+idx)))
@@ -735,8 +762,9 @@ func draw_plinth(n: int,tile: Vector2) -> void:
 		var shift := Vector2(0,tile.y*(0.95+float(layer)*0.18))
 		var spread := float(layer)*tile.x*0.12
 		poly([a+shift-Vector2(0,spread),b+shift+Vector2(spread,0),c+shift+Vector2(0,spread),d+shift-Vector2(spread,0)],Color("#081a2930"))
-	poly([d,c,c+base,d+base],Color("#344c5c"))
-	poly([c,b,b+base,c+base],Color("#203747"))
+	var district: Array = WorldExperience.profile(model.scenario_id)
+	poly([d,c,c+base,d+base],Color(district[2]))
+	poly([c,b,b+base,c+base],Color(district[3]))
 	poly([a,b,c,d],Color("#9caeb0"))
 	draw_line(d,c,Color("#dde4d6"),3.0,false)
 	draw_line(c,b,Color("#94b3ba"),3.0,false)
@@ -751,7 +779,7 @@ func draw_platform_details(n: int,tile: Vector2) -> void:
 	var p := project_cell(float(n)-0.72,float(n)+0.26)+Vector2(0,tile.y*0.44)
 	var font := get_theme_default_font()
 	draw_rect(Rect2(p-Vector2(23,7),Vector2(46,14)),Color("#1b303d"))
-	draw_string(font,p-Vector2(17,-3),"DC-01",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#d8c185"))
+	draw_string(font,p-Vector2(17,-3),"DC-%02d" % (WorldExperience.campus_tier(n)+1),HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(WorldExperience.profile(model.scenario_id)[1]))
 
 func draw_exterior(n: int,tile: Vector2) -> void:
 	var a := project_cell(0,0)
@@ -859,6 +887,11 @@ func draw_scene_caption(font: Font,n: int) -> void:
 	var w := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
 	draw_rect(Rect2(8,7,w+18,25),Color("#172f40dd"))
 	draw_string(font,Vector2(17,25),text,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("#f2f1d8"))
+	var district: Array = WorldExperience.profile(model.scenario_id)
+	var district_name: String = L10N.phrase(str(district[0]),locale)
+	var dw := font.get_string_size(district_name,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+	draw_rect(Rect2(8,35,dw+18,23),Color("#172f40dd"))
+	draw_string(font,Vector2(17,51),district_name,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(district[1]))
 
 func draw_incident_banner(font: Font) -> void:
 	var recovered: bool = phase<recovery_until
@@ -1354,3 +1387,62 @@ func draw_disaster_effects() -> void:
 				for i in range(3):
 					var age: float = fposmod(phase*1.3+i/3.0,1.0)
 					draw_arc(p,tile.x*(0.3+age),0,TAU,32,Color(1.0,0.35,0.13,(1.0-age)*0.85),2.0,true)
+
+# All scenery is outside the playable grid and cannot affect placement or pathfinding.
+func draw_world_district(n: int,tile: Vector2) -> void:
+	var district: Array = WorldExperience.profile(model.scenario_id)
+	var accent := Color(district[1])
+	var ground := Color(district[2])
+	var tier: int = WorldExperience.campus_tier(n)
+	var edge: float = float(n)+0.94
+	poly([project_cell(-0.95,-0.95),project_cell(edge,-0.95),project_cell(edge,edge),project_cell(-0.95,edge)],ground.darkened(0.35))
+	for i in range(n):
+		var a := project_cell(float(i)+0.13,-0.63)
+		var b := project_cell(float(i)+0.87,-0.63)
+		draw_line(a,b,Color(accent.r,accent.g,accent.b,0.62),maxf(1.0,tile.x*0.045),true)
+		var p := project_cell(-0.63,float(i)+0.5)
+		if i%2==0:
+			draw_circle(p,tile.x*0.16,ground.lightened(0.20))
+			draw_circle(p-Vector2(0,tile.y*0.12),tile.x*0.11,accent.darkened(0.35))
+		if tier>=1 and i%3==0:
+			var q := project_cell(float(i)+0.5,-0.64)
+			draw_line(q,q-Vector2(0,tile.x*0.43),Color("#283d48"),maxf(1.0,tile.x*0.06),true)
+			draw_circle(q-Vector2(0,tile.x*0.43),maxf(2.0,tile.x*0.06),accent)
+			if is_night():
+				glow_at(q-Vector2(0,tile.x*0.43),tile.x*0.75,Color(accent.r,accent.g,accent.b,0.48))
+		if tier>=2 and i%3==1:
+			var q := project_cell(float(i)+0.5,float(n)+0.55)
+			draw_line(q-Vector2(tile.x*0.25,0),q+Vector2(tile.x*0.25,0),accent,maxf(1.0,tile.x*0.045),true)
+	# Distinct color-coded campus paving and service apron.
+	var id: String = WorldExperience.profile_id(model.scenario_id)
+	if id in ["c3","c5","c6"]:
+		for i in range(mini(n,4)):
+			var p := project_cell(float(n)+0.55,float(i)+0.5)
+			poly([p-Vector2(tile.x*0.16,0),p-Vector2(0,tile.y*0.16),p+Vector2(tile.x*0.16,0),p+Vector2(0,tile.y*0.16)],accent.darkened(0.25))
+
+func draw_operating_device(p: Vector2,tile: Vector2,key: String,id: String,orientation: int) -> void:
+	if tile.x<18.0:
+		return
+	var connected: bool = not model.is_network_device(id) or visual_active.has(id)
+	connected = connected and not (id in model.infected or id in model.isolated)
+	var state: int = WorldExperience.equipment_state(key,connected,visual_power,visual_thermal,visual_utilization,model.incident)
+	var tint: Color = WorldExperience.state_color(state)
+	var sign_x: float = 1.0 if orientation==0 else -1.0
+	var lamp := p+Vector2(sign_x*tile.x*0.30,-tile.x*0.52)
+	var alpha: float = 0.9 if state==0 else 0.60+0.40*absf(sin(phase*(7.0 if state>=2 else 2.5)+p.x*0.03))
+	draw_circle(lamp,maxf(1.5,tile.x*0.042),Color(tint.r,tint.g,tint.b,alpha))
+	if key in ["cooler","liquid"] and state!=0:
+		var hub := p+Vector2(sign_x*tile.x*0.17,-tile.x*0.27)
+		var radius := tile.x*0.095
+		for blade in range(3):
+			var angle := phase*8.0+float(blade)*TAU/3.0
+			draw_line(hub,hub+Vector2(cos(angle),sin(angle)*0.60)*radius,Color(0.57,0.92,1.0,0.8),maxf(1.0,tile.x*0.035),true)
+	elif key=="generator" and state==3:
+		for i in range(3):
+			var age := fposmod(phase*0.7+float(i)/3.0,1.0)
+			var exhaust := p+Vector2(sign_x*tile.x*0.20+sin(age*3.0)*tile.x*0.12,-tile.x*(0.64+age*0.6))
+			draw_circle(exhaust,tile.x*(0.05+age*0.10),Color(0.75,0.80,0.82,(1.0-age)*0.28))
+	elif key in ["server","gpu","database","storage"] and state!=0:
+		var bars: int = clampi(ceili(visual_utilization*4.0),1,4)
+		for i in range(bars):
+			draw_rect(Rect2(p+Vector2(sign_x*tile.x*0.17-2.0,-tile.x*(0.22+float(i)*0.08)),Vector2(maxf(2.0,tile.x*0.09),maxf(1.0,tile.x*0.025))),Color(tint.r,tint.g,tint.b,0.55+0.40*absf(sin(phase*3.0+i))))
