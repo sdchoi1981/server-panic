@@ -118,12 +118,15 @@ func tick(model, online: Dictionary, local_outage: bool = false) -> Dictionary:
 	# Remote sites supply a shared service pool; DR is only brought online during an outage.
 	var outage: bool = remote_days>0 or model.incident_days>0 or local_outage
 	var excluded: String = remote_incident if remote_days>0 else ""
-	var remote_free: float = site_capacity(excluded)
+	var remote_free: float = 0.0
+	for region in sites:
+		if region!=excluded:
+			remote_free+=float(region_stats(str(region)).capacity)*model.strategy.regional_capacity(str(region))
 	if routing=="Disaster recovery" and not outage:
 		remote_free = 0.0
 	var shared: float = local_free+remote_free
 	var remote_enabled: bool = routing!="Disaster recovery" or outage
-	var gpu_free: float = maxf(0.0,int(online.get("gpu",0))*1200.0*model.power_factor()*model.thermal_factor()-model.customer_market.reserved_gpu())
+	var gpu_free: float = maxf(0.0,int(online.get("gpu",0))*1200.0*model.power_factor()*model.thermal_factor()*model.strategy.gpu_multiplier()-model.customer_market.reserved_gpu())
 	var local_factor: float = model.power_factor()*model.thermal_factor()
 	var storage_free: float = int(online.get("storage",0))*900.0*local_factor
 	var db_free: float = int(online.get("database",0))*500.0*local_factor
@@ -139,7 +142,7 @@ func tick(model, online: Dictionary, local_outage: bool = false) -> Dictionary:
 	var cost := hr_cost(model.staff.size())+regional_loss
 	regional_loss = 0
 	for region in sites:
-		cost += int(sites[region])*360+int(region_stats(str(region)).upkeep)
+		cost += int(sites[region])*360+int(region_stats(str(region)).upkeep)+model.strategy.regional_cost(str(region),int(sites[region]))
 	var served := 0.0
 	var total_demand := 0.0
 	for key in SERVICES:
