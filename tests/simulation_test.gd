@@ -397,6 +397,29 @@ func _initialize() -> void:
 			moved = moved or agent.cell!=agent.home
 	if not check(moved,"At least one worker reached a different tile"):
 		return
+	var pixel_map_script = preload("res://src/construction_map.gd")
+	var pixel_map = pixel_map_script.new()
+	pixel_map.model = city_copy
+	pixel_map.size = Vector2(900,500)
+	var projection_ok := true
+	for z in [0.65,1.0,1.5,2.5]:
+		pixel_map.zoom = z
+		pixel_map.pan = Vector2(23,-13)
+		var dims: Vector2 = pixel_map.tile_size()
+		projection_ok = projection_ok and is_equal_approx(dims.x,dims.y*2.0)
+		for x in range(city_copy.grid_size):
+			for y in range(city_copy.grid_size):
+				var cell := Vector2i(x,y)
+				projection_ok = projection_ok and pixel_map.cell_at(pixel_map.project_cell(x+0.5,y+0.5))==cell
+	pixel_map.free()
+	if not check(projection_ok,"Pixel 2:1 projection preserves cell picking at all zoom levels"):
+		return
+	var art_ok := true
+	for key in Simulation.EQUIPMENT:
+		var texture: AtlasTexture = pixel_map_script.equipment_art(key)
+		art_ok = art_ok and texture.atlas.get_size()==Vector2(320,256) and texture.region.size==Vector2(64,64) and Rect2(Vector2.ZERO,texture.atlas.get_size()).encloses(texture.region)
+	if not check(art_ok and preload("res://assets/art/pixel_workers.svg").get_size()==Vector2(144,384) and preload("res://assets/art/pixel_furniture.svg").get_size()==Vector2(192,128) and preload("res://assets/art/pixel_tiles.svg").get_size()==Vector2(256,32) and preload("res://assets/art/pixel_city.svg").get_size()==Vector2(384,320) and preload("res://assets/art/pixel_architecture.svg").get_size()==Vector2(256,48),"Native pixel atlas dimensions and complete equipment mapping"):
+		return
 	var sound = CozyAudio.new()
 	var hum: AudioStreamWAV = sound.make_ambience()
 	if not check(hum.data.size()==176400 and hum.loop_end==88200 and hum.loop_mode==AudioStreamWAV.LOOP_FORWARD,"Ambient audio loop format"):
