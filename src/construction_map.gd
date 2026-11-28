@@ -16,11 +16,13 @@ var wiring := false
 var isolating := false
 var heat_view := false
 var zone_mode: String = ""
+var room_mode: String = ""
+var walls_visible := true
 const ZONE_COLORS = {"SOC":Color("#b8bce8"),"Office":Color("#b8dce9"),"Break":Color("#f4d6a6")}
 var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
 var message: String = "Select equipment, then click an empty tile."
-const STUDIO_ART = preload("res://assets/art/studio_equipment.svg")
+const STUDIO_ART = preload("res://assets/art/rc2_equipment.svg")
 const STUDIO_KEYS = ["server","database","cache","network","firewall","ddos","backup","security","router","switch","balancer","ups","generator","cooler","ids","ips","siem"]
 const ART = preload("res://assets/art/equipment.svg")
 const CYBER_ART = preload("res://assets/art/cyber.svg")
@@ -56,7 +58,7 @@ static func equipment_art(key: String) -> AtlasTexture:
 	var idx: int = maxi(0,STUDIO_KEYS.find(key))
 	var texture := AtlasTexture.new()
 	texture.atlas = STUDIO_ART
-	texture.region = Rect2((idx % 5)*256,floori(idx/5.0)*256,256,256)
+	texture.region = Rect2((idx % 5)*384,floori(idx/5.0)*384,384,384)
 	return texture
 
 func show_effect(cell: Vector2i, caption: String, color: Color) -> void:
@@ -72,6 +74,7 @@ func reset_camera() -> void:
 	queue_redraw()
 
 func select_build(key: String) -> void:
+	room_mode = ""
 	zone_mode = ""
 	selected = key
 	wiring = false
@@ -82,6 +85,7 @@ func select_build(key: String) -> void:
 	changed.emit()
 
 func select_move() -> void:
+	room_mode = ""
 	zone_mode = ""
 	selected = ""
 	wiring = false
@@ -92,6 +96,7 @@ func select_move() -> void:
 	changed.emit()
 
 func select_wire() -> void:
+	room_mode = ""
 	zone_mode = ""
 	selected = ""
 	moving = false
@@ -113,7 +118,14 @@ func select_zone(zone: String) -> void:
 	message = "Click a tile to designate a room zone."
 	changed.emit()
 
+func select_room(kind: String) -> void:
+	cancel_selection()
+	room_mode = kind
+	message = "Select two opposite corners of an empty room." if kind!="Demolish" else "Click a room to remove its walls and furniture."
+	changed.emit()
+
 func cancel_selection() -> void:
+	room_mode = ""
 	zone_mode = ""
 	selected = ""
 	wiring = false
@@ -161,7 +173,20 @@ func _gui_input(event: InputEvent) -> void:
 			var cell := cell_at(event.position)
 			if model.valid_cell(cell):
 				var occupied: bool = model.layout.has(model.cell_id(cell))
-				if not zone_mode.is_empty():
+				if not room_mode.is_empty():
+					if room_mode=="Demolish":
+						message = "Room demolished." if model.demolish_room(cell) else "Select an existing room."
+					elif not model.valid_cell(source):
+						source = cell
+						message = "Choose the opposite corner."
+					else:
+						if model.construct_room(source,cell,room_mode):
+							message = "Room constructed."
+							built.emit()
+						else:
+							message = "Room needs empty space, 2x2 minimum and sufficient funds."
+						source = Vector2i(-1,-1)
+				elif not zone_mode.is_empty():
 					if model.set_zone(cell,zone_mode):
 						message = "Zone designated. Three empty tiles give a staff bonus."
 				elif isolating:
@@ -214,7 +239,7 @@ func _draw() -> void:
 	for i in range(n):
 		for j in range(n):
 			var points := tile_points(i,j)
-			var color := Color("#e0e9e7") if (i+j)%2 == 0 else Color("#c8d9dd")
+			var color := Color("#d4e2e5") if (i+j)%2 == 0 else Color("#c6d7da")
 			if i == n-1 or j == n-1:
 				color = Color("#c0dfd6")
 			var zone: String = model.zone_at(Vector2i(i,j))
@@ -232,6 +257,8 @@ func _draw() -> void:
 			if (i+j)%2 == 0:
 				var corner := points[0].lerp(points[2],0.17)
 				draw_circle(corner,1.2,Color("#9cb3bb"))
+				var edge_mid := points[0].lerp(points[1],0.5)
+				draw_line(edge_mid,edge_mid+Vector2(0,3),Color("#718f9a66"),1.0,true)
 			if i == n-1 or j == n-1:
 				draw_line(points[1].lerp(points[0],0.12), points[2].lerp(points[3],0.12), Color("#f9ffef"), 2.0, true)
 			var cell := Vector2i(i,j)
@@ -240,6 +267,16 @@ func _draw() -> void:
 				var tint := Color("#52e5af55") if available or moving or wiring or isolating or not zone_mode.is_empty() else Color("#ff687c55")
 				draw_colored_polygon(points, tint)
 				draw_polyline(outline, Color("#73d8c3"), 2.0, true)
+	if not room_mode.is_empty() and room_mode!="Demolish" and model.valid_cell(source) and model.valid_cell(hover):
+		var rect: Rect2i = model.normalized_room(source,hover)
+		var good: bool = model.room_valid(rect,room_mode) and model.cash>=model.room_cost(rect)
+		var tint := Color("#6cdbad66") if good else Color("#e7777766")
+		for x in range(rect.position.x,rect.end.x):
+			for y in range(rect.position.y,rect.end.y):
+				draw_colored_polygon(tile_points(x,y),tint)
+		var caption := "$%d" % model.room_cost(rect)
+		draw_string_outline(font,project_cell(hover.x+0.5,hover.y+0.5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,4,Color("#243b50"))
+		draw_string(font,project_cell(hover.x+0.5,hover.y+0.5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
 	var active: Dictionary = model.active_network()
 	for edge in model.links:
 		var from_cell: Vector2i = model.parse_cell(edge[0])
@@ -268,6 +305,8 @@ func _draw() -> void:
 			if y < 0 or y >= n:
 				continue
 			var id: String = model.cell_id(Vector2i(x,y))
+			if walls_visible:
+				draw_room_edges(Vector2i(x,y),tile,false)
 			if model.layout.has(id):
 				draw_rack(project_cell(x+0.5,y+0.5), str(model.layout[id]), tile, x+y)
 				if id in model.infected or id in model.isolated:
@@ -282,6 +321,8 @@ func _draw() -> void:
 					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),2.5,Color("#875724"))
 			elif model.zone_at(Vector2i(x,y)) != "Server":
 				draw_zone_detail(project_cell(x+0.5,y+0.5),tile,model.zone_at(Vector2i(x,y)),x+y)
+			if walls_visible:
+				draw_room_edges(Vector2i(x,y),tile,true)
 		for route_index in range(staff_routes.size()):
 			var route: Array = staff_routes[route_index]
 			var t: float = fposmod(phase * 0.35 + route_index * 1.7, float(route.size() * 2 - 2)) if route.size() > 1 else 0.0
@@ -322,7 +363,7 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 	var target := Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side)
 	draw_soft_shadow(p+Vector2(tile.x*0.10,tile.y*0.12),tile.x*0.67,tile.y*0.46)
 	var idx: int = maxi(0,STUDIO_KEYS.find(key))
-	var region := Rect2((idx%5)*256,floori(idx/5.0)*256,256,256)
+	var region := Rect2((idx%5)*384,floori(idx/5.0)*384,384,384)
 	draw_texture_rect_region(STUDIO_ART,target,region)
 	if key in ["server","database","backup"]:
 		var glow := Color("#65f5c4") if model.uptime>=85.0 else Color("#ff7c8b")
@@ -435,18 +476,19 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
 	draw_circle(q+Vector2(-u*0.33,-u*0.18+stride),u*0.25,Color("#304c69"))
 	draw_circle(q+Vector2(u*0.33,-u*0.18-stride),u*0.25,Color("#304c69"))
 	var shirt := Color("#329dca") if idx%2==0 else Color("#b088df")
+	var skin: Color = [Color("#ffd5ad"),Color("#c58d68"),Color("#edb68c"),Color("#8c604e")][idx%4]
 	var role := "Operations"
 	if idx < model.staff.size():
 		role = str(model.staff[idx].role)
 		shirt = Color("#4bb4a4") if role=="Operations" else (Color("#8273cc") if role=="Security" else Color("#e7a75f"))
 	draw_circle(q+Vector2(0,-u*0.72),u*0.69,Color("#456276"))
 	draw_circle(q+Vector2(0,-u*0.78),u*0.63,shirt)
-	draw_circle(q+Vector2(-u*0.7,-u*0.73+stride),u*0.2,Color("#ffcfaa"))
-	draw_circle(q+Vector2(u*0.7,-u*0.73-stride),u*0.2,Color("#ffcfaa"))
+	draw_circle(q+Vector2(-u*0.7,-u*0.73+stride),u*0.2,skin)
+	draw_circle(q+Vector2(u*0.7,-u*0.73-stride),u*0.2,skin)
 	var head := q+Vector2(0,-u*1.65)
 	draw_circle(head,u*0.79,Color("#9c7869"))
-	draw_circle(head,u*0.75,Color("#efb88c"))
-	draw_circle(head+Vector2(0,-u*0.14),u*0.72,Color("#ffd5ad"))
+	draw_circle(head,u*0.75,skin.darkened(0.13))
+	draw_circle(head+Vector2(0,-u*0.14),u*0.72,skin)
 	draw_circle(head+Vector2(-u*0.24,0),u*0.075,Color("#30445b"))
 	draw_circle(head+Vector2(u*0.24,0),u*0.075,Color("#30445b"))
 	draw_circle(head+Vector2(-u*0.46,u*0.17),u*0.13,Color("#f5a8a5"))
@@ -454,11 +496,15 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
 	draw_rect(Rect2(q+Vector2(-u*0.35,-u*0.96),Vector2(u*0.7,u*0.48)),Color("#d5e5ef"))
 	draw_rect(Rect2(q+Vector2(-u*0.27,-u*0.88),Vector2(u*0.54,u*0.31)),Color("#77cdda"))
 	draw_arc(head+Vector2(0,u*0.12),u*0.18,0.1,3.0,8,Color("#a75c58"),maxf(1.0,u*0.05),true)
-	draw_circle(head-Vector2(0,u*0.48),u*0.73,Color("#ba883c"))
-	draw_circle(head-Vector2(0,u*0.52),u*0.68,Color("#f6c34e"))
-	draw_arc(head-Vector2(0,u*0.52),u*0.52,3.4,5.3,12,Color("#ffe8a2"),2.0,true)
-	draw_line(head+Vector2(-u*0.8,-u*0.25),head+Vector2(u*0.8,-u*0.25),Color("#db9a29"),maxf(2.0,u*0.16),true)
-	draw_circle(head+Vector2(-u*0.18,-u*0.62),u*0.13,Color("#fff1ae"))
+	if role=="Operations":
+		draw_circle(head-Vector2(0,u*0.48),u*0.73,Color("#ba883c"))
+		draw_circle(head-Vector2(0,u*0.52),u*0.68,Color("#f6c34e"))
+		draw_arc(head-Vector2(0,u*0.52),u*0.52,3.4,5.3,12,Color("#ffe8a2"),2.0,true)
+		draw_line(head+Vector2(-u*0.8,-u*0.25),head+Vector2(u*0.8,-u*0.25),Color("#db9a29"),maxf(2.0,u*0.16),true)
+		draw_circle(head+Vector2(-u*0.18,-u*0.62),u*0.13,Color("#fff1ae"))
+	else:
+		var hair := Color("#423d47") if idx%2==0 else Color("#885b43")
+		draw_arc(head,u*0.70,3.2,6.1,20,hair,u*0.36,true)
 	if role=="Security":
 		draw_arc(head,u*0.80,3.2,6.2,12,Color("#5b568e"),3.0,true)
 	elif role=="Research":
@@ -610,3 +656,41 @@ func draw_zone_detail(p: Vector2, tile: Vector2, zone: String, index: int) -> vo
 		draw_rect(Rect2(q-Vector2(u*0.6,u*0.45),Vector2(u*1.2,u*0.8)),Color("#34486c"))
 		draw_rect(Rect2(q-Vector2(u*0.48,u*0.33),Vector2(u*0.96,u*0.55)),Color("#a0e2db"))
 		draw_polyline(PackedVector2Array([q+Vector2(-u*0.4,0),q+Vector2(-u*0.2,-u*0.17),q+Vector2(0,u*0.1),q+Vector2(u*0.3,-u*0.22)]),Color("#398d8a"),1.5,true)
+
+func draw_room_edges(cell: Vector2i,tile: Vector2,front: bool) -> void:
+	var index: int = model.room_index(cell)
+	if index<0:
+		return
+	var room: Dictionary = model.rooms[index]
+	var rect: Rect2i = model.room_rect(room)
+	var x: int = cell.x
+	var y: int = cell.y
+	var points := tile_points(x,y)
+	if not front:
+		if y==rect.position.y:
+			draw_partition(points[0],points[1],tile,false,false)
+		if x==rect.position.x:
+			draw_partition(points[0],points[3],tile,false,false)
+	else:
+		if x==rect.end.x-1:
+			draw_partition(points[1],points[2],tile,true,y==rect.position.y+rect.size.y/2)
+		if y==rect.end.y-1:
+			draw_partition(points[3],points[2],tile,true,false)
+
+func draw_partition(a: Vector2,b: Vector2,tile: Vector2,front: bool,door: bool) -> void:
+	var h := Vector2(0,-tile.x*(0.20 if front else 0.72))
+	if door:
+		draw_partition(a,a.lerp(b,0.18),tile,front,false)
+		draw_partition(a.lerp(b,0.82),b,tile,front,false)
+		draw_line(a.lerp(b,0.18),a.lerp(b,0.82),Color("#e2b875"),3.0,true)
+		return
+	var tint := Color("#7a9ba9") if front else Color("#b6d0d8")
+	poly([a,b,b+h,a+h],tint)
+	poly([a+h,b+h,b+h+Vector2(0,-3),a+h+Vector2(0,-3)],Color("#eaf5f4"))
+	draw_line(a,b,Color("#56798b"),2.0,true)
+	if not front:
+		var l := a.lerp(b,0.12)
+		var r := a.lerp(b,0.88)
+		poly([l+h*0.22,r+h*0.22,r+h*0.84,l+h*0.84],Color("#7098ad"))
+		poly([l+h*0.30,r+h*0.30,r+h*0.76,l+h*0.76],Color("#c1e8e8"))
+		draw_line(l+h*0.30,r+h*0.30,Color("#e8fcff"),1.5,true)
