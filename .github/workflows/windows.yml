@@ -222,6 +222,12 @@ jobs:
           assert first["03-payment"]["market_won"] == 1 and first["03-payment"]["market_net"] > 0
           assert first["04-outcome"]["market_leases"] == 0
           assert first["04-outcome"]["market_expired"] + first["04-outcome"]["market_churn"] == 1
+          visual = {x["stage"]: x for x in rows if x["scenario"] == "visual-operations"}
+          assert set(visual) == {"01-starter-exterior","02-regional-exterior","03-enterprise-exterior","04-incident-interior"}
+          for stage, tier in [("01-starter-exterior",0),("02-regional-exterior",1),("03-enterprise-exterior",2)]:
+              assert visual[stage]["exterior"] and visual[stage]["campus_tier"] == tier
+          assert visual["04-incident-interior"]["incident"] == "Power outage"
+          assert not visual["04-incident-interior"]["exterior"]
           for row in rows:
               assert row["campus_tier"] == (0 if row["grid"] < 7 else (1 if row["grid"] < 10 else 2))
               assert (folder / row["file"]).stat().st_size > 1000, row
@@ -243,6 +249,7 @@ jobs:
               assert r["frames"] > 0 and r["map_redraws"] > 0
               assert math.isfinite(r["fps"]) and r["fps"] > 0
               assert math.isfinite(r["p95_ms"]) and r["p95_ms"] > 0
+              assert math.isfinite(r["map_cpu_p95_ms"]) and r["map_cpu_p95_ms"] > 0
               assert (p / f'quality-{r["quality"]}.png').stat().st_size > 1000
           PY
             mv build/benchmark "build/benchmark-$resolution"
