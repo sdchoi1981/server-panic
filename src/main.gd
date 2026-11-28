@@ -4,6 +4,10 @@ const Simulation = preload("res://src/simulation.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
 const MASCOT = preload("res://assets/art/mascot.svg")
+const L10N = preload("res://src/localization.gd")
+const SaveService = preload("res://src/save_service.gd")
+const AUTO_PATH = "user://autosave.json"
+const SETTINGS_PATH = "user://settings.cfg"
 const SAVE_PATH = "user://server_panic_v1.json"
 const INK = Color("#293b56")
 const MUTED = Color("#58788e")
@@ -34,6 +38,19 @@ var log_panel: Control
 var music_button: Button
 var effects_button: Button
 var utility_status: Label
+var locale: String = "en"
+var autosave: bool = true
+var auto_setting: Button
+var goals_panel: VBoxContainer
+var rooms_panel: VBoxContainer
+var mission_buttons: Dictionary = {}
+var tutorial_label: Label
+var tutorial_button: Button
+var room_status: Label
+var zone_buttons: Dictionary = {}
+var tutorial_banner: Label
+var font_regular: Font
+var game_theme: Theme
 var staff_panel: VBoxContainer
 var staff_list: VBoxContainer
 var staff_summary: Label
@@ -57,13 +74,17 @@ const SHOP_GROUPS = {"Core":["server","database","cache","network","router","swi
 
 func _ready() -> void:
 	migrate_legacy_save()
+	read_settings()
 	var theme_data := Theme.new()
+	game_theme = theme_data
+	font_regular = ThemeDB.fallback_font
 	theme_data.default_font_size = 16
 	theme = theme_data
+	apply_font()
 	audio = CozyAudio.new()
 	add_child(audio)
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("#e8edf5")
+	backdrop.color = Color("#28394e")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
@@ -77,6 +98,9 @@ func _ready() -> void:
 	root.add_theme_constant_override("separation", 6)
 	margin.add_child(root)
 	var header_panel := panel_box(root)
+	var header_style := (header_panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	header_style.bg_color = Color("#eaf1f6")
+	(header_panel.get_parent() as PanelContainer).add_theme_stylebox_override("panel",header_style)
 	var header := HBoxContainer.new()
 	header_panel.add_child(header)
 	var mascot := TextureRect.new()
@@ -123,8 +147,9 @@ func _ready() -> void:
 	var middle := panel_box(body)
 	(middle.get_parent() as Control).size_flags_stretch_ratio = 2.5
 	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation",3)
 	middle.add_child(tools)
-	var room_title := label("01  /  Facility", 19, BLUE)
+	var room_title := label("Facility", 19, BLUE)
 	room_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tools.add_child(room_title)
 	tools.add_child(action("MOVE", func(): map_view.select_move()))
@@ -145,6 +170,9 @@ func _ready() -> void:
 	build_hint = label("", 13, MUTED)
 	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(build_hint)
+	tutorial_banner = label("",13,BLUE)
+	tutorial_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	middle.add_child(tutorial_banner)
 	build_hint.tooltip_text = "Wheel: zoom / Middle drag: pan / Right-click: cancel"
 	load_bar = ProgressBar.new()
 	load_bar.custom_minimum_size.y = 9
@@ -157,19 +185,21 @@ func _ready() -> void:
 	utility_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(utility_status)
 	var side_scroll := ScrollContainer.new()
-	side_scroll.custom_minimum_size.x = 325
+	side_scroll.custom_minimum_size.x = 340
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(side_scroll)
 	var right := panel_box(side_scroll)
-	right.custom_minimum_size.x = 288
+	right.custom_minimum_size.x = 305
 	var side_tabs := HBoxContainer.new()
 	right.add_child(side_tabs)
-	for tab in ["Clients","SOC","Team","Lab"]:
+	var second_tabs := HBoxContainer.new()
+	right.add_child(second_tabs)
+	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms"]:
 		var key: String = tab
 		var button := action(key,func(): open_sidebar(key))
 		button.custom_minimum_size.x = 58
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		side_tabs.add_child(button)
+		(second_tabs if key in ["Goals","Rooms"] else side_tabs).add_child(button)
 		sidebar_tabs[key] = button
 	soc_tab = sidebar_tabs["SOC"]
 	clients_panel = VBoxContainer.new()
@@ -197,11 +227,13 @@ func _ready() -> void:
 	setup_soc(right)
 	setup_staff(right)
 	setup_tech(right)
+	setup_goals(right)
+	setup_rooms(right)
 	open_sidebar("Clients")
 	var build_panel := panel_box(root)
 	var shop_header := HBoxContainer.new()
 	build_panel.add_child(shop_header)
-	var shop_title := label("02  /  Equipment workshop", 18, BLUE)
+	var shop_title := label("Equipment workshop", 18, BLUE)
 	shop_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop_header.add_child(shop_title)
 	for category in SHOP_GROUPS:
@@ -228,7 +260,7 @@ func _ready() -> void:
 		btn.visible = k in SHOP_GROUPS[shop_category]
 	var bottom := panel_box(root)
 	log_panel = bottom.get_parent() as Control
-	bottom.add_child(label("03  /  Company journal", 16, BLUE))
+	bottom.add_child(label("Company journal", 16, BLUE))
 	log_view = RichTextLabel.new()
 	log_view.custom_minimum_size.y = 39
 	log_view.fit_content = false
@@ -244,7 +276,9 @@ func _ready() -> void:
 
 func label(value: String, font_size: int, color: Color) -> Label:
 	var node := Label.new()
-	node.text = value
+	node.text = t(value)
+	if not value.is_empty():
+		node.set_meta("l10n",value)
 	node.add_theme_font_size_override("font_size", font_size)
 	node.add_theme_color_override("font_color", color)
 	return node
@@ -253,11 +287,11 @@ func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#fbfcff")
-	style.border_color = Color("#c5d2e3")
+	style.bg_color = Color("#fbfaf5")
+	style.border_color = Color("#a8bbc9")
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(16)
-	style.shadow_color = Color("#354b7420")
+	style.set_corner_radius_all(12)
+	style.shadow_color = Color("#18273745")
 	style.shadow_size = 7
 	style.shadow_offset = Vector2(0, 3)
 	style.content_margin_left = 14
@@ -273,18 +307,20 @@ func panel_box(parent: Control) -> VBoxContainer:
 
 func action(value: String, callback: Callable) -> Button:
 	var btn := Button.new()
-	btn.text = value
+	btn.text = t(value)
+	if not value.is_empty():
+		btn.set_meta("l10n",value)
 	btn.custom_minimum_size = Vector2(76, 34)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#dce9fb") if state == "hover" else Color("#edf3fb")
+		style.bg_color = Color("#d4e9ee") if state == "hover" else Color("#e5edf2")
 		if state == "pressed":
 			style.bg_color = Color("#c6d8f5")
 		if state == "disabled":
 			style.bg_color = Color("#e5ebef")
 		style.border_color = Color("#c5d4e9")
 		style.set_border_width_all(1)
-		style.set_corner_radius_all(12)
+		style.set_corner_radius_all(8)
 		style.content_margin_left = 9
 		style.content_margin_right = 9
 		btn.add_theme_stylebox_override(state, style)
@@ -307,6 +343,10 @@ func advance() -> void:
 		return
 	var previous_incident: String = sim.incident
 	sim.tick()
+	sim.update_tutorial()
+	if autosave and sim.day%3==0:
+		if not SaveService.write_save(AUTO_PATH,sim.snapshot()):
+			sim.log_event("Autosave failed.")
 	map_view.show_profit(sim.daily_profit)
 	if sim.incident != "None" and previous_incident != sim.incident:
 		audio.play_effect("alert")
@@ -351,28 +391,26 @@ func contract_action(index: int) -> void:
 	refresh()
 
 func save_game() -> void:
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file == null:
-		sim.log_event("Save failed.")
-	else:
-		file.store_string(JSON.stringify(sim.snapshot()))
-		file.close()
-		sim.log_event("Game saved.")
+	sim.log_event("Game saved." if SaveService.write_save(SAVE_PATH,sim.snapshot()) else "Save failed.")
 	refresh()
 
 func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		sim.log_event("No saved game.")
-	else:
-		var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-		if data is Dictionary and sim.restore(data):
+	load_from(SAVE_PATH)
+
+func load_from(path: String) -> void:
+	for data in SaveService.candidates(path):
+		var candidate := Simulation.new()
+		if candidate.restore(data):
+			sim = candidate
+			map_view.model = sim
 			running = false
 			elapsed = 0.0
 			map_view.cancel_selection()
 			map_view.reset_camera()
 			sim.log_event("Game loaded.")
-		else:
-			sim.log_event("Invalid save.")
+			refresh()
+			return
+	sim.log_event("No valid saved game.")
 	refresh()
 
 func new_game() -> void:
@@ -386,6 +424,9 @@ func new_game() -> void:
 	refresh()
 
 func refresh() -> void:
+	sim.update_tutorial()
+	refresh_goals()
+	refresh_rooms()
 	refresh_soc()
 	refresh_staff()
 	refresh_tech()
@@ -397,33 +438,33 @@ func refresh() -> void:
 	stats["REPUTATION"].text = "%.1f / 100" % sim.reputation
 	stats["DAILY PROFIT"].add_theme_color_override("font_color", GREEN if sim.daily_profit >= 0 else RED)
 	stats["AVAILABILITY"].add_theme_color_override("font_color", GREEN if sim.uptime >= 98 else RED)
-	pause_button.text = "PAUSE" if running else "START"
-	speed_button.text = "%dx SPEED" % int(speed)
+	pause_button.text = t("PAUSE" if running else "START")
+	speed_button.text = t("%dx SPEED") % int(speed)
 	mascot_tip.text = "Check power and cooling!" if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else ("Connect devices with CABLE." if sim.network_capacity() <= 0.0 else ("Uh-oh! Check the affected equipment." if sim.incident != "None" else ("Great work! Your clients are happy." if sim.uptime >= 98.0 else "Let’s add more capacity!")))
 	pause_button.disabled = sim.cash < 0
 	for key in buy_buttons:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var btn: Button = buy_buttons[key]
 		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer","router":"Router","switch":"Switch","balancer":"Balancer","ups":"UPS","generator":"Generator","cooler":"Cooler","ids":"IDS","ips":"IPS","siem":"SIEM"}
-		btn.text = "%s ×%d\n$%d" % [short_names[key], sim.equipment[key], item.cost]
+		btn.text = "%s ×%d\n$%d" % [t(short_names[key]), sim.equipment[key], item.cost]
 		btn.disabled = not sim.can_buy(key) or not sim.valid_cell(sim.first_free())
 		btn.modulate = Color("#a5f5cc") if map_view.selected == key else Color.WHITE
 	for i in contract_buttons:
 		var contract: Dictionary = Simulation.CONTRACTS[i]
 		var btn: Button = contract_buttons[i]
 		var active: bool = sim.contracts.has(i)
-		btn.text = "%s  %s\n%d RPS  /  $%d daily" % [contract.name, "[ACTIVE]" if active else ("[REP %d]" % contract.rep if sim.reputation < contract.rep else "[SIGN]"), contract.demand, contract.income]
+		btn.text = "%s  %s\n%d RPS  /  $%d daily" % [t(contract.name), "[ACTIVE]" if active else ("[REP %d]" % contract.rep if sim.reputation < contract.rep else "[SIGN]"), contract.demand, contract.income]
 		btn.disabled = i == 0 or (not active and sim.reputation < float(contract.rep))
 		btn.modulate = Color("#bcf5d5") if active else Color.WHITE
-	utility_status.text = "Power %.1f / %.1f kW  |  Cooling %.1f / %.1f kW  |  %.1f °C  |  %d cables" % [sim.power_draw()/1000.0,sim.power_supply()/1000.0,sim.heat_output()/1000.0,sim.cooling_supply()/1000.0,sim.temperature(),sim.links.size()]
+	utility_status.text = t("Power %.1f / %.1f kW  |  Cooling %.1f / %.1f kW  |  %.1f °C  |  %d cables") % [sim.power_draw()/1000.0,sim.power_supply()/1000.0,sim.heat_output()/1000.0,sim.cooling_supply()/1000.0,sim.temperature(),sim.links.size()]
 	utility_status.add_theme_color_override("font_color", RED if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else GREEN)
 	load_bar.value = minf(100.0, sim.traffic / maxf(1.0, sim.capacity()) * 100.0)
-	status.text = "Capacity %d RPS  |  Upkeep $%d/day  |  Incident: %s" % [roundi(sim.capacity()), sim.upkeep(), sim.incident]
+	status.text = t("Capacity %d RPS  |  Upkeep $%d/day  |  Incident: %s") % [roundi(sim.capacity()), sim.upkeep(), t(sim.incident)]
 	if sim.cash < 0:
 		status.text = "INSOLVENT  /  Start a new company or load a save."
 	status.add_theme_color_override("font_color", RED if sim.incident != "None" or sim.cash < 0 else INK)
 	log_view.text = "\n".join(PackedStringArray(sim.logs))
-	build_hint.text = map_view.message
+	build_hint.text = t(map_view.message)
 	expand_button.disabled = sim.cash < Simulation.EXPANSION_COST or sim.grid_size >= Simulation.MAX_GRID
 	map_view.queue_redraw()
 
@@ -543,12 +584,12 @@ func show_title() -> void:
 	split.add_child(center)
 	var menu := panel_box(center)
 	menu.custom_minimum_size = Vector2(470, 0)
-	menu.add_theme_constant_override("separation", 12)
+	menu.add_theme_constant_override("separation", 7)
 	var art := TextureRect.new()
 	art.texture = MASCOT
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size = Vector2(250, 185)
+	art.custom_minimum_size = Vector2(250, 138)
 	menu.add_child(art)
 	var heading := label("DATA CENTER TYCOON", 36, BLUE)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -559,8 +600,19 @@ func show_title() -> void:
 	menu.add_child(action("Continue current company", close_title))
 	menu.add_child(action("New company", func(): new_game(); close_title()))
 	var load_btn := action("Load saved company", func(): load_game(); close_title())
-	load_btn.disabled = not FileAccess.file_exists(SAVE_PATH)
+	load_btn.disabled = not SaveService.has_save(SAVE_PATH)
 	menu.add_child(load_btn)
+	var auto_load := action("Load autosave",func(): load_from(AUTO_PATH); close_title())
+	auto_load.disabled = not SaveService.has_save(AUTO_PATH)
+	menu.add_child(auto_load)
+	var languages := OptionButton.new()
+	for name_text in ["English","한국어","日本語","简体中文"]:
+		languages.add_item(name_text)
+	languages.select(L10N.LANGS.find(locale))
+	languages.item_selected.connect(func(index: int): change_locale(L10N.LANGS[index]))
+	menu.add_child(languages)
+	auto_setting = action("",func(): autosave = not autosave; write_settings(); refresh_audio_buttons())
+	menu.add_child(auto_setting)
 	var toggles := HBoxContainer.new()
 	menu.add_child(toggles)
 	music_button = action("", func(): audio.toggle_music(); refresh_audio_buttons())
@@ -571,13 +623,15 @@ func show_title() -> void:
 	toggles.add_child(effects_button)
 	refresh_audio_buttons()
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v0.8  /  Studio & Staff", 12, MUTED)
+	var version := label("v0.9  /  Growth & Release", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
 func refresh_audio_buttons() -> void:
-	music_button.text = "Music: ON" if audio.music_enabled else "Music: OFF"
-	effects_button.text = "Effects: ON" if audio.effects_enabled else "Effects: OFF"
+	music_button.text = t("Music: ON" if audio.music_enabled else "Music: OFF")
+	effects_button.text = t("Effects: ON" if audio.effects_enabled else "Effects: OFF")
+	if is_instance_valid(auto_setting):
+		auto_setting.text = t("Autosave: ON" if autosave else "Autosave: OFF")
 
 func close_title() -> void:
 	if is_instance_valid(title_layer):
@@ -627,15 +681,15 @@ func select_sidebar(show_soc: bool) -> void:
 func refresh_soc() -> void:
 	if not is_instance_valid(soc_status):
 		return
-	soc_status.text = "%s | Threat %d/5\nDetection %d%% | %d infected\n%d isolated | %d days remaining" % [sim.incident,sim.cyber_stage,sim.detection_score(),sim.infected.size(),sim.isolated.size(),sim.incident_days]
+	soc_status.text = t("%s | Threat %d/5\nDetection %d%% | %d infected\n%d isolated | %d days remaining") % [t(sim.incident),sim.cyber_stage,sim.detection_score(),sim.infected.size(),sim.isolated.size(),sim.incident_days]
 	soc_status.add_theme_color_override("font_color", RED if sim.cyber_active() or not sim.infected.is_empty() else GREEN)
 	soc_meter.value = sim.cyber_stage
-	soc_tab.text = "SOC !" if sim.cyber_active() or not sim.infected.is_empty() else "SOC"
+	soc_tab.text = t("SOC") + (" !" if sim.cyber_active() or not sim.infected.is_empty() else "")
 	soc_tab.modulate = Color("#ffc4b9") if sim.cyber_active() else Color.WHITE
 	var names := {"mitigate":"Mitigate traffic","contain":"Contain threat","restore":"Restore devices"}
 	for key in response_buttons:
 		var btn: Button = response_buttons[key]
-		btn.text = "%s  $%d" % [names[key],sim.response_cost(key)]
+		btn.text = "%s  $%d" % [t(names[key]),sim.response_cost(key)]
 		btn.disabled = not sim.can_respond(key)
 	research_button.text = "Research L%d  $%d" % [sim.research_level+1,sim.research_cost()] if sim.research_level<3 else "Research maxed"
 	research_button.disabled = sim.research_level>=3 or sim.cash<sim.research_cost()
@@ -646,6 +700,8 @@ func open_sidebar(key: String) -> void:
 	soc_panel.visible = key == "SOC"
 	staff_panel.visible = key == "Team"
 	tech_panel.visible = key == "Lab"
+	goals_panel.visible = key == "Goals"
+	rooms_panel.visible = key == "Rooms"
 	for tab in sidebar_tabs:
 		sidebar_tabs[tab].modulate = Color("#b8d8ff") if tab==key else Color.WHITE
 	if sim.cyber_active():
@@ -671,10 +727,10 @@ func setup_staff(parent: VBoxContainer) -> void:
 func refresh_staff() -> void:
 	if not is_instance_valid(staff_summary):
 		return
-	staff_summary.text = "%d / %d crew  |  Payroll $%d/day\nFacility wear %.1f%%" % [sim.staff.size(),Simulation.MAX_STAFF,sim.payroll(),sim.wear]
+	staff_summary.text = t("%d / %d crew  |  Payroll $%d/day\nFacility wear %.1f%%") % [sim.staff.size(),Simulation.MAX_STAFF,sim.payroll(),sim.wear]
 	hire_button.disabled = sim.cash<600 or sim.staff.size()>=Simulation.MAX_STAFF
 	repair_button.disabled = sim.cash<250 or sim.wear<=0.0
-	auto_button.text = "Auto response: ON" if sim.automation else "Auto response: OFF"
+	auto_button.text = t("Auto response: ON" if sim.automation else "Auto response: OFF")
 	auto_button.modulate = Color("#b9e9d8") if sim.automation else Color.WHITE
 	for child in staff_list.get_children():
 		staff_list.remove_child(child)
@@ -695,10 +751,16 @@ func refresh_staff() -> void:
 		var role := OptionButton.new()
 		role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for value in Simulation.ROLES:
-			role.add_item(value)
+			role.add_item(t(value))
 		role.select(Simulation.ROLES.find(worker.role))
 		role.item_selected.connect(func(index: int): sim.assign_staff(id,Simulation.ROLES[index]); refresh.call_deferred())
-		row.add_child(role)
+		for state in ["normal","hover","pressed","disabled","focus"]:
+				if hire_button.has_theme_stylebox_override(state):
+					role.add_theme_stylebox_override(state,hire_button.get_theme_stylebox(state))
+			role.add_theme_color_override("font_color",INK)
+			role.add_theme_color_override("font_hover_color",INK)
+			role.add_theme_color_override("font_pressed_color",INK)
+			row.add_child(role)
 		row.add_child(label("$%d/d" % (70+int(worker.skill)*25),12,MUTED))
 
 func setup_tech(parent: VBoxContainer) -> void:
@@ -722,10 +784,132 @@ func setup_tech(parent: VBoxContainer) -> void:
 func refresh_tech() -> void:
 	if not is_instance_valid(tech_status):
 		return
-	tech_status.text = "Research skill: %d\n%s" % [sim.staff_skill("Research"),"No active project" if sim.research_job.is_empty() else "%s  %d/%d" % [sim.research_job.capitalize(),sim.research_progress,3+int(sim.tech[sim.research_job])*2]]
+	tech_status.text = t("Research skill: %d") % sim.staff_skill("Research") + "\n" + (t("No active project") if sim.research_job.is_empty() else "%s  %d/%d" % [t(sim.research_job.capitalize()),sim.research_progress,3+int(sim.tech[sim.research_job])*2])
 	var descriptions := {"compute":"+20% compute / level","efficiency":"-8% power / level","cooling":"+15% cooling / level"}
 	for key in tech_buttons:
 		var button: Button = tech_buttons[key]
 		var level: int = sim.tech[key]
-		button.text = "%s  L%d  %s\n%s" % [key.capitalize(),level,"MAX" if level==3 else "$%d" % sim.tech_cost(key),descriptions[key]]
+		button.text = "%s  L%d  %s\n%s" % [t(key.capitalize()),level,"MAX" if level==3 else "$%d" % sim.tech_cost(key),t(descriptions[key])]
 		button.disabled = level>=3 or sim.cash<sim.tech_cost(key) or not sim.research_job.is_empty() or sim.staff_skill("Research")==0
+
+func t(value: String) -> String:
+	return L10N.phrase(value,locale)
+
+func read_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH)==OK:
+		locale = str(config.get_value("game","locale","en"))
+		autosave = bool(config.get_value("game","autosave",true))
+	if not locale in L10N.LANGS:
+		locale = "en"
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--locale=") and argument.trim_prefix("--locale=") in L10N.LANGS:
+			locale = argument.trim_prefix("--locale=")
+
+func write_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("game","locale",locale)
+	config.set_value("game","autosave",autosave)
+	if config.save(SETTINGS_PATH)!=OK:
+		push_warning("Settings save failed.")
+
+func apply_font() -> void:
+	if locale=="en":
+		game_theme.default_font = font_regular
+	else:
+		var font := SystemFont.new()
+		font.font_names = PackedStringArray(["Noto Sans CJK KR" if locale=="ko" else ("Noto Sans CJK JP" if locale=="ja" else "Noto Sans CJK SC"),"Malgun Gothic","Yu Gothic","Microsoft YaHei","Arial Unicode MS"])
+		game_theme.default_font = font
+
+func change_locale(value: String) -> void:
+	if not value in L10N.LANGS:
+		return
+	locale = value
+	apply_font()
+	write_settings()
+	retranslate(self)
+	refresh()
+	if is_instance_valid(title_layer):
+		refresh_audio_buttons()
+
+func retranslate(node: Node) -> void:
+	if node.has_meta("l10n") and (node is Label or node is Button):
+		node.text = t(str(node.get_meta("l10n")))
+	for child in node.get_children():
+		retranslate(child)
+
+func setup_goals(parent: VBoxContainer) -> void:
+	goals_panel = VBoxContainer.new()
+	parent.add_child(goals_panel)
+	goals_panel.add_child(label("Tutorial",20,BLUE))
+	tutorial_label = label("",14,INK)
+	tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goals_panel.add_child(tutorial_label)
+	tutorial_button = action("",func(): 
+		if sim.tutorial_skipped or sim.tutorial_step>=Simulation.TUTORIAL.size():
+			sim.tutorial_skipped = false
+			sim.tutorial_step = 0
+		else:
+			sim.tutorial_skipped = true
+		refresh())
+	goals_panel.add_child(tutorial_button)
+	goals_panel.add_child(label("Growth missions",20,BLUE))
+	for i in range(Simulation.MISSIONS.size()):
+		var index: int = i
+		var item: Dictionary = Simulation.MISSIONS[i]
+		var card := panel_box(goals_panel)
+		card.add_child(label(item.title,15,BLUE))
+		var detail := label(item.goal,12,MUTED)
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(detail)
+		var button := action("",func(): sim.claim_mission(index); refresh())
+		card.add_child(button)
+		mission_buttons[i] = button
+	goals_panel.hide()
+
+func refresh_goals() -> void:
+	if not is_instance_valid(tutorial_label):
+		return
+	var done: bool = sim.tutorial_step>=Simulation.TUTORIAL.size()
+	var message: String = t("Tutorial complete!") if done else "%d/%d · %s" % [sim.tutorial_step+1,Simulation.TUTORIAL.size(),t(Simulation.TUTORIAL[sim.tutorial_step])]
+	tutorial_label.text = message
+	tutorial_button.text = t("Replay" if done or sim.tutorial_skipped else "Skip")
+	tutorial_banner.visible = not done and not sim.tutorial_skipped
+	tutorial_banner.text = t("Tutorial") + "  " + message
+	for index in mission_buttons:
+		var button: Button = mission_buttons[index]
+		var claimed: bool = index in sim.claimed_missions
+		var ready: bool = sim.mission_ready(index)
+		button.text = "%s  $%d" % [t("Claimed" if claimed else ("Claim" if ready else "In progress")),Simulation.MISSIONS[index].reward]
+		button.disabled = claimed or not ready
+		button.modulate = Color("#a8e1c5") if ready and not claimed else Color.WHITE
+
+func setup_rooms(parent: VBoxContainer) -> void:
+	rooms_panel = VBoxContainer.new()
+	parent.add_child(rooms_panel)
+	rooms_panel.add_child(label("Room planning",20,BLUE))
+	var note := label("Three empty tiles in a zone grant a staff bonus. Click a room type, then paint tiles.",13,MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rooms_panel.add_child(note)
+	for zone in Simulation.ZONES:
+		var key: String = zone
+		var button := action("",func(): map_view.select_zone(key); refresh())
+		rooms_panel.add_child(button)
+		zone_buttons[key] = button
+	room_status = label("",13,INK)
+	room_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rooms_panel.add_child(room_status)
+	rooms_panel.hide()
+
+func refresh_rooms() -> void:
+	if not is_instance_valid(room_status):
+		return
+	for zone in zone_buttons:
+		var count := 0
+		for id in sim.zones:
+			if sim.zones[id]==zone and not sim.layout.has(id):
+				count += 1
+		var button: Button = zone_buttons[zone]
+		button.text = t(zone) + ("  %d" % count if zone!="Server" else "")
+		button.modulate = Color("#b7dcef") if map_view.zone_mode==zone else Color.WHITE
+	room_status.text = "%s +%d | %s +%d | %s +%d" % [t("Operations"),sim.zone_bonus("Operations"),t("Security"),sim.zone_bonus("Security"),t("Research"),sim.zone_bonus("Research")]
