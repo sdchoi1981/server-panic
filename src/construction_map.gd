@@ -1,6 +1,7 @@
 extends Control
 
 signal changed
+signal built
 var model
 var phase: float = 0.0
 var last_layout_hash: int = 0
@@ -80,8 +81,8 @@ func cancel_selection() -> void:
 
 func tile_size() -> Vector2:
 	var n: float = float(model.grid_size)
-	var half_width := minf((size.x - 66.0) / (2.0 * n), (size.y - 30.0) / (n + 1.9)) * zoom
-	return Vector2(maxf(12.0, half_width), maxf(6.0, half_width * 0.5))
+	var half_width := minf((size.x - 86.0) / (2.0 * n), (size.y - 26.0) / (n * 0.78 + 1.55)) * zoom
+	return Vector2(maxf(12.0, half_width), maxf(4.68, half_width * 0.39))
 
 func origin() -> Vector2:
 	var tile := tile_size()
@@ -127,6 +128,7 @@ func _gui_input(event: InputEvent) -> void:
 					if model.buy_at(selected, cell):
 						message = "Installed! Place another or right-click to cancel."
 						show_effect(cell, "BUILT!", Color("#12875b"))
+						built.emit()
 					else:
 						message = "Cannot build: occupied, insufficient funds, or equipment limit."
 				elif occupied:
@@ -142,7 +144,7 @@ func tile_points(x: int, y: int) -> PackedVector2Array:
 	return PackedVector2Array([project_cell(x,y), project_cell(x+1,y), project_cell(x+1,y+1), project_cell(x,y+1)])
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#b4e0db"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#9ed6c2"))
 	for y in range(15, int(size.y), 30):
 		for x in range(15, int(size.x), 30):
 			draw_circle(Vector2(x,y), 1.2, Color("#f1fffa60"))
@@ -155,11 +157,13 @@ func _draw() -> void:
 	for i in range(n):
 		for j in range(n):
 			var points := tile_points(i,j)
-			var color := Color("#f0f3f7") if (i+j)%2 == 0 else Color("#dfe9ef")
+			var color := Color("#fff9eb") if (i+j)%2 == 0 else Color("#e6edf0")
 			draw_colored_polygon(points, color)
 			var outline := points.duplicate()
 			outline.append(points[0])
-			draw_polyline(outline, Color("#b1cbd3"), 1.0, true)
+			draw_polyline(outline, Color("#bdced1"), 1.0, true)
+			if i == n-1 or j == n-1:
+				draw_line(points[1], points[2], Color("#e2b76180"), 1.5, true)
 			var cell := Vector2i(i,j)
 			if cell == hover or cell == source:
 				var available: bool = not model.layout.has(model.cell_id(cell))
@@ -207,9 +211,11 @@ func _draw() -> void:
 			var pos := a.lerp(b, progress-step)
 			if floori(pos.x+pos.y+0.5) == depth:
 				draw_staff(project_cell(pos.x+0.5,pos.y+0.5), tile, route_index)
+	draw_desk(project_cell(float(n)+0.32,float(n)-0.95),tile)
+	draw_sleeping_cat(project_cell(float(n)-0.5,float(n)+0.26),tile.x)
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
 		var p := project_cell(hover.x+0.5,hover.y+0.5)
-		var ghost_size := tile.x*1.75
+		var ghost_size := tile.x*1.95
 		var ghost := equipment_art(selected)
 		draw_texture_rect(ghost,Rect2(p-Vector2(ghost_size*0.5,ghost_size*0.82),Vector2.ONE*ghost_size),false,Color("#ffffff80"))
 	for effect in floating_effects:
@@ -228,7 +234,7 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 	if key == "security":
 		draw_staff(p, tile, 2)
 		return
-	var side := tile.x*1.8
+	var side := tile.x*1.95
 	var target := Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side)
 	var idx: int = maxi(0, ART_KEYS.find(key))
 	var region := Rect2((idx % 4)*128,floori(idx/4.0)*128,128,128)
@@ -249,7 +255,7 @@ func draw_room(n: int, tile: Vector2) -> void:
 	poly([d+Vector2(0,8),c+Vector2(0,8),b+Vector2(0,8),a+Vector2(0,8)],Color("#54889435"))
 	poly([d,c,c+thickness,d+thickness],Color("#8eb3c6"))
 	poly([c,b,b+thickness,c+thickness],Color("#76a1b7"))
-	var h := Vector2(0,-tile.x*0.85)
+	var h := Vector2(0,-tile.x*0.87)
 	poly([a,d,d+h,a+h],Color("#c7dceb"))
 	poly([a,b,b+h,a+h],Color("#e1edf6"))
 	draw_line(a+h,d+h,Color("#ffffff"),3.0,true)
@@ -262,9 +268,20 @@ func draw_room(n: int, tile: Vector2) -> void:
 		poly([win_a,win_b,win_b-h*0.48,win_a-h*0.48],Color("#86c9e4"))
 		draw_line(win_a,win_b,Color("#f8ffff"),2.0,true)
 		draw_line(project_cell(0,i)+h,project_cell(0,i),Color("#a7c1d2"),1.0,true)
+		var wall_left := project_cell(0,i)
+		var wall_right := project_cell(0,i+1)
+		if i == 1:
+			draw_door(wall_left,wall_right,h)
+		elif i == n-2:
+			draw_wall_monitor(wall_left,wall_right,h)
+		else:
+			draw_wall_light(wall_left,wall_right,h)
+		if i == n-1:
+			draw_wall_cooler(l,rr,h)
 	# Decorative plants outside the build grid; never occupy a build tile.
 	draw_plant(project_cell(-0.32,n-0.15),tile.x)
 	draw_plant(project_cell(n-0.15,-0.32),tile.x)
+	draw_plant(project_cell(-0.30,0.8),tile.x)
 
 func draw_plant(p: Vector2, scale_value: float) -> void:
 	var r := scale_value*0.19
@@ -298,7 +315,7 @@ func update_staff_routes(n: int) -> void:
 		staff_routes.pop_back()
 
 func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
-	var u := tile.x*0.28
+	var u := tile.x*0.34
 	var bob := sin(phase*9.0+idx)*u*0.08
 	var stride := sin(phase*8.0+idx)*u*0.12
 	var q := p+Vector2(0,bob)
@@ -329,3 +346,76 @@ func draw_warning(p: Vector2, scale_value: float) -> void:
 	draw_circle(q,r,Color("#ed6979"))
 	draw_line(q+Vector2(0,-r*0.48),q+Vector2(0,r*0.08),Color.WHITE,maxf(2.0,r*0.19),true)
 	draw_circle(q+Vector2(0,r*0.44),r*0.11,Color.WHITE)
+
+func draw_door(a: Vector2, b: Vector2, h: Vector2) -> void:
+	var l := a.lerp(b,0.12)
+	var r := a.lerp(b,0.88)
+	var top := h*0.85
+	poly([l,r,r+top,l+top],Color("#6d8fa9"))
+	poly([l.lerp(r,0.07)+top*0.08,l.lerp(r,0.93)+top*0.08,l.lerp(r,0.93)+top*0.92,l.lerp(r,0.07)+top*0.92],Color("#9dbbce"))
+	var mid := l.lerp(r,0.5)
+	draw_line(mid,mid+top,Color("#577c93"),2.0,true)
+	draw_line(mid-Vector2(4,0)+top*0.38,mid-Vector2(4,0)+top*0.55,Color("#ffcf67"),3.0,true)
+	draw_line(mid+Vector2(4,0)+top*0.38,mid+Vector2(4,0)+top*0.55,Color("#ffcf67"),3.0,true)
+
+func draw_wall_light(a: Vector2, b: Vector2, h: Vector2) -> void:
+	var l := a.lerp(b,0.27)+h*0.7
+	var r := a.lerp(b,0.73)+h*0.7
+	draw_line(l,r,Color("#f5d58c60"),7.0,true)
+	draw_line(l,r,Color("#fff7cd"),3.0,true)
+
+func draw_wall_monitor(a: Vector2, b: Vector2, h: Vector2) -> void:
+	var l := a.lerp(b,0.12)
+	var r := a.lerp(b,0.88)
+	poly([l+h*0.26,r+h*0.26,r+h*0.82,l+h*0.82],Color("#49768d"))
+	poly([l+h*0.32,r+h*0.32,r+h*0.75,l+h*0.75],Color("#254f69"))
+	var line := PackedVector2Array()
+	for i in range(6):
+		var t := float(i)/5.0
+		line.append(l.lerp(r,t)+h*(0.45+0.12*sin(i*1.7+phase*0.5)))
+	draw_polyline(line,Color("#7ff3bc"),2.0,true)
+
+func draw_wall_cooler(a: Vector2, b: Vector2, h: Vector2) -> void:
+	var l := a.lerp(b,0.15)
+	var r := a.lerp(b,0.85)
+	poly([l+h*0.18,r+h*0.18,r+h*0.78,l+h*0.78],Color("#819bad"))
+	poly([l+h*0.25,r+h*0.25,r+h*0.85,l+h*0.85],Color("#f2f7f9"))
+	var center := l.lerp(r,0.5)+h*0.55
+	var radius := h.length()*0.2
+	draw_circle(center,radius,Color("#9ab4c1"))
+	draw_circle(center,radius*0.8,Color("#456b80"))
+	for i in range(4):
+		var angle := phase*2.0+i*TAU/4.0
+		var tip := center+Vector2(cos(angle),sin(angle))*radius*0.7
+		draw_line(center,tip,Color("#c6e2e8"),maxf(2.0,radius*0.25),true)
+	draw_circle(center,radius*0.18,Color("#e3f4f7"))
+
+func draw_desk(p: Vector2, tile: Vector2) -> void:
+	var w := tile.x*0.54
+	var d := tile.y*0.5
+	var z := Vector2(0,-tile.x*0.29)
+	var a := p+Vector2(0,-d)
+	var b := p+Vector2(w,0)
+	var c := p+Vector2(0,d)
+	var e := p+Vector2(-w,0)
+	poly([e+z,c+z,c,e],Color("#8ba7b3"))
+	poly([c+z,b+z,b,c],Color("#668996"))
+	poly([a+z,b+z,c+z,e+z],Color("#fff3d5"))
+	var screen := p+z+Vector2(-w*0.18,-d*0.9)
+	draw_rect(Rect2(screen-Vector2(w*0.42,w*0.49),Vector2(w*0.84,w*0.55)),Color("#31556b"))
+	draw_rect(Rect2(screen-Vector2(w*0.34,w*0.42),Vector2(w*0.68,w*0.40)),Color("#75cdd2"))
+	draw_line(screen,screen+Vector2(0,w*0.12),Color("#486a7d"),3.0,true)
+
+func draw_sleeping_cat(p: Vector2, scale_value: float) -> void:
+	var r := scale_value*0.19
+	draw_circle(p,r*0.85,Color("#557f7130"))
+	draw_circle(p-Vector2(0,r*0.2),r,Color("#fff5de"))
+	var q := p-Vector2(r*0.53,r*0.64)
+	draw_circle(q,r*0.58,Color("#fffaf1"))
+	poly([q+Vector2(-r*0.45,-r*0.2),q+Vector2(-r*0.45,-r*0.8),q+Vector2(0,-r*0.45)],Color("#f4c5b6"))
+	poly([q+Vector2(r*0.45,-r*0.2),q+Vector2(r*0.45,-r*0.8),q+Vector2(0,-r*0.45)],Color("#f4c5b6"))
+	draw_arc(q+Vector2(-r*0.22,0),r*0.13,0.1,3.0,8,Color("#5d6b78"),1.4,true)
+	draw_arc(q+Vector2(r*0.22,0),r*0.13,0.1,3.0,8,Color("#5d6b78"),1.4,true)
+	draw_arc(p+Vector2(r*0.3,-r*0.25),r*0.52,-0.2,2.7,14,Color("#e4c7a9"),maxf(2.0,r*0.22),true)
+	var font := ThemeDB.fallback_font
+	draw_string(font,q+Vector2(0,-r*(1.1+sin(phase*2.0)*0.2)),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#548c95"))
