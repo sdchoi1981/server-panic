@@ -11,6 +11,9 @@ var scenario_event_started: bool = false
 var scenario_event_days_ok: int = 0
 var scenario_completed_day: int = 0
 var scenario_failure: String = ""
+var campaign_revision: int = 2
+var campaign_business_streak: int = 0
+var campaign_ai_streak: int = 0
 
 const EQUIPMENT = {
 	"server": {"name": "Compute rack", "cost": 1500, "upkeep": 75, "max": 16},
@@ -911,13 +914,14 @@ func tick() -> void:
 		cyber_stage = 0
 		response_guard = 0
 	update_victory()
+	update_campaign_business()
 	update_scenario()
 	polish.tick(self)
 	if cash < 0:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(), "scenario_id":scenario_id, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
+	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(), "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
 
 func restore(data: Dictionary) -> bool:
 	if not int(data.get("version",0)) in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
@@ -1088,6 +1092,9 @@ func restore(data: Dictionary) -> bool:
 			if layout.has(id) and layout[id]!="security" and int(saved_rotations[id])==1:
 				rotations[id] = 1
 	scenario_id = str(data.get("scenario_id",""))
+	campaign_revision = clampi(int(data.get("campaign_revision",1)),1,2)
+	campaign_business_streak = clampi(int(data.get("campaign_business_streak",0)),0,day)
+	campaign_ai_streak = clampi(int(data.get("campaign_ai_streak",0)),0,day)
 	if ScenarioCatalog.find(scenario_id).is_empty():
 		scenario_id = ""
 	scenario_state = str(data.get("scenario_state","active")) if not scenario_id.is_empty() else "active"
@@ -1116,6 +1123,9 @@ func start_scenario(id: String) -> bool:
 	if item.is_empty() or day!=1 or not scenario_id.is_empty():
 		return false
 	scenario_id = id
+	campaign_revision = 2
+	campaign_business_streak = 0
+	campaign_ai_streak = 0
 	scenario_state = "active"
 	scenario_event_started = false
 	scenario_event_days_ok = 0
@@ -1137,8 +1147,16 @@ func start_scenario(id: String) -> bool:
 
 func scenario_ready() -> bool:
 	var item: Dictionary = ScenarioCatalog.find(scenario_id)
-	if item.is_empty() or scenario_id=="endless" or day<int(item.min_day) or cash<0:
+	if item.is_empty() or scenario_id=="endless" or day<campaign_min_day(item) or cash<0:
 		return false
+	if campaign_revision>=2:
+		match scenario_id:
+			"c1": return grid_size>=6 and contracts.size()>=2 and network_capacity()>=1000 and staff_skill("Operations")>0 and stable_days>=3
+			"c2": return scenario_event_started and incident_days==0 and network_capacity()>=3400 and contracts.size()>=3 and stable_days>=4
+			"c3": return scenario_event_started and incident_days==0 and equipment.generator>=1 and equipment.ups>=1 and scenario_event_days_ok>=2 and stable_days>=3
+			"c4": return scenario_event_started and incident_days==0 and infected.is_empty() and isolated.is_empty() and equipment.backup>=1 and uptime>=95 and staff_skill("Security")>0 and has_room_kind("SOC")
+			"c5": return int(tech.compute)>=1 and int(tech.cooling)>=1 and network_capacity()>=2400 and int(online_counts().gpu)>=1 and equipment.liquid>=1 and has_room_kind("Office") and staff_skill("Research")>0 and campaign_ai_streak>=5
+			"c6": return victory_ready() and staff.size()>=3 and has_room_kind("SOC") and equipped_regions()>=2 and campaign_business_streak>=7
 	match scenario_id:
 		"c1": return grid_size>=6 and contracts.size()>=2 and network_capacity()>=1000 and uptime>=95
 		"c2": return scenario_event_started and incident_days==0 and network_capacity()>=1800 and contracts.size()>=3 and stable_days>=2
@@ -1173,6 +1191,14 @@ func incident_goal_impossible() -> bool:
 
 func scenario_progress(locale: String = "en") -> String:
 	var language = preload("res://src/localization.gd")
+	if campaign_revision>=2:
+		match scenario_id:
+			"c1": return language.phrase("%d clients · Ops skill %d · Stable %d/3",locale) % [contracts.size(),staff_skill("Operations"),stable_days]
+			"c2": return language.phrase("%d/3400 RPS · Stable %d/4",locale) % [roundi(network_capacity()),stable_days]
+			"c3": return language.phrase("Outage %d/2 · Stable %d/3",locale) % [scenario_event_days_ok,stable_days]
+			"c4": return language.phrase("Infected %d · Security %d · SOC %d/1",locale) % [infected.size(),staff_skill("Security"),1 if has_room_kind("SOC") else 0]
+			"c5": return language.phrase("Compute L%d · Cooling L%d · GPU %d · AI days %d/5",locale) % [int(tech.compute),int(tech.cooling),int(online_counts().gpu),campaign_ai_streak]
+			"c6": return language.phrase("Equipped regions %d/2 · Staff %d/3 · Cloud days %d/7",locale) % [equipped_regions(),staff.size(),campaign_business_streak]
 	match scenario_id:
 		"c1","budget": return language.phrase("%d/2 · %d RPS · %.1f%%",locale) % [contracts.size(),roundi(network_capacity()),uptime]
 		"c2","sla","c6": return language.phrase("%d clients · %d RPS · %d stable days",locale) % [contracts.size(),roundi(network_capacity()),stable_days]
@@ -1228,3 +1254,36 @@ static func valid_rng_parts(value) -> bool:
 
 static func rng_from_parts(value: Array) -> int:
 	return (int(value[0])<<32)|int(value[1])
+
+func campaign_min_day(item: Dictionary) -> int:
+	if campaign_revision==1:
+		return int({"c1":3,"c2":5,"c3":6,"c4":7,"c5":5,"c6":6}.get(scenario_id,item.min_day))
+	return int(item.min_day)
+
+func campaign_goal(item: Dictionary) -> String:
+	if campaign_revision==1:
+		return str({"c1":"Expand to 6×6, sign 2 clients, reach 1000 RPS and 95% uptime.","c2":"Reach 1800 RPS, 3 clients and 2 profitable stable days.","c3":"Install a generator and UPS; keep uptime at 90% for 2 outage days.","c4":"Recover all infected and isolated devices, keep a backup and reach 95% uptime.","c5":"Research compute and cooling to level 1 and reach 2400 RPS.","c6":"Reach 4 clients, 3200 RPS, 80 reputation and 5 profitable stable days."}.get(scenario_id,item.goal))
+	return str(item.goal)
+
+func has_room_kind(kind: String) -> bool:
+	for room in rooms:
+		if str(room.kind)==kind:
+			return true
+	return false
+
+func equipped_regions() -> int:
+	var total: int = 0
+	for region in enterprise.sites:
+		var layout_at_site: Dictionary = enterprise.site_layouts.get(region,{})
+		if "server" in layout_at_site.values():
+			total+=1
+	return total
+
+func update_campaign_business() -> void:
+	if scenario_state!="active":
+		return
+	var cloud_ok: bool = enterprise.last_revenue>enterprise.last_cost and enterprise.last_sla>=95.0 and enterprise.last_served>0
+	campaign_business_streak = campaign_business_streak+1 if cloud_ok else 0
+	var training: Dictionary = enterprise.service_results.get("training",{})
+	var ai_ok: bool = cloud_ok and float(training.get("sla",0.0))>=95.0 and int(training.get("served",0))>0 and int(training.get("revenue",0))>0 and int(online_counts().gpu)>0
+	campaign_ai_streak = campaign_ai_streak+1 if ai_ok else 0

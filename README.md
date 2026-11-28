@@ -52,3 +52,8 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 
 ## RC19.1 Gameplay Experience QA
 `--capture-playthrough` records the actual game viewport at deterministic scenario checkpoints, sharing the existing successful campaign action routes. Includes every campaign, challenge and disaster scenario, an unprepared blackout failure, endless days 30/100/365 and a separate sandbox build. Each PNG is paired with live model values in `build/playthrough/manifest.json`. Existing showroom screenshots are retained but distinguished from gameplay evidence. No release packaging or fabricated outcome.
+
+## RC19.2 Campaign Depth
+New campaigns require real operating outcomes: staff, stable days, GPU/liquid/office, paid AI workload, SOC, two equipped regional facilities and consecutive cloud profit. Legacy active campaigns retain revision 1 rules. New saved streaks and goal progress; incident-specific emergency lighting, infected rack particles and traffic pressure rings. Endless QA route uses earned cash for later expansion, workspaces, staffing and regional modules. Actual CI and human playtest still required.
+
+- Four opt-in sandbox/endless growth milestones reward actual campus staffing, regional modules, AI inference and long-term cloud profit. CI asserts AI and regional outcomes and late-game physical expansion in captured state.
