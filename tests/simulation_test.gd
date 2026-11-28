@@ -360,6 +360,43 @@ func _initialize() -> void:
 	old8.erase("rotations")
 	if not check(immersion_copy.restore(old8) and immersion_copy.rotations.is_empty(),"Legacy rotation defaults"):
 		return
+	var city = Simulation.new()
+	city.cash = 100000
+	city.expand()
+	city.rotate_at(Vector2i(0,0))
+	var old_cash: int = city.cash
+	var old_server_count: int = city.equipment.server
+	var old_links: int = city.links.size()
+	city.infected.append("0,0")
+	if not check(not city.sell_at(Vector2i(0,0)) and city.cash==old_cash,"Infected equipment cannot be sold"):
+		return
+	city.infected.clear()
+	city.isolated.append("0,0")
+	if not check(city.sale_value(Vector2i(0,0))==900 and city.sell_at(Vector2i(0,0)) and city.cash==old_cash+900 and city.equipment.server==old_server_count-1 and city.links.size()<old_links and city.rotation_at(Vector2i(0,0))==0 and not "0,0" in city.isolated,"Resale accounting and cleanup"):
+		return
+	if not check(not city.sell_at(Vector2i(0,0)) and city.cash==old_cash+900,"Cannot sell equipment twice"):
+		return
+	var city_copy = Simulation.new()
+	if not check(city_copy.restore(city.snapshot()) and city_copy.layout==city.layout and city_copy.equipment==city.equipment and city_copy.cash==city.cash and city_copy.links==city.links,"Resale persists in legacy schema"):
+		return
+	city.buy_at("server",Vector2i(0,0))
+	city.construct_room(Vector2i(2,3),Vector2i(3,4),"Office")
+	for i in range(8):
+		city.hire_staff()
+	city.assign_staff(2,"Research")
+	var navigator = preload("res://src/staff_navigation.gd").new()
+	navigator.sync(city)
+	if not check(navigator.agents.size()==8 and navigator.reservations_valid(city),"Unique worker spawns"):
+		return
+	var moved := false
+	for i in range(180):
+		navigator.advance(city,0.2)
+		if not check(navigator.reservations_valid(city),"No shared reserved tiles or crossing edges"):
+			return
+		for agent in navigator.agents:
+			moved = moved or agent.cell!=agent.home
+	if not check(moved,"At least one worker reached a different tile"):
+		return
 	var sound = CozyAudio.new()
 	var hum: AudioStreamWAV = sound.make_ambience()
 	if not check(hum.data.size()==176400 and hum.loop_end==88200 and hum.loop_mode==AudioStreamWAV.LOOP_FORWARD,"Ambient audio loop format"):
