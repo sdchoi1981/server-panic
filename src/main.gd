@@ -1,7 +1,7 @@
 extends Control
 
-const CITY_LOGO = preload("res://assets/art/rc4_logo.svg")
-const TOOLBAR_ART = preload("res://assets/art/rc2_toolbar.svg")
+const CITY_LOGO = preload("res://assets/art/pixel_logo.svg")
+const TOOLBAR_ART = preload("res://assets/art/pixel_toolbar.svg")
 const HistoryChart = preload("res://src/history_chart.gd")
 const Simulation = preload("res://src/simulation.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
@@ -13,12 +13,12 @@ const SaveService = preload("res://src/save_service.gd")
 const AUTO_PATH = "user://autosave.json"
 const SETTINGS_PATH = "user://settings.cfg"
 const SAVE_PATH = "user://server_panic_v1.json"
-const INK = Color("#f3f3df")
-const MUTED = Color("#a6c0bd")
-const GREEN = Color("#73dfb0")
+const INK = Color("#e8f1f5")
+const MUTED = Color("#9bb9cd")
+const GREEN = Color("#8df2a3")
 const RED = Color("#ff9294")
 const AMBER = Color("#e6aa38")
-const BLUE = Color("#a5ddca")
+const BLUE = Color("#83e5e9")
 var sim = Simulation.new()
 var running := false
 var speed := 1.0
@@ -104,9 +104,12 @@ var response_buttons: Dictionary = {}
 var research_button: Button
 var soc_tab: Button
 var shop_category: String = "Core"
+var shop_row: HBoxContainer
+var shop_toggle: Button
 const SHOP_GROUPS = {"Core":["server","database","cache","network","router","switch","balancer"],"Security":["firewall","ddos","backup","security","ids","ips","siem"],"Utilities":["ups","generator","cooler"]}
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	migrate_legacy_save()
 	read_settings()
 	chosen_slot = save_slot
@@ -124,7 +127,7 @@ func _ready() -> void:
 	if not effects_enabled:
 		audio.toggle_effects()
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("#102a34")
+	backdrop.color = Color("#0c1b2c")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
@@ -135,11 +138,11 @@ func _ready() -> void:
 	add_child(margin)
 	var root := VBoxContainer.new()
 	hud = root
-	root.add_theme_constant_override("separation", 6)
+	root.add_theme_constant_override("separation", 4)
 	margin.add_child(root)
 	var header_panel := panel_box(root)
 	var header_style := (header_panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	header_style.bg_color = Color("#193f49")
+	header_style.bg_color = Color("#122c40")
 	(header_panel.get_parent() as PanelContainer).add_theme_stylebox_override("panel",header_style)
 	var header := HBoxContainer.new()
 	header_panel.add_child(header)
@@ -147,7 +150,7 @@ func _ready() -> void:
 	mascot.texture = CITY_LOGO
 	mascot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mascot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mascot.custom_minimum_size = Vector2(124, 42)
+	mascot.custom_minimum_size = Vector2(164, 40)
 	header.add_child(mascot)
 	var brand_box := VBoxContainer.new()
 	brand_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -157,6 +160,7 @@ func _ready() -> void:
 	brand.add_theme_color_override("font_outline_color", Color("#14232f"))
 	brand.add_theme_constant_override("outline_size", 2)
 	brand_box.add_child(brand)
+	brand.hide()
 	
 	pause_button = action("START", toggle_running)
 	header.add_child(pause_button)
@@ -172,10 +176,18 @@ func _ready() -> void:
 	root.add_child(metrics)
 	for key in ["DAY", "CASH", "DAILY PROFIT", "TRAFFIC", "AVAILABILITY", "REPUTATION"]:
 		var panel := panel_box(metrics)
+		var metric_row := HBoxContainer.new()
+		panel.add_child(metric_row)
+		var metric_icon := TextureRect.new()
+		metric_icon.texture = toolbar_icon(8 if key=="DAILY PROFIT" or key=="CASH" else (6 if key=="TRAFFIC" else 9))
+		metric_icon.custom_minimum_size = Vector2(16,16)
+		metric_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		metric_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		metric_row.add_child(metric_icon)
 		var metric_title := label(key, 13, MUTED)
-		panel.add_child(metric_title)
+		metric_row.add_child(metric_title)
 		var accent := ColorRect.new()
-		accent.color = Color("#e6bd77") if key in ["CASH","DAILY PROFIT"] else Color("#659e99")
+		accent.color = Color("#f6c760") if key in ["CASH","DAILY PROFIT"] else Color("#469bb9")
 		accent.custom_minimum_size.y = 2
 		panel.add_child(accent)
 		var value := label("--", 25, INK)
@@ -201,7 +213,7 @@ func _ready() -> void:
 	map_row.add_theme_constant_override("separation",8)
 	middle.add_child(map_row)
 	var tools := VBoxContainer.new()
-	tools.custom_minimum_size.x = 124
+	tools.custom_minimum_size.x = 112
 	tools.add_theme_constant_override("separation",5)
 	map_row.add_child(tools)
 	tools.add_child(label("Build tools",15,BLUE))
@@ -264,11 +276,11 @@ func _ready() -> void:
 	middle.add_child(utility_status)
 	var side_scroll := ScrollContainer.new()
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side_scroll.custom_minimum_size.x = 318
+	side_scroll.custom_minimum_size.x = 300
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(side_scroll)
 	var right := panel_box(side_scroll)
-	right.custom_minimum_size.x = 280
+	right.custom_minimum_size.x = 272
 	var side_tabs := HBoxContainer.new()
 	right.add_child(side_tabs)
 	var second_tabs := HBoxContainer.new()
@@ -324,19 +336,23 @@ func _ready() -> void:
 		var name_key: String = category
 		shop_header.add_child(action(name_key,func(): select_shop(name_key)))
 	var shop := HBoxContainer.new()
-	shop.add_theme_constant_override("separation", 7)
+	shop_row = shop
+	shop.add_theme_constant_override("separation", 5)
+	shop_toggle = action("",func(): set_shop_visible(not shop_row.visible))
+	shop_header.add_child(shop_toggle)
 	build_panel.add_child(shop)
+	set_shop_visible(true)
 	for key in Simulation.EQUIPMENT:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(105, 106)
+		btn.custom_minimum_size = Vector2(100, 91)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 88)
+		btn.add_theme_constant_override("icon_max_width", 64)
 		btn.add_theme_font_size_override("font_size", 13)
 		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
 		shop.add_child(btn)
@@ -357,7 +373,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -375,15 +391,16 @@ func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#193640")
-	style.border_color = Color("#37605f")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(14)
+	style.bg_color = Color("#112638")
+	style.border_color = Color("#397b95")
+	style.set_border_width_all(2)
+	style.border_width_bottom = 4
+	style.set_corner_radius_all(0)
 	style.shadow_color = Color("#081d2470")
-	style.shadow_size = 7
+	style.shadow_size = 2
 	style.shadow_offset = Vector2(0, 3)
-	style.content_margin_left = 14
-	style.content_margin_right = 14
+	style.content_margin_left = 9
+	style.content_margin_right = 9
 	style.content_margin_top = 5
 	style.content_margin_bottom = 5
 	panel.add_theme_stylebox_override("panel", style)
@@ -398,18 +415,18 @@ func action(value: String, callback: Callable) -> Button:
 	btn.text = t(value)
 	if not value.is_empty():
 		btn.set_meta("l10n",value)
-	btn.custom_minimum_size = Vector2(64, 34)
+	btn.custom_minimum_size = Vector2(62, 32)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#397065") if state == "hover" else Color("#244b52")
+		style.bg_color = Color("#24566c") if state == "hover" else Color("#17354b")
 		if state == "pressed":
-			style.bg_color = Color("#518d76")
+			style.bg_color = Color("#2a6e79")
 		if state == "disabled":
-			style.bg_color = Color("#20393f")
-		style.border_color = Color("#4c7773")
+			style.bg_color = Color("#152635")
+		style.border_color = Color("#3e8aa1")
 		style.set_border_width_all(1)
 		style.border_width_bottom = 3
-		style.set_corner_radius_all(10)
+		style.set_corner_radius_all(0)
 		style.content_margin_left = 9
 		style.content_margin_right = 9
 		btn.add_theme_stylebox_override(state, style)
@@ -459,6 +476,7 @@ func toggle_speed() -> void:
 	refresh()
 
 func select_shop(category: String) -> void:
+	set_shop_visible(true)
 	shop_category = category
 	map_view.cancel_selection()
 	for key in buy_buttons:
@@ -518,6 +536,8 @@ func new_game() -> void:
 
 func refresh() -> void:
 	apply_audio()
+	if is_instance_valid(shop_toggle):
+		shop_toggle.text = t("Hide equipment" if shop_row.visible else "Show equipment")
 	refresh_inspector()
 	if is_instance_valid(exterior_button):
 		exterior_button.text = t("Interior" if map_view.exterior else "Exterior")
@@ -591,6 +611,8 @@ func capture_preview() -> void:
 	var exterior_capture := OS.get_cmdline_user_args().has("--capture-exterior")
 	var night_capture := OS.get_cmdline_user_args().has("--capture-night")
 	var market_capture := OS.get_cmdline_user_args().has("--capture-market")
+	var pixel_campus := OS.get_cmdline_user_args().has("--capture-pixel-campus")
+	var pixel_night := OS.get_cmdline_user_args().has("--capture-pixel-night")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -635,7 +657,7 @@ func capture_preview() -> void:
 		update_journal()
 		open_sidebar("Goals")
 		refresh()
-	if rooms_capture or stats_capture or immersion_capture or exterior_capture or night_capture:
+	if rooms_capture or stats_capture or immersion_capture or exterior_capture or night_capture or pixel_campus or pixel_night:
 		populate_campus(sim)
 		build_demo_rooms(sim)
 		if stats_capture:
@@ -649,9 +671,14 @@ func capture_preview() -> void:
 					sim.rotate_at(cell)
 			map_view.phase = 6.0
 		refresh()
-	if exterior_capture or night_capture:
-		map_view.exterior = exterior_capture
-		map_view.lighting_mode = 2 if night_capture else 1
+	if exterior_capture or night_capture or pixel_night:
+		map_view.exterior = exterior_capture or pixel_night
+		map_view.lighting_mode = 2 if night_capture or pixel_night else 1
+		refresh()
+	if pixel_campus or pixel_night:
+		set_shop_visible(false)
+		map_view.zoom = 1.05
+		open_sidebar("Goals" if pixel_campus else "Stats")
 		refresh()
 	if market_capture:
 		inspect_equipment(Vector2i(0,0))
@@ -693,6 +720,10 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-Night.png"
 	elif market_capture:
 		filename = "DataCenterTycoon-Market.png"
+	elif pixel_campus:
+		filename = "DataCenterTycoon-PixelCampus.png"
+	elif pixel_night:
+		filename = "DataCenterTycoon-PixelNight.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -712,7 +743,7 @@ func show_title() -> void:
 	apply_audio()
 	title_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
-	shade.color = Color("#102a34")
+	shade.color = Color("#0c1b2c")
 	title_layer.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var title_margin := MarginContainer.new()
@@ -754,6 +785,7 @@ func show_title() -> void:
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	split.add_child(center)
+	split.move_child(center,0)
 	var menu := panel_box(center)
 	menu.custom_minimum_size = Vector2(470, 0)
 	menu.add_theme_constant_override("separation", 5)
@@ -766,11 +798,15 @@ func show_title() -> void:
 	var heading := label("DATA CENTER TYCOON", 24, BLUE)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(heading)
+	heading.hide()
 	var sub := label("Build a tiny data center. Grow a big dream.", 17, MUTED)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(sub)
 	menu.add_child(action("Continue current company", close_title))
-	menu.add_child(action("New company", func(): new_game(); close_title()))
+	var start_button := action("New company", func(): new_game(); close_title())
+	start_button.add_theme_color_override("font_color",Color("#ffdb83"))
+	start_button.custom_minimum_size.y = 42
+	menu.add_child(start_button)
 	var difficulty_picker := OptionButton.new()
 	for mode in Simulation.DIFFICULTIES:
 		difficulty_picker.add_item(t(mode))
@@ -813,7 +849,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC4  /  City Campus", 12, MUTED)
+	var version := label("v1.0 RC5  /  Pixel Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1205,10 +1241,10 @@ func update_journal() -> void:
 func style_option(option: OptionButton) -> void:
 	for state in ["normal","hover","pressed","disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#345466") if state=="hover" else Color("#2b485a")
-		style.border_color = Color("#53768a")
+		style.bg_color = Color("#24566c") if state=="hover" else Color("#17354b")
+		style.border_color = Color("#397b95")
 		style.set_border_width_all(1)
-		style.set_corner_radius_all(7)
+		style.set_corner_radius_all(0)
 		style.content_margin_left = 10
 		style.content_margin_right = 10
 		option.add_theme_stylebox_override(state,style)
@@ -1342,7 +1378,8 @@ func refresh_analytics() -> void:
 func toolbar_icon(index: int) -> AtlasTexture:
 	var texture := AtlasTexture.new()
 	texture.atlas = TOOLBAR_ART
-	texture.region = Rect2(index*32,0,32,32)
+	texture.region = Rect2(index*16,0,16,16)
+	texture.filter_clip = true
 	return texture
 
 func tool_action(value: String,index: int,callback: Callable) -> Button:
@@ -1433,3 +1470,9 @@ func sell_inspected() -> void:
 		inspect_key = ""
 	sale_armed = false
 	refresh()
+
+func set_shop_visible(value: bool) -> void:
+	if not is_instance_valid(shop_row):
+		return
+	shop_row.visible = value
+	shop_toggle.text = t("Hide equipment" if value else "Show equipment")
