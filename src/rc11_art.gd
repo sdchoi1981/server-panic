@@ -7,6 +7,7 @@ const CELL = 128
 const EQUIPMENT = {"server":0,"database":1,"firewall":2,"network":3,"cooler":4,"ups":5,"generator":6,"backup":7}
 const FURNITURE = [9,8,10,10,11,9]
 static var cached: ImageTexture
+static var sprites: Dictionary = {}
 
 static func texture() -> ImageTexture:
 	if cached==null:
@@ -22,8 +23,11 @@ static func region(index: int) -> Rect2:
 	return Rect2((index%4)*CELL,floori(index/4.0)*CELL,CELL,CELL)
 
 static func sprite(index: int) -> AtlasTexture:
+	if sprites.has(index):
+		return sprites[index]
 	var result := AtlasTexture.new()
 	result.atlas = texture()
 	result.region = region(index)
 	result.filter_clip = true
+	sprites[index] = result
 	return result
