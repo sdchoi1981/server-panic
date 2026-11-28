@@ -23,7 +23,7 @@ func _initialize() -> void:
 		return
 	for key in Enterprise.DEVICES:
 		var tex: AtlasTexture = ConstructionMap.equipment_art(key)
-		if not check(tex.region.size==Vector2(128,128) and tex.atlas.get_size()==Vector2(512,512),"equipment atlas "+key):
+		if not check(tex.region.size==Vector2(200,200) and tex.atlas.get_size()==Vector2(1000,800),"equipment atlas "+key):
 			return
 	var poor = Simulation.new()
 	if not check(not poor.buy_region("Europe") and poor.cash==12000,"regional purchase funds"):

@@ -57,6 +57,8 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/commercial_quality_test.gd
       - name: Competitive customer market tests
         run: timeout 60 godot --headless --path . --script res://tests/customer_market_test.gd
+      - name: Dynamic economy tests
+        run: timeout 60 godot --headless --path . --script res://tests/market_economy_test.gd
       - name: Scene smoke test
         shell: bash
         run: |
@@ -192,6 +194,13 @@ jobs:
           assert market["03-revenue"]["market_net"] > 0
           assert market["04-settled"]["market_leases"] == 0
           assert market["04-settled"]["market_expired"] + market["04-settled"]["market_churn"] == 1
+          economy = {x["stage"]: x for x in rows if x["scenario"] == "market-economy"}
+          assert set(economy) == {"01-finance","02-loan","03-market-shift","04-repaid"}
+          assert economy["02-loan"]["debt"] == 5000
+          assert economy["03-market-shift"]["tariff"] == 1.65
+          assert economy["03-market-shift"]["loan_interest"] > 0
+          assert sum(economy["03-market-shift"]["rival_wins"]) == 1
+          assert economy["04-repaid"]["debt"] == 0
           for row in rows:
               assert row["campus_tier"] == (0 if row["grid"] < 7 else (1 if row["grid"] < 10 else 2))
               assert (folder / row["file"]).stat().st_size > 1000, row
