@@ -34,10 +34,18 @@ var log_panel: Control
 var music_button: Button
 var effects_button: Button
 var utility_status: Label
+var soc_panel: VBoxContainer
+var clients_panel: VBoxContainer
+var soc_status: Label
+var soc_meter: ProgressBar
+var response_buttons: Dictionary = {}
+var research_button: Button
+var soc_tab: Button
 var shop_category: String = "Core"
-const SHOP_GROUPS = {"Core":["server","database","cache","network","router","switch","balancer"],"Security":["firewall","ddos","backup","security"],"Utilities":["ups","generator","cooler"]}
+const SHOP_GROUPS = {"Core":["server","database","cache","network","router","switch","balancer"],"Security":["firewall","ddos","backup","security","ids","ips","siem"],"Utilities":["ups","generator","cooler"]}
 
 func _ready() -> void:
+	migrate_legacy_save()
 	var theme_data := Theme.new()
 	theme_data.default_font_size = 16
 	theme = theme_data
@@ -69,7 +77,7 @@ func _ready() -> void:
 	brand_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brand_box.add_theme_constant_override("separation", 0)
 	header.add_child(brand_box)
-	var brand := label("SERVER PANIC", 28, BLUE)
+	var brand := label("DATA CENTER TYCOON", 26, BLUE)
 	brand.add_theme_color_override("font_outline_color", Color.WHITE)
 	brand.add_theme_constant_override("outline_size", 5)
 	brand_box.add_child(brand)
@@ -105,6 +113,7 @@ func _ready() -> void:
 	tools.add_child(action("MOVE", func(): map_view.select_move()))
 	tools.add_child(action("CABLE", func(): map_view.select_wire()))
 	tools.add_child(action("HEAT", func(): map_view.heat_view = not map_view.heat_view))
+	tools.add_child(action("ISOLATE", func(): map_view.select_isolate()))
 	expand_button = action("EXPAND $3500", expand_room)
 	tools.add_child(expand_button)
 	tools.add_child(action("RESET VIEW", func(): map_view.reset_camera()))
@@ -136,16 +145,26 @@ func _ready() -> void:
 	body.add_child(side_scroll)
 	var right := panel_box(side_scroll)
 	right.custom_minimum_size.x = 245
-	right.add_child(label("Client contracts", 22, BLUE))
-	right.add_child(label("Grow reputation to unlock clients.", 13, MUTED))
+	var side_tabs := HBoxContainer.new()
+	right.add_child(side_tabs)
+	var clients_tab := action("Clients",func(): select_sidebar(false))
+	clients_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_tabs.add_child(clients_tab)
+	soc_tab = action("SOC",func(): select_sidebar(true))
+	soc_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_tabs.add_child(soc_tab)
+	clients_panel = VBoxContainer.new()
+	right.add_child(clients_panel)
+	clients_panel.add_child(label("Client contracts", 22, BLUE))
+	clients_panel.add_child(label("Grow reputation to unlock clients.", 13, MUTED))
 	for i in range(Simulation.CONTRACTS.size()):
 		var idx := i
 		var btn := action("", func(): contract_action(idx))
 		btn.custom_minimum_size.y = 40
-		right.add_child(btn)
+		clients_panel.add_child(btn)
 		contract_buttons[i] = btn
 	var advice := HBoxContainer.new()
-	right.add_child(advice)
+	clients_panel.add_child(advice)
 	var mini_cat := TextureRect.new()
 	mini_cat.texture = MASCOT
 	mini_cat.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -156,6 +175,7 @@ func _ready() -> void:
 	mascot_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mascot_tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	advice.add_child(mascot_tip)
+	setup_soc(right)
 	var build_panel := panel_box(root)
 	var shop_header := HBoxContainer.new()
 	build_panel.add_child(shop_header)
@@ -195,7 +215,7 @@ func _ready() -> void:
 	bottom.add_child(log_view)
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -268,6 +288,9 @@ func advance() -> void:
 	map_view.show_profit(sim.daily_profit)
 	if sim.incident != "None" and previous_incident != sim.incident:
 		audio.play_effect("alert")
+		if sim.cyber_active():
+			running = false
+			select_sidebar(true)
 	elif sim.daily_profit > 0:
 		audio.play_effect("profit")
 	if sim.cash < 0:
@@ -341,6 +364,7 @@ func new_game() -> void:
 	refresh()
 
 func refresh() -> void:
+	refresh_soc()
 	stats["DAY"].text = "%03d" % sim.day
 	stats["CASH"].text = "$%d" % sim.cash
 	stats["DAILY PROFIT"].text = "$%d" % sim.daily_profit
@@ -356,7 +380,7 @@ func refresh() -> void:
 	for key in buy_buttons:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var btn: Button = buy_buttons[key]
-		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer","router":"Router","switch":"Switch","balancer":"Balancer","ups":"UPS","generator":"Generator","cooler":"Cooler"}
+		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer","router":"Router","switch":"Switch","balancer":"Balancer","ups":"UPS","generator":"Generator","cooler":"Cooler","ids":"IDS","ips":"IPS","siem":"SIEM"}
 		btn.text = "%s ×%d\n$%d" % [short_names[key], sim.equipment[key], item.cost]
 		btn.disabled = not sim.can_buy(key) or not sim.valid_cell(sim.first_free())
 		btn.modulate = Color("#a5f5cc") if map_view.selected == key else Color.WHITE
@@ -383,7 +407,8 @@ func capture_preview() -> void:
 	var title_capture := OS.get_cmdline_user_args().has("--capture-title")
 	if title_capture:
 		show_title()
-	var showcase := OS.get_cmdline_user_args().has("--capture-showcase")
+	var ransomware := OS.get_cmdline_user_args().has("--capture-ransomware")
+	var showcase := OS.get_cmdline_user_args().has("--capture-showcase") or ransomware
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -396,9 +421,12 @@ func capture_preview() -> void:
 		sim.connect_at(Vector2i(2,2),Vector2i(0,2))
 		sim.connect_at(Vector2i(2,2),Vector2i(3,1))
 		sim.sign_contract(1)
-		sim.incident = "DDoS"
-		sim.incident_days = 2
+		sim.start_cyber("Ransomware" if ransomware else "DDoS",4)
 		sim.tick()
+		if ransomware and sim.infected.is_empty():
+			sim.infected.append("1,0")
+		select_sidebar(true)
+		select_shop("Security")
 		refresh()
 	await get_tree().create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
@@ -410,7 +438,7 @@ func capture_preview() -> void:
 	if preview == null or preview.is_empty():
 		get_tree().quit(1)
 		return
-	var filename := "ServerPanic-Title.png" if title_capture else ("ServerPanic-Showcase.png" if showcase else "ServerPanic-Preview.png")
+	var filename := "DataCenterTycoon-Title.png" if title_capture else ("DataCenterTycoon-Ransomware.png" if ransomware else ("DataCenterTycoon-Showcase.png" if showcase else "DataCenterTycoon-Preview.png"))
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -435,7 +463,7 @@ func show_title() -> void:
 	title_layer.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var menu := panel_box(center)
-	menu.custom_minimum_size = Vector2(460, 0)
+	menu.custom_minimum_size = Vector2(540, 0)
 	menu.add_theme_constant_override("separation", 12)
 	var art := TextureRect.new()
 	art.texture = MASCOT
@@ -443,7 +471,7 @@ func show_title() -> void:
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.custom_minimum_size = Vector2(250, 185)
 	menu.add_child(art)
-	var heading := label("SERVER PANIC", 48, BLUE)
+	var heading := label("DATA CENTER TYCOON", 40, BLUE)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(heading)
 	var sub := label("Build a tiny data center. Grow a big dream.", 17, MUTED)
@@ -464,7 +492,7 @@ func show_title() -> void:
 	toggles.add_child(effects_button)
 	refresh_audio_buttons()
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v0.6  /  Infrastructure", 12, MUTED)
+	var version := label("v0.7  /  Cyber Crisis", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -478,3 +506,58 @@ func close_title() -> void:
 		title_layer.queue_free()
 		title_layer = null
 		hud.show()
+
+func migrate_legacy_save() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		return
+	var current_dir := ProjectSettings.globalize_path("user://").trim_suffix("/")
+	var old_save := current_dir.get_base_dir().path_join("SERVER PANIC").path_join("server_panic_v1.json")
+	if FileAccess.file_exists(old_save):
+		var result := DirAccess.copy_absolute(old_save,ProjectSettings.globalize_path(SAVE_PATH))
+		if result != OK:
+			push_warning("Legacy save copy failed; original remains intact.")
+
+func setup_soc(parent: VBoxContainer) -> void:
+	soc_panel = VBoxContainer.new()
+	parent.add_child(soc_panel)
+	soc_panel.add_child(label("Security operations", 20, BLUE))
+	soc_status = label("",13,INK)
+	soc_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	soc_panel.add_child(soc_status)
+	soc_meter = ProgressBar.new()
+	soc_meter.max_value = 5
+	soc_meter.show_percentage = false
+	soc_meter.custom_minimum_size.y = 12
+	soc_panel.add_child(soc_meter)
+	for kind in ["mitigate","contain","restore"]:
+		var key: String = kind
+		var button := action("",func(): sim.respond(key); refresh())
+		response_buttons[key] = button
+		soc_panel.add_child(button)
+	soc_panel.add_child(action("Isolate device",func(): map_view.select_isolate()))
+	research_button = action("",func(): sim.research_defense(); refresh())
+	soc_panel.add_child(research_button)
+	var help := label("One paid response per day. Isolate infected devices, then restore. Research improves defense.",12,MUTED)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	soc_panel.add_child(help)
+	soc_panel.hide()
+
+func select_sidebar(show_soc: bool) -> void:
+	soc_panel.visible = show_soc
+	clients_panel.visible = not show_soc
+
+func refresh_soc() -> void:
+	if not is_instance_valid(soc_status):
+		return
+	soc_status.text = "%s | Threat %d/5\nDetection %d%% | %d infected\n%d isolated | %d days remaining" % [sim.incident,sim.cyber_stage,sim.detection_score(),sim.infected.size(),sim.isolated.size(),sim.incident_days]
+	soc_status.add_theme_color_override("font_color", RED if sim.cyber_active() or not sim.infected.is_empty() else GREEN)
+	soc_meter.value = sim.cyber_stage
+	soc_tab.text = "SOC !" if sim.cyber_active() or not sim.infected.is_empty() else "SOC"
+	soc_tab.modulate = Color("#ffc4b9") if sim.cyber_active() else Color.WHITE
+	var names := {"mitigate":"Mitigate traffic","contain":"Contain threat","restore":"Restore devices"}
+	for key in response_buttons:
+		var btn: Button = response_buttons[key]
+		btn.text = "%s  $%d" % [names[key],sim.response_cost(key)]
+		btn.disabled = not sim.can_respond(key)
+	research_button.text = "Research L%d  $%d" % [sim.research_level+1,sim.research_cost()] if sim.research_level<3 else "Research maxed"
+	research_button.disabled = sim.research_level>=3 or sim.cash<sim.research_cost()
