@@ -1,5 +1,6 @@
 extends SceneTree
 const Simulation = preload("res://src/simulation.gd")
+const CozyAudio = preload("res://src/cozy_audio.gd")
 
 func _initialize() -> void:
 	var sim = Simulation.new()
@@ -49,7 +50,13 @@ func _initialize() -> void:
 	legacy.erase("grid_size")
 	if not check(restored.restore(legacy) and restored.layout.size() == builder.layout.size(), "Legacy save migration"):
 		return
-	print("Simulation and construction checks passed.")
+	var sound = CozyAudio.new()
+	var tune: AudioStreamWAV = sound.make_tune([440.0,660.0],0.1,true)
+	var audio_ok: bool = tune.data.size() == 8820 and tune.loop_end == 4410 and tune.loop_mode == AudioStreamWAV.LOOP_FORWARD
+	sound.free()
+	if not check(audio_ok, "Procedural audio format and looping"):
+		return
+	print("Simulation, construction and audio checks passed.")
 	quit(0)
 
 func check(condition: bool, message: String) -> bool:
