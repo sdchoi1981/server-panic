@@ -73,6 +73,7 @@ var effects_enabled: bool = true
 var new_difficulty: String = "Standard"
 var fullscreen: bool = false
 var window_choice: int = 0
+var graphics_quality: int = 1
 var journal_toggle: Button
 var journal_open: bool = false
 var victory_label: Label
@@ -339,6 +340,7 @@ func _ready() -> void:
 	map_view.inspected.connect(inspect_equipment)
 	map_view.built.connect(func(): audio.play_effect("build"))
 	map_view.model = sim
+	map_view.graphics_quality = graphics_quality
 	map_view.locale = locale
 	map_view.custom_minimum_size = Vector2(450, 255)
 	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -479,7 +481,9 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-playthrough"):
+	if args.has("--capture-benchmark"):
+		capture_benchmark.call_deferred()
+	elif args.has("--capture-playthrough"):
 		capture_playthrough.call_deferred()
 	elif args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play") or args.has("--capture-enterprise") or args.has("--capture-regional-builder") or args.has("--capture-enterprise-market") or args.has("--capture-polish"):
 		capture_preview.call_deferred()
@@ -555,10 +559,12 @@ func advance() -> void:
 			sim.log_event("Autosave failed.")
 	map_view.show_profit(sim.daily_profit)
 	if sim.incident != "None" and previous_incident != sim.incident:
-		audio.play_effect("alert")
+		audio.play_effect(CozyAudio.alert_key(sim.incident))
 		if sim.cyber_active():
 			running = false
 			select_sidebar(true)
+	elif sim.scenario_state=="failed" and prior_scenario_state!="failed":
+		audio.play_effect("failure")
 	elif sim.business_depth.completed>previous_bids or sim.polish.completed>previous_opportunities or sim.enterprise.milestones.size()>previous_milestones or sim.scenario_state=="won" and prior_scenario_state!="won":
 		audio.play_effect("milestone")
 	elif previous_incident!="None" and sim.incident=="None":
@@ -602,7 +608,9 @@ func contract_action(index: int) -> void:
 	refresh()
 
 func save_game() -> void:
-	sim.log_event("Game saved." if SaveService.write_save(slot_path(false),sim.snapshot()) else "Save failed.")
+	var saved: bool = SaveService.write_save(slot_path(false),sim.snapshot())
+	sim.log_event("Game saved." if saved else "Save failed.")
+	audio.play_effect("save" if saved else "failure")
 	refresh()
 
 func load_game() -> void:
@@ -1016,6 +1024,8 @@ func show_title() -> void:
 	title_map.model = demo
 	title_map.locale = locale
 	title_map.cinematic = true
+	title_map.graphics_quality = graphics_quality
+	title_map.add_to_group("title_maps")
 	title_map.lighting_mode = 1
 	title_layer.add_child(title_map)
 	title_layer.move_child(title_map,1)
@@ -1106,7 +1116,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC25  /  Business Depth", 12, MUTED)
+	var version := label("v1.0 RC27  /  Immersion & QA", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1315,6 +1325,7 @@ func read_settings() -> void:
 			scenario_best_medals = stored_medals.duplicate()
 		fullscreen = bool(config.get_value("game","fullscreen",false))
 		window_choice = clampi(int(config.get_value("game","window",0)),0,2)
+		graphics_quality = clampi(int(config.get_value("game","graphics_quality",1)),0,2)
 		music_enabled = bool(config.get_value("game","music_enabled",true))
 		effects_enabled = bool(config.get_value("game","effects_enabled",true))
 		music_volume = clampf(float(config.get_value("game","music_volume",0.65)),0.0,1.0)
@@ -1339,6 +1350,7 @@ func write_settings() -> void:
 	config.set_value("campaign","best_medals",scenario_best_medals)
 	config.set_value("game","fullscreen",fullscreen)
 	config.set_value("game","window",window_choice)
+	config.set_value("game","graphics_quality",graphics_quality)
 	config.set_value("game","music_enabled",music_enabled)
 	config.set_value("game","effects_enabled",effects_enabled)
 	config.set_value("game","music_volume",music_volume)
@@ -1582,7 +1594,10 @@ func apply_window() -> void:
 func apply_audio() -> void:
 	audio.music.volume_db = -80.0 if music_volume==0.0 else linear_to_db(music_volume)-18.0
 	audio.effects.volume_db = -80.0 if effects_volume==0.0 else linear_to_db(effects_volume)-10.0
-	audio.set_ambience(ambient_volume,sim.power_draw()/maxf(1.0,sim.power_supply()),not is_instance_valid(title_layer) or not title_layer.visible)
+	var in_game: bool = not is_instance_valid(title_layer) or not title_layer.visible
+	audio.set_ambience(ambient_volume,sim.power_draw()/maxf(1.0,sim.power_supply()),in_game)
+	var stress: float = clampf(maxf(1.0-sim.power_factor(),maxf(1.0-sim.thermal_factor(),1.0-sim.uptime/100.0))*2.0,0.0,1.0)
+	audio.set_context(sim.incident,stress,in_game,music_volume)
 
 func show_settings() -> void:
 	if is_instance_valid(settings_layer):
@@ -1616,6 +1631,20 @@ func show_settings() -> void:
 	style_option(resolution)
 	menu.add_child(label("Window size",15,MUTED))
 	menu.add_child(resolution)
+	var quality := OptionButton.new()
+	for mode in ["Low","Balanced","High"]:
+		quality.add_item(t(mode))
+	quality.select(graphics_quality)
+	style_option(quality)
+	quality.item_selected.connect(func(index: int):
+		graphics_quality=index
+		map_view.graphics_quality=index
+		map_view.queue_redraw()
+		for view in get_tree().get_nodes_in_group("title_maps"):
+			view.graphics_quality=index
+		write_settings())
+	menu.add_child(label("Graphics quality",15,MUTED))
+	menu.add_child(quality)
 	for key in ["Music volume","Effects volume","Ambience volume"]:
 		var channel: String = key
 		menu.add_child(label(key,15,MUTED))
@@ -2629,3 +2658,48 @@ func refresh_premium_bids() -> void:
 		for award in market.AWARDS:
 			lines.append(("✓ " if str(award.id) in market.awards else "○ ")+t(str(award.title))+" · "+t(str(award.goal)))
 	bid_awards.text="\n".join(lines)
+
+# Real rendered frames on the CI runner; not a hardware-independent FPS guarantee.
+func capture_benchmark() -> void:
+	running=false
+	sim=Simulation.new()
+	populate_architecture_showroom(sim)
+	map_view.model=sim
+	map_view.lighting_mode=2
+	open_sidebar("Overview")
+	refresh()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/benchmark"))
+	var rows: Array=[]
+	for quality in range(3):
+		map_view.graphics_quality=quality
+		map_view.queue_redraw()
+		await get_tree().create_timer(0.5).timeout
+		var frame_times: Array[float]=[]
+		var start: int=Time.get_ticks_usec()
+		var last: int=start
+		var initial_draws: int=map_view.redraw_count
+		while Time.get_ticks_usec()-start<2000000:
+			await RenderingServer.frame_post_draw
+			var now: int=Time.get_ticks_usec()
+			frame_times.append(float(now-last)/1000.0)
+			last=now
+		var elapsed_seconds: float=float(last-start)/1000000.0
+		frame_times.sort()
+		var row := {"quality":quality,"frames":frame_times.size(),"fps":float(frame_times.size())/maxf(0.001,elapsed_seconds),"p95_ms":frame_times[clampi(ceili(frame_times.size()*0.95)-1,0,frame_times.size()-1)],"map_redraws":map_view.redraw_count-initial_draws,"elapsed_seconds":elapsed_seconds,"viewport":str(get_viewport_rect().size),"static_memory_bytes":Performance.get_monitor(Performance.MEMORY_STATIC)}
+		rows.append(row)
+		if not hud_fits():
+			push_error("Benchmark HUD outside viewport")
+			get_tree().quit(1)
+			return
+		var img:=get_viewport().get_texture().get_image()
+		if img==null or img.is_empty() or img.save_png("res://build/benchmark/quality-%d.png" % quality)!=OK:
+			get_tree().quit(1)
+			return
+	var report:=FileAccess.open("res://build/benchmark/metrics.json",FileAccess.WRITE)
+	if report==null:
+		get_tree().quit(1)
+		return
+	report.store_string(JSON.stringify(rows,"  "))
+	report.close()
+	print("BENCHMARK "+JSON.stringify(rows))
+	get_tree().quit(0)
