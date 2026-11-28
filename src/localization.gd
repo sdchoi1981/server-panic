@@ -815,7 +815,30 @@ const WORDS = {
 "Select equipment to turn its front face.": ["장비를 선택해 전면 방향을 바꾸세요.","機器を選択して向きを変更。","选择设备以改变朝向。"],
 "Equipment rotated.": ["장비 방향 변경 완료.","機器の向きを変更しました。","设备朝向已改变。"],
 "Select a rotatable device.": ["회전 가능한 장비를 선택하세요.","回転可能な機器を選択。","选择可旋转设备。"],
-"Ambience volume": ["환경음 볼륨","環境音音量","环境音音量"]
+"Ambience volume": ["환경음 볼륨","環境音音量","环境音音量"],
+"Exterior": ["외관","外観","外观"],
+"Interior": ["실내","室内","室内"],
+"Auto light": ["자동 조명","自動照明","自动照明"],
+"Daylight": ["주간","昼","白天"],
+"Night": ["야간","夜","夜间"],
+"Build tools": ["건설 도구","建設ツール","建造工具"],
+"Device": ["장비","機器","设备"],
+"Equipment details": ["장비 상세 정보","機器詳細","设备详情"],
+"Select installed equipment.": ["설치된 장비를 선택하세요.","設置済み機器を選択。","选择已安装的设备。"],
+"Sell equipment": ["장비 판매","機器売却","出售设备"],
+"Confirm sale": ["판매 확정","売却確定","确认出售"],
+"Sale returns 60% of purchase price and removes linked cables. Infected devices must be restored first.": ["구매가의 60%를 환급하고 연결 케이블을 제거합니다. 감염 장비는 먼저 복구하세요.","購入額の60%を返金し配線を解除。感染機器は先に復旧してください。","退还购买价的60%并移除连线。感染设备须先恢复。"],
+"Status": ["상태","状態","状态"],
+"Purchase price": ["구매가","購入価格","购买价格"],
+"Daily upkeep": ["일일 유지비","日次維持費","每日维护费"],
+"Power": ["전력","電力","功率"],
+"Cables": ["케이블","配線","连线"],
+"Infected": ["감염","感染","感染"],
+"Isolated": ["격리","隔離","隔离"],
+"Online": ["정상 연결","接続中","在线"],
+"Offline": ["연결 끊김","未接続","离线"],
+"Service restored": ["장애 종료","障害終了","故障结束"],
+"Sold %s for %s.": ["%s 판매: %s.","%sを%sで売却。","出售%s，获得%s。"]
 }
 
 static func phrase(key: String, locale: String) -> String:
@@ -824,7 +847,7 @@ static func phrase(key: String, locale: String) -> String:
 		return key
 	return WORDS[key][index]
 
-const LOG_PATTERNS = ["Room constructed: %s.","Mission reward: %s.","Built %s at %s.","Expanded data center to %s x %s.","Signed: %s.","Cancelled: %s (-3 reputation).","SOC alert: %s.","Device isolated: %s.","Security research upgraded to L%s.","SOC: compromised device %s. Isolate and restore.","Hired %s.","Research started: %s.","Research completed: %s L%s.","%s gained a skill level.","Incident: %s detected!","Incident costs: %s.","Incident resolved: %s.","Simulation speed: %sx."]
+const LOG_PATTERNS = ["Sold %s for %s.","Room constructed: %s.","Mission reward: %s.","Built %s at %s.","Expanded data center to %s x %s.","Signed: %s.","Cancelled: %s (-3 reputation).","SOC alert: %s.","Device isolated: %s.","Security research upgraded to L%s.","SOC: compromised device %s. Isolate and restore.","Hired %s.","Research started: %s.","Research completed: %s L%s.","%s gained a skill level.","Incident: %s detected!","Incident costs: %s.","Incident resolved: %s.","Simulation speed: %sx."]
 
 static func log_line(line: String, locale: String) -> String:
 	if locale=="en":

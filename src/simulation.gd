@@ -166,8 +166,8 @@ func can_walk(a: Vector2i,b: Vector2i) -> bool:
 		return false
 	return true
 
-func walking_path(start: Vector2i,goal: Vector2i) -> Array:
-	if not walkable(start) or not walkable(goal):
+func walking_path(start: Vector2i,goal: Vector2i,blocked: Dictionary = {}) -> Array:
+	if not walkable(start) or not walkable(goal) or (goal!=start and blocked.has(goal)):
 		return []
 	var queue: Array[Vector2i] = [start]
 	var previous: Dictionary = {}
@@ -184,7 +184,7 @@ func walking_path(start: Vector2i,goal: Vector2i) -> Array:
 			return path
 		for delta in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]:
 			var next: Vector2i = cell+delta
-			if not previous.has(next) and can_walk(cell,next):
+			if not previous.has(next) and not blocked.has(next) and can_walk(cell,next):
 				previous[next] = cell
 				queue.append(next)
 	return []
@@ -491,6 +491,29 @@ func buy_at(key: String, cell: Vector2i) -> bool:
 	equipment[key] += 1
 	layout[cell_id(cell)] = key
 	log_event("Built %s at %s." % [EQUIPMENT[key].name, cell_id(cell)])
+	return true
+
+func sale_value(cell: Vector2i) -> int:
+	var id := cell_id(cell)
+	if not layout.has(id):
+		return 0
+	return floori(float(EQUIPMENT[layout[id]].cost)*0.60)
+
+func sell_at(cell: Vector2i) -> bool:
+	var id := cell_id(cell)
+	if not valid_cell(cell) or not layout.has(id) or id in infected:
+		return false
+	var key: String = layout[id]
+	var value := sale_value(cell)
+	cash += value
+	equipment[key] -= 1
+	layout.erase(id)
+	rotations.erase(id)
+	isolated.erase(id)
+	for i in range(links.size()-1,-1,-1):
+		if id in links[i]:
+			links.remove_at(i)
+	log_event("Sold %s for $%d." % [EQUIPMENT[key].name,value])
 	return true
 
 func move_at(source: Vector2i, target: Vector2i) -> bool:

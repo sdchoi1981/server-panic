@@ -2,12 +2,19 @@ extends Control
 
 signal changed
 signal built
+signal inspected(cell: Vector2i)
+const CITY_ART = preload("res://assets/art/rc4_city.svg")
+const StaffNavigation = preload("res://src/staff_navigation.gd")
+var navigation := StaffNavigation.new()
+var exterior := false
+var lighting_mode: int = 0
+var previous_incident: String = ""
+var previous_model: int = 0
+var recovery_until: float = 0.0
 var model
 var phase: float = 0.0
 var locale: String = "en"
 const L10N = preload("res://src/localization.gd")
-var last_layout_hash: int = 0
-var staff_routes: Array = []
 var zoom: float = 1.0
 var pan := Vector2.ZERO
 var selected: String = ""
@@ -51,6 +58,17 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	phase += delta
+	if model!=null:
+		navigation.advance(model,delta)
+		var identity: int = model.get_instance_id()
+		if identity!=previous_model:
+			previous_model = identity
+			previous_incident = model.incident
+			recovery_until = 0.0
+		elif model.incident!=previous_incident:
+			if model.incident=="None":
+				recovery_until = phase+3.0
+			previous_incident = model.incident
 	for i in range(floating_effects.size()-1, -1, -1):
 		if phase - float(floating_effects[i].start) > 1.6:
 			floating_effects.remove_at(i)
@@ -76,6 +94,7 @@ func reset_camera() -> void:
 	queue_redraw()
 
 func select_build(key: String) -> void:
+	exterior = false
 	rotating = false
 	room_mode = ""
 	zone_mode = ""
@@ -88,6 +107,7 @@ func select_build(key: String) -> void:
 	changed.emit()
 
 func select_move() -> void:
+	exterior = false
 	rotating = false
 	room_mode = ""
 	zone_mode = ""
@@ -100,6 +120,7 @@ func select_move() -> void:
 	changed.emit()
 
 func select_wire() -> void:
+	exterior = false
 	rotating = false
 	room_mode = ""
 	zone_mode = ""
@@ -112,24 +133,28 @@ func select_wire() -> void:
 	changed.emit()
 
 func select_isolate() -> void:
+	exterior = false
 	cancel_selection()
 	isolating = true
 	message = "Isolation mode: click a network device to quarantine or reconnect."
 	changed.emit()
 
 func select_zone(zone: String) -> void:
+	exterior = false
 	cancel_selection()
 	zone_mode = zone
 	message = "Click a tile to designate a room zone."
 	changed.emit()
 
 func select_room(kind: String) -> void:
+	exterior = false
 	cancel_selection()
 	room_mode = kind
 	message = "Select two opposite corners of an empty room." if kind!="Demolish" else "Click a room to remove its walls and furniture."
 	changed.emit()
 
 func select_rotate() -> void:
+	exterior = false
 	cancel_selection()
 	rotating = true
 	message = "Select equipment to turn its front face."
@@ -149,7 +174,7 @@ func cancel_selection() -> void:
 
 func tile_size() -> Vector2:
 	var n: float = float(model.grid_size)
-	var half_width := minf((size.x - 64.0) / (2.0 * n), (size.y - 26.0) / (n * 0.78 + 1.35)) * zoom
+	var half_width := minf((size.x - 76.0) / (2.0 * n), (size.y - 38.0) / (n * 0.78 + 1.35)) * zoom
 	return Vector2(maxf(12.0, half_width), maxf(4.68, half_width * 0.39))
 
 func origin() -> Vector2:
@@ -182,6 +207,9 @@ func _gui_input(event: InputEvent) -> void:
 			cancel_selection()
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if exterior:
+				accept_event()
+				return
 			var cell := cell_at(event.position)
 			if model.valid_cell(cell):
 				var occupied: bool = model.layout.has(model.cell_id(cell))
@@ -233,6 +261,7 @@ func _gui_input(event: InputEvent) -> void:
 				elif occupied:
 					var key: String = str(model.layout[model.cell_id(cell)])
 					message = "%s  |  upkeep $%d/day" % [model.EQUIPMENT[key].name, model.EQUIPMENT[key].upkeep]
+					inspected.emit(cell)
 				changed.emit()
 			accept_event()
 
@@ -249,6 +278,13 @@ func _draw() -> void:
 	var n: int = model.grid_size
 	var tile := tile_size()
 	var font := get_theme_default_font()
+	draw_city_lot(n,tile)
+	if exterior:
+		draw_exterior(n,tile)
+		draw_lighting(n,tile)
+		draw_scene_caption(font,n)
+		draw_incident_banner(font)
+		return
 	draw_room(n, tile)
 	for i in range(n):
 		for j in range(n):
@@ -312,7 +348,6 @@ func _draw() -> void:
 		var start := project_cell(source.x+0.5,source.y+0.5)
 		var finish := project_cell(hover.x+0.5,hover.y+0.5)
 		draw_dashed_line(start,finish,Color("#eb9a31"),3.0,6.0,true)
-	update_staff_routes(n)
 	for depth in range(n*2-1):
 		for x in range(n):
 			var y: int = depth-x
@@ -337,19 +372,10 @@ func _draw() -> void:
 				draw_zone_detail(project_cell(x+0.5,y+0.5),tile,model.furniture_at(Vector2i(x,y)))
 			if walls_visible:
 				draw_room_edges(Vector2i(x,y),tile,true)
-		for route_index in range(staff_routes.size()):
-			var route: Array = staff_routes[route_index]
-			var walk_time: float = float(route.size()-1)*0.75
-			var cycle: float = walk_time*2.0+3.0
-			var t: float = fposmod(phase+route_index*0.8,cycle)
-			var working: bool = route.size()>1 and t>=walk_time and t<walk_time+3.0
-			var progress: float = minf(float(route.size()-1),t/0.75) if t<walk_time else (float(route.size()-1) if working else maxf(0.0,(cycle-t)/0.75))
-			var step: int = mini(floori(progress),route.size()-1)
-			var a: Vector2 = Vector2(route[step])
-			var b: Vector2 = Vector2(route[mini(step+1,route.size()-1)])
-			var pos := a.lerp(b,progress-step)
+		for agent in navigation.agents:
+			var pos: Vector2 = navigation.position(agent)
 			if floori(pos.x+pos.y+0.5)==depth:
-				draw_staff(project_cell(pos.x+0.5,pos.y+0.5),tile,route_index,working)
+				draw_staff(project_cell(pos.x+0.5,pos.y+0.5),tile,int(agent.index),bool(agent.working),agent.cell!=agent.next)
 
 	draw_sleeping_cat(project_cell(float(n)-0.5,float(n)+0.26),tile.x)
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
@@ -367,12 +393,11 @@ func _draw() -> void:
 		var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
 		draw_string_outline(font,pos-Vector2(width/2.0,0),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,5,Color(1,1,1,color.a))
 		draw_string(font,pos-Vector2(width/2.0,0),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,color)
-	draw_string(font, Vector2(12,20), L10N.phrase("FACILITY / %d x %d / %d%% ZOOM",locale) % [n,n,roundi(zoom*100)], HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("#d4e8e9"))
+	draw_lighting(n,tile)
+	draw_scene_caption(font,n)
+	draw_incident_banner(font)
 
 func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: int = 0) -> void:
-	if key == "security":
-		draw_staff(p, tile, 2, true)
-		return
 	var side := tile.x*1.95
 	var target := Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side)
 	draw_soft_shadow(p+Vector2(tile.x*0.10,tile.y*0.12),tile.x*0.67,tile.y*0.46)
@@ -401,6 +426,9 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: 
 	if (model.power_factor()<0.99 or model.thermal_factor()<0.99) and key in ["server","database"]:
 		alert = true
 	if alert:
+		var pulse := fposmod(phase*0.65+index*0.13,1.0)
+		var radius := tile.x*(0.35+pulse*0.7)
+		draw_arc(p,radius,0,TAU,32,Color(1.0,0.28,0.22,(1.0-pulse)*0.6),2.5,true)
 		draw_warning(Vector2(p.x,maxf(18.0,p.y-side*0.84)),tile.x)
 
 func draw_room(n: int, tile: Vector2) -> void:
@@ -463,55 +491,13 @@ func draw_plant(p: Vector2, scale_value: float) -> void:
 	draw_circle(p-Vector2(r*0.5,r*1.5),r*0.7,Color("#65cc91"))
 	draw_circle(p+Vector2(r*0.55,-r*1.5),r*0.7,Color("#76d69b"))
 
-func update_staff_routes(n: int) -> void:
-	var signature: int = hash([model.layout,model.zones,model.rooms,model.staff,n])
-	if signature == last_layout_hash:
-		return
-	last_layout_hash = signature
-	staff_routes.clear()
-	var entry := Vector2i(-1,-1)
-	for y in range(n-1,-1,-1):
-		for x in range(n-1,-1,-1):
-			var cell := Vector2i(x,y)
-			if model.walkable(cell) and model.room_index(cell)<0:
-				entry = cell
-				break
-		if entry.x>=0:
-			break
-	if entry.x<0:
-		return
-	for index in range(model.staff.size()):
-		var role: String = model.staff[index].role
-		var zone := "SOC" if role=="Security" else ("Office" if role=="Research" else "Server")
-		var candidates: Array = []
-		for y in range(n):
-			for x in range(n):
-				var cell := Vector2i(x,y)
-				if not model.walkable(cell) or model.zone_at(cell)!=zone:
-					continue
-				if role=="Operations" or role=="Security" or role=="Research":
-					var adjacent := false
-					for delta in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]:
-						if (role=="Operations" and model.layout.has(model.cell_id(cell+delta))) or (role!="Operations" and model.furniture_at(cell+delta)>=0 and model.zone_at(cell+delta)==zone):
-							adjacent = true
-					if not adjacent:
-						continue
-				candidates.append(cell)
-		var route: Array = []
-		for attempt in range(candidates.size()):
-			var goal: Vector2i = candidates[(index+attempt)%candidates.size()]
-			route = model.walking_path(entry,goal)
-			if not route.is_empty():
-				break
-		if route.is_empty():
-			route = [entry]
-		staff_routes.append(route)
-
-
-func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false) -> void:
-	var u := tile.x*0.34
+func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walking: bool = true) -> void:
+	var u := tile.x*0.29
 	var bob := sin(phase*9.0+idx)*u*0.08
 	var stride := sin(phase*8.0+idx)*u*0.12
+	if not walking:
+		bob = 0.0
+		stride = 0.0
 	if working:
 		stride = sin(phase*18.0+idx)*u*0.06
 		bob = 0.0
@@ -658,19 +644,104 @@ func draw_soft_shadow(p: Vector2, rx: float, ry: float) -> void:
 		draw_colored_polygon(points,Color(0.13,0.27,0.32,0.045))
 
 func draw_landscape() -> void:
-	# Calm studio lighting, with a brighter center behind the miniature.
-	for i in range(48):
-		var t := float(i)/48.0
-		var shade := Color("#426477").lerp(Color("#1c3446"),t)
-		draw_rect(Rect2(0,floorf(size.y*t),size.x,ceilf(size.y/48.0)+1.0),shade)
-	for y in range(12,int(size.y),32):
-		for x in range(12,int(size.x),32):
-			draw_circle(Vector2(x,y),0.7,Color("#c5e9e528"))
-	if model == null:
+	draw_texture_rect(CITY_ART,Rect2(Vector2.ZERO,size),false)
+
+func is_night() -> bool:
+	return lighting_mode==2 or (lighting_mode==0 and model!=null and model.day%4==0)
+
+func draw_city_lot(n: int,tile: Vector2) -> void:
+	var a := project_cell(-0.8,-0.8)
+	var b := project_cell(n+0.8,-0.8)
+	var c := project_cell(n+0.8,n+0.8)
+	var d := project_cell(-0.8,n+0.8)
+	poly([a,b,c,d],Color("#d0d4bb"))
+	poly([d,c,c+Vector2(0,5),d+Vector2(0,5)],Color("#859c8a"))
+	poly([c,b,b+Vector2(0,5),c+Vector2(0,5)],Color("#6f8e83"))
+	poly([project_cell(-0.55,-0.55),project_cell(n+0.55,-0.55),project_cell(n+0.55,n+0.55),project_cell(-0.55,n+0.55)],Color("#9db6a1"))
+	for i in range(n):
+		if i%2==0:
+			draw_plant(project_cell(-0.43,i+0.5),tile.x*0.7)
+		var l := project_cell(i+0.15,n+0.30)
+		var r := project_cell(i+0.80,n+0.30)
+		draw_line(l,r,Color("#f2edce"),2.0,true)
+	# A small marked service entrance and two parking spaces.
+	for i in range(3):
+		draw_line(project_cell(n+0.18,i+0.08),project_cell(n+0.70,i+0.08),Color("#e5edd4"),2.0,true)
+
+func draw_exterior(n: int,tile: Vector2) -> void:
+	var a := project_cell(0,0)
+	var b := project_cell(n,0)
+	var c := project_cell(n,n)
+	var d := project_cell(0,n)
+	var height := Vector2(0,-tile.x*1.10)
+	var base := Vector2(0,tile.y*0.4)
+	poly([d,c,c+base,d+base],Color("#7b9390"))
+	poly([c,b,b+base,c+base],Color("#59767b"))
+	poly([d,c,c+height,d+height],Color("#ced8cc"))
+	poly([c,b,b+height,c+height],Color("#8da9a8"))
+	for i in range(n):
+		var l := project_cell(i,n)
+		var r := project_cell(i+1,n)
+		poly([l.lerp(r,0.13)+height*0.80,l.lerp(r,0.86)+height*0.80,l.lerp(r,0.86)+height*0.38,l.lerp(r,0.13)+height*0.38],Color("#b7e5da") if not is_night() else Color("#ffdc91"))
+		draw_line(l.lerp(r,0.5)+height*0.80,l.lerp(r,0.5)+height*0.38,Color("#6c9999"),2.0,true)
+		var l2 := project_cell(n,i)
+		var r2 := project_cell(n,i+1)
+		poly([l2.lerp(r2,0.14)+height*0.80,r2.lerp(l2,0.14)+height*0.80,r2.lerp(l2,0.14)+height*0.35,l2.lerp(r2,0.14)+height*0.35],Color("#729f9c") if not is_night() else Color("#ffc76a"))
+		draw_line(l2,l2+height,Color("#7a9899"),1.0,true)
+	draw_door(project_cell(n/2.0-0.5,n),project_cell(n/2.0+0.5,n),height)
+	poly([a+height,b+height,c+height,d+height],Color("#e1e6d4"))
+	var inset := 0.14
+	poly([project_cell(inset,inset)+height,project_cell(n-inset,inset)+height,project_cell(n-inset,n-inset)+height,project_cell(inset,n-inset)+height],Color("#92afaf"))
+	for x in range(1,n-1,2):
+		for y in range(1,n-1,2):
+			var p := project_cell(x+0.5,y+0.5)+height
+			var side := tile.x*1.35
+			draw_texture_rect(equipment_art("cooler"),Rect2(p-Vector2(side*0.5,side*0.75),Vector2.ONE*side),false)
+	draw_line(d+height,c+height,Color("#f7f2d9"),3.0,true)
+	draw_line(c+height,b+height,Color("#e3e9d1"),3.0,true)
+
+func draw_lighting(n: int,tile: Vector2) -> void:
+	if not is_night():
 		return
-	var font := ThemeDB.fallback_font
-	var left := Vector2(14,size.y-17)
-	draw_string(font,left,L10N.phrase("CABLES  •  SERVICE FLOOR  •  UTILITIES",locale),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#d4e8e9"))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#142b5270"))
+	for i in range(n):
+		var p := project_cell(i+0.5,0)-Vector2(0,tile.x*0.53)
+		if not exterior:
+			p = project_cell(0,i+0.5)-Vector2(0,tile.x*0.62)
+		for layer in range(3,0,-1):
+			draw_circle(p,tile.x*(0.10+layer*0.14),Color(1.0,0.82,0.42,0.045))
+		draw_circle(p,tile.x*0.035,Color("#ffeab6"))
+	if exterior:
+		for i in range(n):
+			var p := project_cell(i+0.5,n)-Vector2(0,tile.x*0.65)
+			draw_circle(p,tile.x*0.30,Color("#ffe5a325"))
+	else:
+		for id in model.layout:
+			var cell: Vector2i = model.parse_cell(id)
+			var p := project_cell(cell.x+0.5,cell.y+0.5)
+			draw_circle(p-Vector2(0,tile.x*0.40),tile.x*0.12,Color("#a1f7ce30"))
+
+func draw_scene_caption(font: Font,n: int) -> void:
+	var name_text := L10N.phrase("Exterior" if exterior else "Facility",locale)
+	var light_text := L10N.phrase("Night" if is_night() else "Daylight",locale)
+	var text := "%s  /  %d×%d  /  %s  /  %d%%" % [name_text,n,n,light_text,roundi(zoom*100)]
+	var w := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+	draw_rect(Rect2(8,7,w+18,25),Color("#172f40dd"))
+	draw_string(font,Vector2(17,25),text,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("#f2f1d8"))
+
+func draw_incident_banner(font: Font) -> void:
+	var recovered: bool = phase<recovery_until
+	if model.incident=="None" and not recovered:
+		return
+	var tint := Color("#76d5ad") if recovered else Color("#f59a80")
+	var caption := L10N.phrase("Service restored" if recovered else model.incident,locale)
+	var w := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+	var pos := Vector2(size.x-w-42,8)
+	draw_rect(Rect2(pos,Vector2(w+34,29)),Color("#263a44ee"))
+	draw_circle(pos+Vector2(12,14),4.0,tint)
+	draw_string(font,pos+Vector2(23,20),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,tint)
+	if not recovered:
+		draw_rect(Rect2(Vector2(1,1),size-Vector2(2,2)),Color(tint.r,tint.g,tint.b,0.35+0.15*sin(phase*4.0)),false,3.0)
 
 func draw_break_corner(p: Vector2, tile: Vector2) -> void:
 	var u := tile.x*0.23

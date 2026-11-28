@@ -1,4 +1,4 @@
-# Data Center Tycoon — 1.0 RC3 / Immersion Edition
+# Data Center Tycoon — 1.0 RC4 / City Campus
 
 Windows x64 release candidate, built using Godot 4.3. Extract the entire ZIP before launching DataCenterTycoon.exe. Verify SHA256SUMS.txt if desired. No installer required.
 
@@ -6,7 +6,7 @@ Windows x64 release candidate, built using Godot 4.3. Extract the entire ZIP bef
 - Start a new company with Relaxed, Standard or Expert difficulty. Select a save slot in the menu.
 - Advance days, purchase equipment, connect network devices, sign clients and manage power/cooling.
 - Hire staff, build rectangular rooms or designate open floor zones, research upgrades, respond to simulated security incidents.
-- Use Turn to switch the visible front face of installed equipment without changing network connections. Use Rooms to select two opposite corners, minimum 2x2; toggle walls or demolish a room. Use Stats for daily operating charts (7/30/90 days). Complete missions and the Cloud Champion objective. You can keep playing after victory.
+- Click an installed device with no active build tool to open the Device panel. Sell requires confirmation and returns 60% of purchase price; infected devices cannot be sold. Switch Exterior/Interior and Auto light/Daylight/Night in the view toolbar. Exterior view is inspection-only. Use Turn to switch the visible front face of installed equipment without changing network connections. Use Rooms to select two opposite corners, minimum 2x2; toggle walls or demolish a room. Use Stats for daily operating charts (7/30/90 days). Complete missions and the Cloud Champion objective. You can keep playing after victory.
 - Mouse wheel zoom; middle drag pan; right-click cancel. Settings offers window sizes, fullscreen and separate music, effects and fan ambience volume sliders.
 - Three independent save slots, with separate autosaves and previous-save backups. Slot 1 preserves old files. Do not delete original saves before testing migration.
 - English, Korean, Japanese and Simplified Chinese interface; system fonts required. Some strings may fall back to English.
@@ -16,7 +16,7 @@ Windows x64 release candidate, built using Godot 4.3. Extract the entire ZIP bef
 - Performance at 12x12 with maximum equipment; graphics readability and UX review.
 - Translation review by native speakers, accessibility and balancing.
 - Steamworks account/app ID, store capsule art, trailer, screenshots, pricing, depot setup, upload and review. No Steam credentials or SDK integration in this RC. No public release or Steam submission has occurred.
-- Original vector art and procedural audio; Lucide license in package. No paid assets. The source retains 2.5D renderer, cutaway rooms and shared-floor zones, door-aware visual worker routing rather than individual task simulation.
+- Original vector art and procedural audio; Lucide license in package. No paid assets. The source retains 2.5D renderer, cutaway rooms and shared-floor zones, door-aware reserved-tile visual worker routing rather than individual task simulation.
 
 ## Package
 Executable, screenshots, asset notices, README and executable SHA-256 checksum. This is a test release candidate, not a final commercial build.

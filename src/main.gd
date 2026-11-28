@@ -1,5 +1,6 @@
 extends Control
 
+const CITY_LOGO = preload("res://assets/art/rc4_logo.svg")
 const TOOLBAR_ART = preload("res://assets/art/rc2_toolbar.svg")
 const HistoryChart = preload("res://src/history_chart.gd")
 const Simulation = preload("res://src/simulation.gd")
@@ -12,12 +13,12 @@ const SaveService = preload("res://src/save_service.gd")
 const AUTO_PATH = "user://autosave.json"
 const SETTINGS_PATH = "user://settings.cfg"
 const SAVE_PATH = "user://server_panic_v1.json"
-const INK = Color("#e2f0f4")
-const MUTED = Color("#abc0cc")
+const INK = Color("#f3f3df")
+const MUTED = Color("#a6c0bd")
 const GREEN = Color("#73dfb0")
 const RED = Color("#ff9294")
 const AMBER = Color("#e6aa38")
-const BLUE = Color("#8edbd6")
+const BLUE = Color("#a5ddca")
 var sim = Simulation.new()
 var running := false
 var speed := 1.0
@@ -73,6 +74,17 @@ var music_volume: float = 0.65
 var effects_volume: float = 0.8
 var ambient_volume: float = 0.45
 var mode_buttons: Dictionary = {}
+var inspector_panel: VBoxContainer
+var inspector_art: TextureRect
+var inspector_title: Label
+var inspector_details: Label
+var sell_button: Button
+var inspect_cell := Vector2i(-1,-1)
+var inspect_model: int = 0
+var inspect_key: String = ""
+var sale_armed := false
+var exterior_button: Button
+var light_button: Button
 var staff_panel: VBoxContainer
 var staff_list: VBoxContainer
 var staff_summary: Label
@@ -112,7 +124,7 @@ func _ready() -> void:
 	if not effects_enabled:
 		audio.toggle_effects()
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("#14232f")
+	backdrop.color = Color("#102a34")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
@@ -127,21 +139,21 @@ func _ready() -> void:
 	margin.add_child(root)
 	var header_panel := panel_box(root)
 	var header_style := (header_panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	header_style.bg_color = Color("#263f50")
+	header_style.bg_color = Color("#193f49")
 	(header_panel.get_parent() as PanelContainer).add_theme_stylebox_override("panel",header_style)
 	var header := HBoxContainer.new()
 	header_panel.add_child(header)
 	var mascot := TextureRect.new()
-	mascot.texture = MASCOT
+	mascot.texture = CITY_LOGO
 	mascot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mascot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mascot.custom_minimum_size = Vector2(52, 40)
+	mascot.custom_minimum_size = Vector2(124, 42)
 	header.add_child(mascot)
 	var brand_box := VBoxContainer.new()
 	brand_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brand_box.add_theme_constant_override("separation", 0)
 	header.add_child(brand_box)
-	var brand := label("DATA CENTER TYCOON", 23, BLUE)
+	var brand := label("DATA CENTER TYCOON", 19, BLUE)
 	brand.add_theme_color_override("font_outline_color", Color("#14232f"))
 	brand.add_theme_constant_override("outline_size", 2)
 	brand_box.add_child(brand)
@@ -163,7 +175,7 @@ func _ready() -> void:
 		var metric_title := label(key, 13, MUTED)
 		panel.add_child(metric_title)
 		var accent := ColorRect.new()
-		accent.color = Color("#91c8bb") if key in ["CASH","DAILY PROFIT"] else Color("#9aafd9")
+		accent.color = Color("#e6bd77") if key in ["CASH","DAILY PROFIT"] else Color("#659e99")
 		accent.custom_minimum_size.y = 2
 		panel.add_child(accent)
 		var value := label("--", 25, INK)
@@ -175,12 +187,24 @@ func _ready() -> void:
 	root.add_child(body)
 	var middle := panel_box(body)
 	(middle.get_parent() as Control).size_flags_stretch_ratio = 2.5
-	var tools := HBoxContainer.new()
-	tools.add_theme_constant_override("separation",3)
-	middle.add_child(tools)
-	var room_title := label("Facility", 17, BLUE)
+	var view_bar := HBoxContainer.new()
+	middle.add_child(view_bar)
+	var room_title := label("Facility", 19, BLUE)
 	room_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tools.add_child(room_title)
+	view_bar.add_child(room_title)
+	exterior_button = action("",func(): map_view.cancel_selection(); map_view.exterior = not map_view.exterior; refresh())
+	view_bar.add_child(exterior_button)
+	light_button = action("",func(): map_view.lighting_mode = (map_view.lighting_mode+1)%3; refresh())
+	view_bar.add_child(light_button)
+	var map_row := HBoxContainer.new()
+	map_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_row.add_theme_constant_override("separation",8)
+	middle.add_child(map_row)
+	var tools := VBoxContainer.new()
+	tools.custom_minimum_size.x = 124
+	tools.add_theme_constant_override("separation",5)
+	map_row.add_child(tools)
+	tools.add_child(label("Build tools",15,BLUE))
 	var move_tool := tool_action("MOVE",0,func(): map_view.select_move())
 	tools.add_child(move_tool)
 	mode_buttons["move"] = move_tool
@@ -207,18 +231,20 @@ func _ready() -> void:
 	reset_button.custom_minimum_size.x = 36
 	reset_button.set_meta("l10n","")
 	reset_button.tooltip_text = t("RESET VIEW")
-	tools.add_child(reset_button)
-	tools.add_child(action("+",func(): map_view.zoom = minf(2.5,map_view.zoom*1.12)))
-	tools.add_child(action("−",func(): map_view.zoom = maxf(0.65,map_view.zoom/1.12)))
+	view_bar.add_child(reset_button)
+	view_bar.add_child(action("+",func(): map_view.zoom = minf(2.5,map_view.zoom*1.12)))
+	view_bar.add_child(action("−",func(): map_view.zoom = maxf(0.65,map_view.zoom/1.12)))
 	
 	map_view = ConstructionMap.new()
 	map_view.changed.connect(refresh)
+	map_view.inspected.connect(inspect_equipment)
 	map_view.built.connect(func(): audio.play_effect("build"))
 	map_view.model = sim
 	map_view.locale = locale
-	map_view.custom_minimum_size = Vector2(600, 235)
+	map_view.custom_minimum_size = Vector2(470, 235)
+	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	middle.add_child(map_view)
+	map_row.add_child(map_view)
 	build_hint = label("", 13, MUTED)
 	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(build_hint)
@@ -247,15 +273,15 @@ func _ready() -> void:
 	right.add_child(side_tabs)
 	var second_tabs := HBoxContainer.new()
 	right.add_child(second_tabs)
-	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms","Stats"]:
+	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms","Stats","Device"]:
 		var key: String = tab
 		var button := action(key,func(): open_sidebar(key))
 		if key=="Stats" or key=="Rooms":
 			button.icon = toolbar_icon(6 if key=="Stats" else 7)
 		button.add_theme_font_size_override("font_size",14)
-		button.custom_minimum_size.x = 54
+		button.custom_minimum_size.x = 50
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		(second_tabs if key in ["Goals","Rooms","Stats"] else side_tabs).add_child(button)
+		(second_tabs if key in ["Goals","Rooms","Stats","Device"] else side_tabs).add_child(button)
 		sidebar_tabs[key] = button
 	soc_tab = sidebar_tabs["SOC"]
 	clients_panel = VBoxContainer.new()
@@ -286,6 +312,7 @@ func _ready() -> void:
 	setup_goals(right)
 	setup_rooms(right)
 	setup_analytics(right)
+	setup_inspector(right)
 	open_sidebar("Clients")
 	var build_panel := panel_box(root)
 	var shop_header := HBoxContainer.new()
@@ -303,7 +330,7 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(105, 100)
+		btn.custom_minimum_size = Vector2(105, 106)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -330,7 +357,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -348,11 +375,11 @@ func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#203443")
-	style.border_color = Color("#3d5b6b")
+	style.bg_color = Color("#193640")
+	style.border_color = Color("#37605f")
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(9)
-	style.shadow_color = Color("#0a162580")
+	style.set_corner_radius_all(14)
+	style.shadow_color = Color("#081d2470")
 	style.shadow_size = 7
 	style.shadow_offset = Vector2(0, 3)
 	style.content_margin_left = 14
@@ -374,15 +401,15 @@ func action(value: String, callback: Callable) -> Button:
 	btn.custom_minimum_size = Vector2(64, 34)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#3c6878") if state == "hover" else Color("#2b485a")
+		style.bg_color = Color("#397065") if state == "hover" else Color("#244b52")
 		if state == "pressed":
-			style.bg_color = Color("#397f83")
+			style.bg_color = Color("#518d76")
 		if state == "disabled":
-			style.bg_color = Color("#263744")
-		style.border_color = Color("#53768a")
+			style.bg_color = Color("#20393f")
+		style.border_color = Color("#4c7773")
 		style.set_border_width_all(1)
 		style.border_width_bottom = 3
-		style.set_corner_radius_all(7)
+		style.set_corner_radius_all(10)
 		style.content_margin_left = 9
 		style.content_margin_right = 9
 		btn.add_theme_stylebox_override(state, style)
@@ -491,6 +518,10 @@ func new_game() -> void:
 
 func refresh() -> void:
 	apply_audio()
+	refresh_inspector()
+	if is_instance_valid(exterior_button):
+		exterior_button.text = t("Interior" if map_view.exterior else "Exterior")
+		light_button.text = t(["Auto light","Daylight","Night"][map_view.lighting_mode])
 	refresh_mode_buttons()
 	sim.update_tutorial()
 	refresh_goals()
@@ -557,6 +588,9 @@ func capture_preview() -> void:
 	var rooms_capture := OS.get_cmdline_user_args().has("--capture-rooms")
 	var stats_capture := OS.get_cmdline_user_args().has("--capture-stats")
 	var immersion_capture := OS.get_cmdline_user_args().has("--capture-immersion")
+	var exterior_capture := OS.get_cmdline_user_args().has("--capture-exterior")
+	var night_capture := OS.get_cmdline_user_args().has("--capture-night")
+	var market_capture := OS.get_cmdline_user_args().has("--capture-market")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -601,7 +635,7 @@ func capture_preview() -> void:
 		update_journal()
 		open_sidebar("Goals")
 		refresh()
-	if rooms_capture or stats_capture or immersion_capture:
+	if rooms_capture or stats_capture or immersion_capture or exterior_capture or night_capture:
 		populate_campus(sim)
 		build_demo_rooms(sim)
 		if stats_capture:
@@ -614,6 +648,13 @@ func capture_preview() -> void:
 				if (cell.x+cell.y)%2==0:
 					sim.rotate_at(cell)
 			map_view.phase = 6.0
+		refresh()
+	if exterior_capture or night_capture:
+		map_view.exterior = exterior_capture
+		map_view.lighting_mode = 2 if night_capture else 1
+		refresh()
+	if market_capture:
+		inspect_equipment(Vector2i(0,0))
 		refresh()
 	if settings_capture:
 		show_settings()
@@ -646,6 +687,12 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-Stats.png"
 	elif immersion_capture:
 		filename = "DataCenterTycoon-Immersion.png"
+	elif exterior_capture:
+		filename = "DataCenterTycoon-Exterior.png"
+	elif night_capture:
+		filename = "DataCenterTycoon-Night.png"
+	elif market_capture:
+		filename = "DataCenterTycoon-Market.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -665,7 +712,7 @@ func show_title() -> void:
 	apply_audio()
 	title_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
-	shade.color = Color("#142b3a")
+	shade.color = Color("#102a34")
 	title_layer.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var title_margin := MarginContainer.new()
@@ -711,12 +758,12 @@ func show_title() -> void:
 	menu.custom_minimum_size = Vector2(470, 0)
 	menu.add_theme_constant_override("separation", 5)
 	var art := TextureRect.new()
-	art.texture = CAMPUS_BRAND
+	art.texture = CITY_LOGO
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size = Vector2(320, 104)
+	art.custom_minimum_size = Vector2(380, 114)
 	menu.add_child(art)
-	var heading := label("DATA CENTER TYCOON", 36, BLUE)
+	var heading := label("DATA CENTER TYCOON", 24, BLUE)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(heading)
 	var sub := label("Build a tiny data center. Grow a big dream.", 17, MUTED)
@@ -766,7 +813,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC3  /  Immersion Edition", 12, MUTED)
+	var version := label("v1.0 RC4  /  City Campus", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -849,6 +896,9 @@ func open_sidebar(key: String) -> void:
 	goals_panel.visible = key == "Goals"
 	rooms_panel.visible = key == "Rooms"
 	analytics_panel.visible = key == "Stats"
+	inspector_panel.visible = key == "Device"
+	if key!="Device":
+		sale_armed = false
 	for tab in sidebar_tabs:
 		sidebar_tabs[tab].modulate = Color("#b8d8ff") if tab==key else Color.WHITE
 	if sim.cyber_active():
@@ -1312,3 +1362,74 @@ func refresh_mode_buttons() -> void:
 		var btn: Button = mode_buttons[key]
 		btn.modulate = Color("#88efcd") if modes.get(key,false) else Color.WHITE
 		btn.tooltip_text = t(str(btn.get_meta("l10n",btn.text)))
+
+func setup_inspector(parent: VBoxContainer) -> void:
+	inspector_panel = VBoxContainer.new()
+	parent.add_child(inspector_panel)
+	inspector_panel.add_child(label("Equipment details",20,BLUE))
+	inspector_art = TextureRect.new()
+	inspector_art.custom_minimum_size = Vector2(100,110)
+	inspector_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	inspector_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	inspector_panel.add_child(inspector_art)
+	inspector_title = label("",19,BLUE)
+	inspector_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inspector_panel.add_child(inspector_title)
+	inspector_details = label("",14,INK)
+	inspector_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inspector_panel.add_child(inspector_details)
+	sell_button = action("",sell_inspected)
+	inspector_panel.add_child(sell_button)
+	var note := label("Sale returns 60% of purchase price and removes linked cables. Infected devices must be restored first.",12,MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inspector_panel.add_child(note)
+	inspector_panel.hide()
+
+func inspect_equipment(cell: Vector2i) -> void:
+	inspect_cell = cell
+	inspect_model = sim.get_instance_id()
+	inspect_key = str(sim.layout.get(sim.cell_id(cell),""))
+	sale_armed = false
+	open_sidebar("Device")
+	refresh_inspector()
+
+func refresh_inspector() -> void:
+	if not is_instance_valid(inspector_title):
+		return
+	var id: String = sim.cell_id(inspect_cell)
+	if inspect_model!=sim.get_instance_id() or inspect_key.is_empty() or sim.layout.get(id,"")!=inspect_key:
+		inspect_key = ""
+		sale_armed = false
+		inspector_art.texture = null
+		inspector_title.text = t("Select installed equipment.")
+		inspector_details.text = ""
+		sell_button.text = t("Sell equipment")
+		sell_button.disabled = true
+		return
+	var item: Dictionary = Simulation.EQUIPMENT[inspect_key]
+	inspector_art.texture = ConstructionMap.equipment_art(inspect_key)
+	inspector_title.text = t(str(item.name))
+	var connected := 0
+	for edge in sim.links:
+		if id in edge:
+			connected += 1
+	var state := "Infected" if id in sim.infected else ("Isolated" if id in sim.isolated else ("Online" if sim.active_network().has(id) or not sim.is_network_device(id) else "Offline"))
+	inspector_details.text = "%s: %s\n%s: $%d\n%s: $%d/day\n%s: %d W\n%s: %d" % [t("Status"),t(state),t("Purchase price"),item.cost,t("Daily upkeep"),item.upkeep,t("Power"),Simulation.WATTS[inspect_key],t("Cables"),connected]
+	sell_button.text = t("Confirm sale" if sale_armed else "Sell equipment") + "  $%d" % sim.sale_value(inspect_cell)
+	sell_button.disabled = id in sim.infected
+	sell_button.modulate = Color("#ffc0a0") if sale_armed else Color.WHITE
+
+func sell_inspected() -> void:
+	if inspect_key.is_empty() or sim.layout.get(sim.cell_id(inspect_cell),"")!=inspect_key or inspect_model!=sim.get_instance_id():
+		refresh_inspector()
+		return
+	if not sale_armed:
+		sale_armed = true
+		refresh_inspector()
+		return
+	var value: int = sim.sale_value(inspect_cell)
+	if sim.sell_at(inspect_cell):
+		map_view.show_effect(inspect_cell,"+$%d" % value,Color("#12875b"))
+		inspect_key = ""
+	sale_armed = false
+	refresh()
