@@ -5,7 +5,10 @@ signal built
 signal inspected(cell: Vector2i)
 const GLOW = preload("res://assets/art/premium_glow.svg")
 var cinematic := false
-const CITY_ART = preload("res://assets/art/premium_city.svg")
+const STAGE_ART = preload("res://assets/art/diorama_stage.svg")
+const BACK_WORKER_ART = preload("res://assets/art/diorama_workers_back.svg")
+const DETAIL_ART = preload("res://assets/art/diorama_details.svg")
+var staff_facing: Dictionary = {}
 const StaffNavigation = preload("res://src/staff_navigation.gd")
 var navigation := StaffNavigation.new()
 var exterior := false
@@ -71,6 +74,7 @@ func _process(delta: float) -> void:
 		var identity: int = model.get_instance_id()
 		if identity!=previous_model:
 			previous_model = identity
+			staff_facing.clear()
 			previous_incident = model.incident
 			recovery_until = 0.0
 		elif model.incident!=previous_incident:
@@ -183,14 +187,14 @@ func cancel_selection() -> void:
 
 func tile_size() -> Vector2:
 	var n: float = float(model.grid_size)
-	var usable_width := size.x*(0.66 if cinematic else 1.0)
-	var fit := minf((usable_width - 66.0) / (2.0 * n), (size.y - 36.0) / (n + 1.65)) * zoom
+	var usable_width := size.x*(0.67 if cinematic else 1.0)
+	var fit := minf((usable_width - 66.0) / (2.0 * n), (size.y - 26.0) / (n + 1.90)) * zoom
 	var half_width := maxf(12.0,floorf(fit/2.0)*2.0)
 	return Vector2(half_width,half_width*0.5)
 
 func origin() -> Vector2:
 	var tile := tile_size()
-	return (Vector2(size.x * (0.65 if cinematic else 0.5), (size.y - float(model.grid_size) * tile.y * 2.0) * 0.5 + tile.x * 0.38) + pan).round()
+	return (Vector2(size.x * (0.67 if cinematic else 0.5), (size.y - float(model.grid_size) * tile.y * 2.0) * 0.5 + tile.x * 0.38) + pan).round()
 
 func project_cell(x: float, y: float) -> Vector2:
 	var tile := tile_size()
@@ -283,16 +287,16 @@ func tile_points(x: int, y: int) -> PackedVector2Array:
 	return PackedVector2Array([project_cell(x,y), project_cell(x+1,y), project_cell(x+1,y+1), project_cell(x,y+1)])
 
 func _draw() -> void:
-	draw_landscape()
+	draw_stage()
 	if model == null:
 		return
 	var n: int = model.grid_size
 	var tile := tile_size()
 	var font := get_theme_default_font()
-	draw_city_lot(n,tile)
+	draw_plinth(n,tile)
 	if exterior:
 		draw_exterior(n,tile)
-		draw_forecourt(n,tile)
+		draw_platform_details(n,tile)
 		draw_lighting(n,tile)
 		if not cinematic:
 			draw_scene_caption(font,n)
@@ -303,11 +307,12 @@ func _draw() -> void:
 		for j in range(n):
 			var points := tile_points(i,j)
 			var zone: String = model.zone_at(Vector2i(i,j))
-			var index := 1 if zone=="SOC" else (2 if zone=="Office" or zone=="Break" else (3 if i==n-1 or j==n-1 else 0))
+			var index := 1 if zone=="SOC" else (2 if zone=="Office" or zone=="Break" else 0)
 			var tile_tint := Color.WHITE if (i+j)%2==0 else Color("#e1e8e9")
 			var dest := Rect2(points[3],Vector2(tile.x*2.0,tile.y*2.0))
 			dest.position.y = points[0].y
 			draw_texture_rect_region(TILE_ART,dest,Rect2(index*128,0,128,64),tile_tint)
+			draw_floor_detail(Vector2i(i,j),tile,zone)
 			if heat_view:
 				var heat: float = clampf((model.temperature()-24.0)/16.0,0.0,1.0)
 				draw_colored_polygon(points,Color(0.98,0.36,0.20,heat*0.55) if heat>0.0 else Color("#64dcce35"))
@@ -344,8 +349,8 @@ func _draw() -> void:
 		var route := PackedVector2Array([start,mid,finish])
 		var live: bool = active.has(edge[0]) and active.has(edge[1]) and model.power_factor()>0.0
 		var cable_color := Color("#efba52") if live else Color("#657789")
-		draw_polyline(route,Color("#25384e"),5.0,false)
-		draw_polyline(route,cable_color,2.0,false)
+		draw_cable_segment(start,mid,tile,cable_color)
+		draw_cable_segment(mid,finish,tile,cable_color)
 		if live:
 			var t := fposmod(phase*0.7+float(from_cell.x)*0.1,1.0)
 			var packet := start.lerp(mid,t*2.0) if t<0.5 else mid.lerp(finish,(t-0.5)*2.0)
@@ -383,10 +388,10 @@ func _draw() -> void:
 			if floori(pos.x+pos.y+0.5)==depth:
 				draw_staff(project_cell(pos.x+0.5,pos.y+0.5),tile,int(agent.index),bool(agent.working),agent.cell!=agent.next,Vector2(agent.next-agent.cell))
 
-	draw_sleeping_cat(project_cell(float(n)-0.5,float(n)+0.26),tile.x)
+	draw_sleeping_cat(project_cell(float(n)-0.5,float(n)-0.15),tile.x)
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
 		var p := project_cell(hover.x+0.5,hover.y+0.5)
-		var ghost_size := tile.x*2.0
+		var ghost_size := tile.x*2.05
 		var ghost := equipment_art(selected)
 		draw_texture_rect(ghost,Rect2(p-Vector2(ghost_size*0.5,ghost_size*0.91),Vector2.ONE*ghost_size),false,Color("#ffffff80"))
 	for effect in floating_effects:
@@ -399,7 +404,7 @@ func _draw() -> void:
 		var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
 		draw_string_outline(font,pos-Vector2(width/2.0,0),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,5,Color(1,1,1,color.a))
 		draw_string(font,pos-Vector2(width/2.0,0),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,color)
-	draw_forecourt(n,tile)
+	draw_platform_details(n,tile)
 	draw_lighting(n,tile)
 	if not cinematic:
 		draw_scene_caption(font,n)
@@ -417,7 +422,7 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: 
 		draw_set_transform(Vector2.ZERO)
 	else:
 		draw_texture_rect_region(STUDIO_ART,target,region)
-	if key in ["server","database","backup"]:
+	if key in ["server","database","backup","firewall","ddos","ips"]:
 		var glow := Color("#65f5c4") if model.uptime>=85.0 else Color("#ff7c8b")
 		for slot in range(3):
 			var led := target.position + Vector2(side*(0.40 if key=="server" else 0.32),side*(0.49+slot*0.09))
@@ -429,7 +434,7 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: 
 		var led := target.position+Vector2(side*35.0/128.0,side*52.0/128.0)
 		if orientation==1:
 			led.x = 2.0*p.x-led.x
-		draw_rect(Rect2(led.round(),Vector2.ONE*maxf(2.0,roundf(side*0.04))),Color("#ff7581") if model.uptime<85.0 else Color("#b9ffe5"))
+		draw_rect(Rect2(led.round(),Vector2.ONE*maxf(1.0,roundf(side*0.025))),Color("#ff7581") if model.uptime<85.0 else Color("#b9ffe5"))
 	var alert: bool = (model.incident == "DDoS" and key == "network") or (model.incident in ["Ransomware","Data breach"] and key == "database") or (model.uptime < 85.0 and key == "server")
 	if (model.power_factor()<0.99 or model.thermal_factor()<0.99) and key in ["server","database"]:
 		alert = true
@@ -454,8 +459,9 @@ func draw_room(n: int,tile: Vector2) -> void:
 		draw_pixel_wall(project_cell(0,i),project_cell(0,i+1),3 if i%3==2 else 1)
 		if i%2==0:
 			draw_line(project_cell(i,0)-Vector2(0,tile.x*0.36),project_cell(i+1,0)-Vector2(0,tile.x*0.36),Color("#e9b649"),2.0,false)
-	draw_plant(project_cell(-0.32,n-0.15),tile.x)
-	draw_plant(project_cell(n-0.15,-0.32),tile.x)
+	for i in range(0,n,3):
+		draw_detail_art(project_cell(0,i+0.5)-Vector2(0,tile.x*0.30),tile.x*0.70,1)
+		draw_detail_art(project_cell(i+0.5,0)-Vector2(0,tile.x*0.05),tile.x*0.48,4)
 
 func draw_pixel_wall(a: Vector2,b: Vector2,kind: int) -> void:
 	var width := absf(b.x-a.x)
@@ -483,15 +489,20 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walk
 		role = 1 if name_role=="Security" else (2 if name_role=="Research" else 0)
 	var frame := 4+floori(phase*5.0)%2 if working else (floori(phase*8.0+idx)%4 if walking else 0)
 	var row := role*4+idx%4
-	var height := maxf(14.0,roundf(tile.x*1.20))
+	if direction.length_squared()>0.0:
+		staff_facing[idx] = direction
+	var facing: Vector2 = staff_facing.get(idx,Vector2(1,0))
+	var worker_texture: Texture2D = BACK_WORKER_ART if facing.x+facing.y<0.0 else WORKER_ART
+	var height := maxf(14.0,roundf(tile.x*1.25))
 	var dims := Vector2(roundf(height*2.0/3.0),height)
 	var dest := Rect2((p-Vector2(dims.x*0.5,dims.y*0.94)).round(),dims)
-	if direction.x-direction.y<0.0:
+	draw_soft_shadow(p,tile.x*0.24,tile.y*0.24)
+	if facing.x-facing.y<0.0:
 		draw_set_transform(p.round(),0.0,Vector2(-1,1))
-		draw_texture_rect_region(WORKER_ART,Rect2(dest.position-p.round(),dest.size),Rect2(frame*32,row*48,32,48))
+		draw_texture_rect_region(worker_texture,Rect2(dest.position-p.round(),dest.size),Rect2(frame*32,row*48,32,48))
 		draw_set_transform(Vector2.ZERO)
 	else:
-		draw_texture_rect_region(WORKER_ART,dest,Rect2(frame*32,row*48,32,48))
+		draw_texture_rect_region(worker_texture,dest,Rect2(frame*32,row*48,32,48))
 	if working:
 		var marker := (p+Vector2(dims.x*0.20,-dims.y*0.55)).round()
 		var work_color := Color("#ffce71") if role==0 else (Color("#81dfff") if role==1 else Color("#9dec9d"))
@@ -592,48 +603,48 @@ func draw_soft_shadow(p: Vector2, rx: float, ry: float) -> void:
 			points.append(p+Vector2(cos(angle)*rx*spread,sin(angle)*ry*spread))
 		draw_colored_polygon(points,Color(0.13,0.27,0.32,0.045))
 
-func draw_landscape() -> void:
+func draw_stage() -> void:
 	var night := model!=null and is_night()
-	draw_texture_rect_region(CITY_ART,Rect2(Vector2.ZERO,size),Rect2(0,320 if night else 0,640,320))
-	var car_x := fposmod(phase*18.0,size.x+80.0)-40.0
-	var car_y := size.y*(0.43+0.4*car_x/maxf(size.x,1.0))
-	draw_prop(Vector2(car_x,car_y),36.0,0)
+	draw_texture_rect_region(STAGE_ART,Rect2(Vector2.ZERO,size),Rect2(0,512 if night else 0,1024,512))
+	# A restrained presentation grid, not an outdoor environment.
+	var spacing := 48.0
+	var grid_color := Color("#b3d9d50b") if not night else Color("#8eafce09")
+	for i in range(-ceili(size.y/spacing)-1,ceili(size.x/spacing)+2):
+		var x := float(i)*spacing
+		draw_line(Vector2(x,0),Vector2(x+size.y*2.0,size.y),grid_color,1.0,false)
+		draw_line(Vector2(x,0),Vector2(x-size.y*2.0,size.y),grid_color,1.0,false)
 
 func is_night() -> bool:
 	return lighting_mode==2 or (lighting_mode==0 and model!=null and model.day%4==0)
 
-func draw_city_lot(n: int,tile: Vector2) -> void:
-	var a := project_cell(-1.12,-1.12)
-	var b := project_cell(n+1.12,-1.12)
-	var c := project_cell(n+1.12,n+1.12)
-	var d := project_cell(-1.12,n+1.12)
-	poly([a+Vector2(0,7),b+Vector2(0,7),c+Vector2(0,7),d+Vector2(0,7)],Color("#2e4952"))
-	poly([a,b,c,d],Color("#c4c9b5"))
-	poly([project_cell(-0.88,-0.88),project_cell(n+0.88,-0.88),project_cell(n+0.88,n+0.88),project_cell(-0.88,n+0.88)],Color("#88a191"))
-	# Dedicated service road and parking along the visible right edge.
-	poly([project_cell(n+0.12,0),project_cell(n+0.96,0),project_cell(n+0.96,n),project_cell(n+0.12,n)],Color("#556d73"))
-	for i in range(n+1):
-		draw_line(project_cell(n+0.22,i),project_cell(n+0.89,i),Color("#ded9b8"),2.0,false)
-		if i%2==0:
-			draw_line(project_cell(-0.94,i),project_cell(-0.94,i+0.55),Color("#e2dfc9"),2.0,false)
+func draw_plinth(n: int,tile: Vector2) -> void:
+	var edge := 0.27
+	var a := project_cell(-edge,-edge)
+	var b := project_cell(n+edge,-edge)
+	var c := project_cell(n+edge,n+edge)
+	var d := project_cell(-edge,n+edge)
+	var base := Vector2(0,tile.y*0.92)
+	for layer in range(4,0,-1):
+		var shift := Vector2(0,tile.y*(0.95+float(layer)*0.18))
+		var spread := float(layer)*tile.x*0.12
+		poly([a+shift-Vector2(0,spread),b+shift+Vector2(spread,0),c+shift+Vector2(0,spread),d+shift-Vector2(spread,0)],Color("#081a2930"))
+	poly([d,c,c+base,d+base],Color("#344c5c"))
+	poly([c,b,b+base,c+base],Color("#203747"))
+	poly([a,b,c,d],Color("#9caeb0"))
+	draw_line(d,c,Color("#dde4d6"),3.0,false)
+	draw_line(c,b,Color("#94b3ba"),3.0,false)
+	draw_line(d+base,c+base,Color("#172b39"),3.0,false)
+	draw_line(c+base,b+base,Color("#172b39"),3.0,false)
 	for i in range(n):
-		if i%2==0:
-			draw_prop(project_cell(-0.64,i+0.5),tile.x*1.2,1)
-	for i in range(n):
-		var left := project_cell(i+0.04,n+0.18)
-		var right := project_cell(i+0.96,n+0.18)
-		draw_line(left,right,Color("#c2d1be"),2.0,false)
+		var p := project_cell(i+0.5,n+edge)+base*0.55
+		draw_line(p-Vector2(tile.x*0.10,0),p+Vector2(tile.x*0.10,0),Color("#8ba5a6"),2.0,false)
 
-func draw_forecourt(n: int,tile: Vector2) -> void:
-	# Props are rendered after the facility so the service entrance remains visible.
-	for i in range(0,n,2):
-		var lamp := project_cell(i+0.5,n+0.75)
-		draw_prop(lamp,tile.x*0.86,2)
-	draw_prop(project_cell(n+0.57,1.5),tile.x*1.24,0)
-	if n>=6:
-		draw_prop(project_cell(n+0.57,3.5),tile.x*1.24,0)
-	draw_prop(project_cell(n+0.52,n+0.42),tile.x*0.74,4)
-	draw_prop(project_cell(-0.45,n+0.58),tile.x*0.85,1)
+func draw_platform_details(n: int,tile: Vector2) -> void:
+	# Small nameplate on the cutaway base. No road, vehicles or external landscaping.
+	var p := project_cell(float(n)-0.72,float(n)+0.26)+Vector2(0,tile.y*0.44)
+	var font := get_theme_default_font()
+	draw_rect(Rect2(p-Vector2(23,7),Vector2(46,14)),Color("#1b303d"))
+	draw_string(font,p-Vector2(17,-3),"DC-01",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#d8c185"))
 
 func draw_exterior(n: int,tile: Vector2) -> void:
 	var a := project_cell(0,0)
@@ -657,10 +668,10 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 		for y in range(1,n-1,3):
 			var p := project_cell(x+0.5,y+0.5)+h
 			var side := tile.x*1.65
-			draw_texture_rect(equipment_art("cooler"),Rect2((p-Vector2(side*0.5,side*0.91)).round(),Vector2.ONE*side),false)
 			var conduit := project_cell(x+0.5,0.5)+h
 			draw_line(conduit,p,Color("#314f61"),5.0,false)
 			draw_line(conduit-Vector2(0,2),p-Vector2(0,2),Color("#c3c9bc"),2.0,false)
+			draw_texture_rect(equipment_art("cooler"),Rect2((p-Vector2(side*0.5,side*0.91)).round(),Vector2.ONE*side),false)
 			var steam := floori(phase*3.0+float(x+y))%4
 			draw_rect(Rect2((p-Vector2(2.0,tile.x*0.8+float(steam)*3.0)).round(),Vector2(4+steam*2,4)),Color(0.8,0.9,0.94,0.5-float(steam)*0.1))
 	draw_line(d+h,c+h,Color("#d8e3e7"),3.0,false)
@@ -688,30 +699,33 @@ func glow_at(p: Vector2,diameter: float,tint: Color) -> void:
 func draw_lighting(n: int,tile: Vector2) -> void:
 	if not is_night():
 		return
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#0d244d59"))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#10233d34"))
 	for i in range(n):
-		var p := project_cell(i+0.5,0)-Vector2(0,tile.x*0.60)
-		if not exterior:
-			p = project_cell(0,i+0.5)-Vector2(0,tile.x*0.62)
-		glow_at(p,tile.x*1.65,Color(1.0,0.90,0.68,0.60))
-		draw_rect(Rect2(p.round()-Vector2(2,2),Vector2(4,3)),Color("#fff0bc"))
+		var p := project_cell(i+0.5,0)-Vector2(0,tile.x*0.73)
+		glow_at(p,tile.x*1.6,Color(0.65,0.90,1.0,0.52))
+		draw_rect(Rect2(p.round()-Vector2(2,2),Vector2(4,3)),Color("#d3f4f1"))
 		if exterior:
-			var window := project_cell(i+0.5,n)-Vector2(0,tile.x*0.46)
-			glow_at(window,tile.x*1.45,Color(1.0,0.78,0.45,0.65))
-			var ground := project_cell(i+0.5,n+0.45)
-			poly([ground-Vector2(tile.x*0.42,0),ground+Vector2(0,-tile.y*0.62),ground+Vector2(tile.x*0.42,0),ground+Vector2(0,tile.y*0.62)],Color("#ffc66b22"))
+			var window := project_cell(i+0.5,n)-Vector2(0,tile.x*0.48)
+			glow_at(window,tile.x*1.5,Color(1.0,0.78,0.45,0.75))
 		else:
-			var desk := project_cell(i+0.5,n-0.5)
-			glow_at(desk,tile.x*2.0,Color(1.0,0.88,0.65,0.24))
-	for i in range(0,n,2):
-		var lamp := project_cell(i+0.5,n+0.75)-Vector2(0,tile.x*0.48)
-		glow_at(lamp,tile.x*1.9,Color(1.0,0.82,0.46,0.72))
-	if not exterior:
-		for id in model.layout:
-			var cell: Vector2i = model.parse_cell(id)
-			var p := project_cell(cell.x+0.5,cell.y+0.5)-Vector2(tile.x*0.2,tile.x*0.6)
-			if model.is_network_device(id):
-				glow_at(p,tile.x*0.78,Color(0.35,0.9,1.0,0.38))
+			var q := project_cell(0,i+0.5)-Vector2(0,tile.x*0.63)
+			glow_at(q,tile.x*1.7,Color(1.0,0.86,0.53,0.58))
+	if exterior:
+		return
+	for x in range(n):
+		for y in range(n):
+			var cell := Vector2i(x,y)
+			var kind: String = model.zone_at(cell)
+			var art: int = model.furniture_at(cell)
+			if art>=0:
+				var p := project_cell(x+0.5,y+0.5)-Vector2(0,tile.x*0.35)
+				var tint := Color(0.35,0.88,1.0,0.40) if kind=="SOC" else Color(1.0,0.84,0.50,0.38)
+				glow_at(p,tile.x*1.48,tint)
+	for id in model.layout:
+		var cell: Vector2i = model.parse_cell(id)
+		var p := project_cell(cell.x+0.5,cell.y+0.5)-Vector2(tile.x*0.2,tile.x*0.64)
+		if model.is_network_device(id):
+			glow_at(p,tile.x*0.9,Color(0.30,0.95,1.0,0.48))
 
 func draw_scene_caption(font: Font,n: int) -> void:
 	var name_text := L10N.phrase("Exterior" if exterior else "Facility",locale)
@@ -751,6 +765,10 @@ func draw_zone_detail(p: Vector2, tile: Vector2, art_index: int) -> void:
 	var side := tile.x*2.05
 	var region := Rect2((art_index%3)*128,floori(art_index/3.0)*128,128,128)
 	draw_texture_rect_region(INTERIOR_ART,Rect2((p-Vector2(side*0.5,side*0.91)).round(),Vector2.ONE*side),region)
+	if art_index==0 or art_index==1:
+		draw_detail_art(p+Vector2(tile.x*0.20,tile.y*0.33),tile.x*0.56,0)
+	elif art_index==2:
+		draw_detail_art(p+Vector2(-tile.x*0.31,tile.y*0.21),tile.x*0.59,3)
 
 func draw_room_edges(cell: Vector2i,tile: Vector2,front: bool) -> void:
 	var index: int = model.room_index(cell)
@@ -773,22 +791,57 @@ func draw_room_edges(cell: Vector2i,tile: Vector2,front: bool) -> void:
 			draw_partition(points[3],points[2],tile,true,false)
 
 func draw_partition(a: Vector2,b: Vector2,tile: Vector2,front: bool,door: bool) -> void:
-	var h := Vector2(0,-tile.x*(0.20 if front else 0.72))
+	var h := Vector2(0,-tile.x*(0.32 if front else 0.92))
 	if door:
-		draw_partition(a,a.lerp(b,0.18),tile,front,false)
-		draw_partition(a.lerp(b,0.82),b,tile,front,false)
-		draw_line(a.lerp(b,0.18),a.lerp(b,0.82),Color("#e2b875"),3.0,true)
+		draw_partition(a,a.lerp(b,0.16),tile,front,false)
+		draw_partition(a.lerp(b,0.84),b,tile,front,false)
+		var left := a.lerp(b,0.16)
+		var right := a.lerp(b,0.84)
+		draw_line(left,right,Color("#e4ba6d"),3.0,false)
+		draw_line(left+h,right+h,Color("#c2d7d6"),3.0,false)
+		draw_line(left,left+h,Color("#a1b9bd"),2.0,false)
+		draw_line(right,right+h,Color("#a1b9bd"),2.0,false)
+		draw_rect(Rect2((right+h*0.43).round(),Vector2(3,5)),Color("#77e6ba"))
 		return
-	var tint := Color("#536b83") if front else Color("#8299ae")
-	poly([a,b,b+h,a+h],tint)
-	poly([a+h,b+h,b+h+Vector2(0,-3),a+h+Vector2(0,-3)],Color("#c8d3dc"))
-	draw_line(a,b,Color("#56798b"),2.0,true)
-	if not front:
-		var l := a.lerp(b,0.12)
-		var r := a.lerp(b,0.88)
-		poly([l+h*0.22,r+h*0.22,r+h*0.84,l+h*0.84],Color("#7098ad"))
-		poly([l+h*0.30,r+h*0.30,r+h*0.76,l+h*0.76],Color("#70a6b1"))
-		draw_line(l+h*0.30,r+h*0.30,Color("#c4e5ea"),2.0,false)
-		for j in range(1,4):
-			var mid := l.lerp(r,float(j)/4.0)
-			draw_line(mid+h*0.22,mid+h*0.84,Color("#405c73"),2.0,false)
+	# Glass stays translucent, so the cutaway never conceals furniture or workers.
+	poly([a,b,b+h*0.23,a+h*0.23],Color("#4c6979"))
+	poly([a+h*0.23,b+h*0.23,b+h,a+h],Color("#91c9d53a") if front else Color("#a4dce05e"))
+	draw_line(a+h,b+h,Color("#c7e2df"),3.0,false)
+	draw_line(a,b,Color("#405c6a"),2.0,false)
+	draw_line(a,a+h,Color("#9ebfc6"),2.0,false)
+	draw_line(b,b+h,Color("#7297a8"),2.0,false)
+	var mid := a.lerp(b,0.5)
+	draw_line(mid+h*0.23,mid+h,Color("#a5c4c6"),1.0,false)
+	draw_line(a.lerp(b,0.18)+h*0.75,a.lerp(b,0.72)+h*0.53,Color("#e3f5e882"),2.0,false)
+
+
+func draw_floor_detail(cell: Vector2i,tile: Vector2,zone: String) -> void:
+	var p := project_cell(cell.x+0.5,cell.y+0.5)
+	if zone=="Server" and (cell.x==model.grid_size-1 or cell.y==model.grid_size-1):
+		var a := project_cell(cell.x+0.10,cell.y+0.10)
+		var b := project_cell(cell.x+0.90,cell.y+0.10) if cell.y==model.grid_size-1 else project_cell(cell.x+0.10,cell.y+0.90)
+		draw_line(a,b,Color("#b9c9c4"),2.0,false)
+	if zone=="SOC":
+		var offset := Vector2(tile.x*0.22,tile.y*0.22)
+		draw_line(p-offset,p+offset,Color("#a4d2d1"),1.0,false)
+	elif zone=="Break":
+		var points := tile_points(cell.x,cell.y)
+		draw_colored_polygon(points,Color("#efc17720"))
+
+func draw_cable_segment(a: Vector2,b: Vector2,tile: Vector2,live_color: Color) -> void:
+	if a.distance_squared_to(b)<1.0:
+		return
+	var width := maxf(4.0,tile.x*0.15)
+	var normal := (b-a).normalized().orthogonal()*width*0.36
+	draw_line(a+Vector2(0,3),b+Vector2(0,3),Color("#142b3b"),width+3.0,false)
+	draw_line(a,b,Color("#9a794a"),width,false)
+	draw_line(a-normal,b-normal,Color("#f0c779"),2.0,false)
+	draw_line(a+normal,b+normal,Color("#cfaa65"),2.0,false)
+	draw_line(a,b,live_color,2.0,false)
+	var count := maxi(1,floori(a.distance_to(b)/maxf(6.0,tile.x*0.21)))
+	for i in range(count):
+		var p := a.lerp(b,(float(i)+0.5)/float(count))
+		draw_line(p-normal,p+normal,Color("#715f45"),1.0,false)
+
+func draw_detail_art(p: Vector2,side: float,idx: int) -> void:
+	draw_texture_rect_region(DETAIL_ART,Rect2((p-Vector2(side*0.5,side*0.94)).round(),Vector2.ONE*side),Rect2((idx%3)*64,floori(idx/3.0)*64,64,64))
