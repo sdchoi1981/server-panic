@@ -106,6 +106,10 @@ var soc_tab: Button
 var shop_category: String = "Core"
 var shop_row: HBoxContainer
 var shop_toggle: Button
+var focus_button: Button
+var focus_sidebar: ScrollContainer
+var focus_mode := false
+var focus_shop_was_visible := true
 const SHOP_GROUPS = {"Core":["server","database","cache","network","router","switch","balancer"],"Security":["firewall","ddos","backup","security","ids","ips","siem"],"Utilities":["ups","generator","cooler"]}
 
 func _ready() -> void:
@@ -212,6 +216,8 @@ func _ready() -> void:
 	var room_title := label("Facility", 19, BLUE)
 	room_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	view_bar.add_child(room_title)
+	focus_button = action("Focus",toggle_focus)
+	view_bar.add_child(focus_button)
 	exterior_button = action("",func(): map_view.cancel_selection(); map_view.exterior = not map_view.exterior; refresh())
 	view_bar.add_child(exterior_button)
 	light_button = action("",func(): map_view.lighting_mode = (map_view.lighting_mode+1)%3; refresh())
@@ -284,6 +290,7 @@ func _ready() -> void:
 	utility_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(utility_status)
 	var side_scroll := ScrollContainer.new()
+	focus_sidebar = side_scroll
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side_scroll.custom_minimum_size.x = 292
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -384,7 +391,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -535,6 +542,8 @@ func new_game() -> void:
 
 func refresh() -> void:
 	apply_audio()
+	if is_instance_valid(focus_button):
+		focus_button.text = t("Exit focus" if focus_mode else "Focus")
 	if is_instance_valid(shop_toggle):
 		shop_toggle.text = t("Hide equipment" if shop_row.visible else "Show equipment")
 	refresh_inspector()
@@ -612,6 +621,7 @@ func capture_preview() -> void:
 	var market_capture := OS.get_cmdline_user_args().has("--capture-market")
 	var pixel_campus := OS.get_cmdline_user_args().has("--capture-pixel-campus")
 	var pixel_night := OS.get_cmdline_user_args().has("--capture-pixel-night")
+	var premium_focus := OS.get_cmdline_user_args().has("--capture-premium-focus")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -656,7 +666,7 @@ func capture_preview() -> void:
 		update_journal()
 		open_sidebar("Goals")
 		refresh()
-	if rooms_capture or stats_capture or immersion_capture or exterior_capture or night_capture or pixel_campus or pixel_night:
+	if rooms_capture or stats_capture or immersion_capture or exterior_capture or night_capture or pixel_campus or pixel_night or premium_focus:
 		populate_campus(sim)
 		build_demo_rooms(sim)
 		if stats_capture:
@@ -681,6 +691,10 @@ func capture_preview() -> void:
 		set_shop_visible(false)
 		map_view.zoom = 1.05
 		open_sidebar("Goals" if pixel_campus else "Stats")
+		refresh()
+	if premium_focus:
+		map_view.lighting_mode = 2
+		toggle_focus()
 		refresh()
 	if market_capture:
 		inspect_equipment(Vector2i(0,0))
@@ -726,6 +740,8 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-PixelCampus.png"
 	elif pixel_night:
 		filename = "DataCenterTycoon-PixelNight.png"
+	elif premium_focus:
+		filename = "DataCenterTycoon-PremiumFocus.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -1437,6 +1453,8 @@ func setup_inspector(parent: VBoxContainer) -> void:
 	inspector_panel.hide()
 
 func inspect_equipment(cell: Vector2i) -> void:
+	if focus_mode:
+		toggle_focus()
 	inspect_cell = cell
 	inspect_model = sim.get_instance_id()
 	inspect_key = str(sim.layout.get(sim.cell_id(cell),""))
@@ -1516,3 +1534,16 @@ func style_meter(meter: ProgressBar) -> void:
 	fill.set_content_margin_all(0)
 	meter.add_theme_stylebox_override("background",base)
 	meter.add_theme_stylebox_override("fill",fill)
+
+func toggle_focus() -> void:
+	if not is_instance_valid(focus_sidebar) or not is_instance_valid(shop_row):
+		return
+	focus_mode = not focus_mode
+	if focus_mode:
+		focus_shop_was_visible = shop_row.visible
+		focus_sidebar.hide()
+		set_shop_visible(false)
+	else:
+		focus_sidebar.show()
+		set_shop_visible(focus_shop_was_visible)
+	focus_button.text = t("Exit focus" if focus_mode else "Focus")
