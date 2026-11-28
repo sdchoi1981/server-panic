@@ -372,7 +372,7 @@ func _draw() -> void:
 				draw_zone_detail(project_cell(x+0.5,y+0.5),tile,model.furniture_at(Vector2i(x,y)))
 			if walls_visible:
 				draw_room_edges(Vector2i(x,y),tile,true)
-			for agent in navigation.agents:
+		for agent in navigation.agents:
 			var pos: Vector2 = navigation.position(agent)
 			if floori(pos.x+pos.y+0.5)==depth:
 				draw_staff(project_cell(pos.x+0.5,pos.y+0.5),tile,int(agent.index),bool(agent.working),agent.cell!=agent.next)
