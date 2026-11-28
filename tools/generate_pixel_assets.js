@@ -44,3 +44,16 @@ let ico="";icons.forEach((g,i)=>g.forEach((r,y)=>[...r].forEach((v,x)=>{if(v==="
 return {"pixel_architecture.svg":`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="48" shape-rendering="crispEdges">${walls}</svg>`,"pixel_logo.svg":`<svg xmlns="http://www.w3.org/2000/svg" width="164" height="40" shape-rendering="crispEdges">${logo}</svg>`,"pixel_toolbar.svg":`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="16" shape-rendering="crispEdges">${ico}</svg>`}
 }
 for(const [name,data] of Object.entries(buildArchitecture())) fs.writeFileSync('assets/art/'+name,data);
+
+function buildProps(){
+const r=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+const p=(pts,c)=>`<polygon points="${pts}" fill="${c}"/>`;
+const cat=r(7,19,20,5,"#29384c")+r(7,12,18,10,"#e9bb8c")+r(3,9,12,11,"#fff1d3")+r(4,5,4,5,"#e5ad84")+r(11,6,4,4,"#e5ad84")+r(6,13,2,1,"#42394a")+r(11,13,2,1,"#42394a")+r(9,16,2,1,"#ad766b")+r(24,10,3,9,"#dca67e")+r(20,8,6,3,"#dca67e");
+let van=p("5,24 28,12 47,21 24,34","#1b2b40")+p("5,14 28,2 47,11 24,23","#dbe5e4")+p("5,14 24,23 24,34 5,25","#a7baca")+p("24,23 47,11 47,22 24,34","#527b96")+p("6,15 15,11 24,15 15,19","#41657d")+p("25,23 34,19 34,23 25,27","#8be2dd")+r(9,24,5,5,"#182a3c")+r(19,29,5,5,"#182a3c")+r(27,28,5,3,"#17283d")+r(40,21,5,3,"#17283d")+r(6,20,2,2,"#fff0ab")+r(20,26,2,2,"#fff0ab");
+let tree=r(22,19,5,20,"#795843")+r(24,22,2,16,"#af8359");for(let j=0;j<34;j++){const x=8+j*13%29,y=3+j*7%23;tree+=r(x,y,6,5,["#225844","#39794d","#6ba753","#a0c768"][j%4])}tree+=p("13,38 25,32 37,38 25,44","#314c46");
+let lamp=r(22,8,3,29,"#273b4e")+r(19,36,9,3,"#526b78")+r(17,6,13,4,"#293a4a")+r(18,9,11,3,"#ffcf76")+r(20,11,7,2,"#fff0c1");
+let fence="";for(let j=0;j<7;j++){let x=4+j*6,y=24+Math.floor(x/2);fence+=r(x,y-16,2,16,"#263747")+r(x,y-17,2,2,"#94a5b6")}for(let x=4;x<42;x++){let y=24+Math.floor(x/2);fence+=r(x,y-13,1,2,"#5d7486")+r(x,y-5,1,2,"#5d7486")}
+let sign=p("3,23 26,12 45,22 23,33","#243a51")+p("3,12 26,1 45,11 23,22","#567d90")+p("3,12 23,22 23,33 3,23","#2a5066")+p("23,22 45,11 45,22 23,33","#173449")+r(9,17,3,2,"#68f2c2")+r(13,19,3,2,"#68f2c2")+r(17,21,3,2,"#68f2c2");
+let parts=[van,tree,lamp,fence,sign,`<g transform="translate(8 14)">${cat}</g>`];return {"pixel_props.svg":`<svg xmlns="http://www.w3.org/2000/svg" width="288" height="48" shape-rendering="crispEdges">${parts.map((v,i)=>`<g transform="translate(${i*48} 0)">${v}</g>`).join("")}</svg>`,"pixel_cat.svg":`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" shape-rendering="crispEdges">${cat}</svg>`}
+}
+for(const [name,data] of Object.entries(buildProps())) fs.writeFileSync('assets/art/'+name,data);
