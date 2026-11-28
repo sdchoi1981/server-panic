@@ -185,6 +185,7 @@ func _ready() -> void:
 	utility_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(utility_status)
 	var side_scroll := ScrollContainer.new()
+	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side_scroll.custom_minimum_size.x = 340
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(side_scroll)
@@ -197,6 +198,7 @@ func _ready() -> void:
 	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms"]:
 		var key: String = tab
 		var button := action(key,func(): open_sidebar(key))
+		button.add_theme_font_size_override("font_size",14)
 		button.custom_minimum_size.x = 58
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		(second_tabs if key in ["Goals","Rooms"] else side_tabs).add_child(button)
@@ -269,7 +271,7 @@ func _ready() -> void:
 	bottom.add_child(log_view)
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -310,7 +312,7 @@ func action(value: String, callback: Callable) -> Button:
 	btn.text = t(value)
 	if not value.is_empty():
 		btn.set_meta("l10n",value)
-	btn.custom_minimum_size = Vector2(76, 34)
+	btn.custom_minimum_size = Vector2(64, 34)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("#d4e9ee") if state == "hover" else Color("#e5edf2")
@@ -476,6 +478,9 @@ func capture_preview() -> void:
 	var showcase := OS.get_cmdline_user_args().has("--capture-showcase") or ransomware
 	var team_capture := OS.get_cmdline_user_args().has("--capture-team")
 	var lab_capture := OS.get_cmdline_user_args().has("--capture-lab")
+	var campus_capture := OS.get_cmdline_user_args().has("--capture-campus")
+	var goals_capture := OS.get_cmdline_user_args().has("--capture-goals")
+	var locale_capture := OS.get_cmdline_user_args().has("--capture-locale")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -511,6 +516,13 @@ func capture_preview() -> void:
 		sim.tick()
 		open_sidebar("Lab" if lab_capture else "Team")
 		refresh()
+	if campus_capture or goals_capture:
+		populate_campus(sim)
+		open_sidebar("Goals" if goals_capture else "Rooms")
+		refresh()
+	if locale_capture:
+		open_sidebar("Goals")
+		refresh()
 	await get_tree().create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
 	if not title_capture and not hud_fits():
@@ -526,6 +538,12 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-Team.png"
 	elif lab_capture:
 		filename = "DataCenterTycoon-Lab.png"
+	elif campus_capture:
+		filename = "DataCenterTycoon-Campus.png"
+	elif goals_capture:
+		filename = "DataCenterTycoon-Goals.png"
+	elif locale_capture:
+		filename = "DataCenterTycoon-" + locale + ".png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -570,6 +588,7 @@ func show_title() -> void:
 		demo.hire_staff()
 	demo.assign_staff(2,"Security")
 	demo.assign_staff(3,"Research")
+	populate_campus(demo)
 	for pos in [Vector2i(1,2),Vector2i(0,2),Vector2i(2,2),Vector2i(4,1)]:
 		demo.connect_at(Vector2i(2,0),pos)
 	var title_map := ConstructionMap.new()
@@ -755,12 +774,12 @@ func refresh_staff() -> void:
 		role.select(Simulation.ROLES.find(worker.role))
 		role.item_selected.connect(func(index: int): sim.assign_staff(id,Simulation.ROLES[index]); refresh.call_deferred())
 		for state in ["normal","hover","pressed","disabled","focus"]:
-				if hire_button.has_theme_stylebox_override(state):
-					role.add_theme_stylebox_override(state,hire_button.get_theme_stylebox(state))
-			role.add_theme_color_override("font_color",INK)
-			role.add_theme_color_override("font_hover_color",INK)
-			role.add_theme_color_override("font_pressed_color",INK)
-			row.add_child(role)
+			if hire_button.has_theme_stylebox_override(state):
+				role.add_theme_stylebox_override(state,hire_button.get_theme_stylebox(state))
+		role.add_theme_color_override("font_color",INK)
+		role.add_theme_color_override("font_hover_color",INK)
+		role.add_theme_color_override("font_pressed_color",INK)
+		row.add_child(role)
 		row.add_child(label("$%d/d" % (70+int(worker.skill)*25),12,MUTED))
 
 func setup_tech(parent: VBoxContainer) -> void:
@@ -866,6 +885,35 @@ func setup_goals(parent: VBoxContainer) -> void:
 		card.add_child(button)
 		mission_buttons[i] = button
 	goals_panel.hide()
+
+func populate_campus(model: Simulation) -> void:
+	model.cash = 100000
+	while model.grid_size<8:
+		model.expand()
+	for y in range(3):
+		for x in range(3):
+			model.set_zone(Vector2i(x+4,y),"SOC")
+			model.set_zone(Vector2i(x+4,y+3),"Office")
+			model.set_zone(Vector2i(x,y+4),"Break")
+	for pos in [Vector2i(0,1),Vector2i(1,1),Vector2i(2,1),Vector2i(3,1)]:
+		if model.buy_at("server",pos):
+			model.connect_at(Vector2i(2,0),pos)
+	for pos in [Vector2i(0,2),Vector2i(1,2)]:
+		if model.buy_at("database",pos):
+			model.connect_at(Vector2i(2,0),pos)
+	for pos in [Vector2i(3,0),Vector2i(3,2)]:
+		if model.buy_at("network",pos):
+			model.connect_at(Vector2i(2,0),pos)
+	model.buy_at("generator",Vector2i(3,4))
+	model.buy_at("generator",Vector2i(3,5))
+	model.buy_at("cooler",Vector2i(2,3))
+	model.buy_at("cooler",Vector2i(3,3))
+	while model.staff.size()<3:
+		model.hire_staff()
+	model.assign_staff(2,"Security")
+	model.assign_staff(3,"Research")
+	model.sign_contract(1)
+	model.update_tutorial()
 
 func refresh_goals() -> void:
 	if not is_instance_valid(tutorial_label):
