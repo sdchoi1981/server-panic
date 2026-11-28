@@ -1,6 +1,8 @@
 extends RefCounted
 
 const ScenarioCatalog = preload("res://src/scenario_catalog.gd")
+const Enterprise = preload("res://src/enterprise.gd")
+var enterprise = Enterprise.new()
 var scenario_id: String = ""
 var scenario_state: String = "active"
 var scenario_event_started: bool = false
@@ -25,7 +27,10 @@ const EQUIPMENT = {
 	"cooler": {"name": "Cooling unit", "cost": 1400, "upkeep": 55, "max": 8},
 	"ids": {"name": "IDS sensor", "cost": 1100, "upkeep": 45, "max": 4},
 	"ips": {"name": "IPS appliance", "cost": 1900, "upkeep": 70, "max": 4},
-	"siem": {"name": "SIEM console", "cost": 2400, "upkeep": 90, "max": 3}
+	"siem": {"name": "SIEM console", "cost": 2400, "upkeep": 90, "max": 3},
+	"gpu": {"name":"GPU rack","cost":4800,"upkeep":230,"max":12},
+	"liquid":{"name":"Liquid cooling","cost":3200,"upkeep":100,"max":8},
+	"storage":{"name":"Storage array","cost":2800,"upkeep":85,"max":8}
 }
 const CONTRACTS = [
 	{"name": "Local web hosting", "demand": 350, "income": 720, "rep": 0},
@@ -41,7 +46,7 @@ var stable_days: int = 0
 var cash: int = 12000
 var day: int = 1
 var reputation: float = 55.0
-var equipment: Dictionary = {"server": 1, "database": 1, "cache": 0, "network": 1, "firewall": 0, "ddos": 0, "backup": 0, "security": 0, "router": 0, "switch": 0, "balancer": 0, "ups": 0, "generator": 0, "cooler": 0, "ids": 0, "ips": 0, "siem": 0}
+var equipment: Dictionary = {"server": 1, "database": 1, "cache": 0, "network": 1, "firewall": 0, "ddos": 0, "backup": 0, "security": 0, "router": 0, "switch": 0, "balancer": 0, "ups": 0, "generator": 0, "cooler": 0, "ids": 0, "ips": 0, "siem": 0, "gpu":0, "liquid":0, "storage":0}
 var contracts: Array = [0]
 var traffic: float = 350.0
 var uptime: float = 100.0
@@ -71,9 +76,9 @@ const ROLES = ["Operations","Security","Research"]
 const STAFF_NAMES = ["Mina","Oliver","Hana","Leo","Sora","Finn","Nari","Theo"]
 const MAX_STAFF = 8
 const CYBER_EVENTS = ["DDoS","Data breach","Ransomware"]
-const NETWORK_KEYS = ["server", "database", "cache", "network", "firewall", "ddos", "backup", "router", "switch", "balancer", "ids", "ips", "siem"]
+const NETWORK_KEYS = ["server", "database", "cache", "network", "firewall", "ddos", "backup", "router", "switch", "balancer", "ids", "ips", "siem", "gpu", "storage"]
 const TRANSIT_KEYS = ["network", "router", "switch", "balancer", "firewall", "ddos", "ips"]
-const WATTS = {"server": 1800, "database": 1400, "cache": 800, "network": 350, "firewall": 450, "ddos": 600, "backup": 700, "security": 0, "router": 250, "switch": 200, "balancer": 400, "ups": 100, "generator": 0, "cooler": 700, "ids": 150, "ips": 300, "siem": 350}
+const WATTS = {"server": 1800, "database": 1400, "cache": 800, "network": 350, "firewall": 450, "ddos": 600, "backup": 700, "security": 0, "router": 250, "switch": 200, "balancer": 400, "ups": 100, "generator": 0, "cooler": 700, "ids": 150, "ips": 300, "siem": 350, "gpu":3200, "liquid":500, "storage":1100}
 const BASE_POWER = 8000.0
 const BASE_COOLING = 5000.0
 const MAX_GRID = 12
@@ -432,7 +437,7 @@ func heat_output() -> float:
 	return maxf(0.0,power_draw()-float(equipment.cooler)*700.0*(1.0-int(tech.efficiency)*0.08))*0.95
 
 func cooling_supply() -> float:
-	return (BASE_COOLING + float(equipment.cooler)*4500.0*power_factor())*(1.0+int(tech.cooling)*0.15)
+	return (BASE_COOLING + (float(equipment.cooler)*4500.0+float(equipment.liquid)*9000.0)*power_factor())*(1.0+int(tech.cooling)*0.15)
 
 func temperature() -> float:
 	return 24.0 + maxf(0.0,heat_output()-cooling_supply())/350.0
@@ -857,7 +862,9 @@ func tick() -> void:
 		incident_days -= 1
 	response_guard = maxi(0,response_guard-1)
 	var revenue := roundi(income() * uptime / 100.0 * (1.12 if difficulty=="Relaxed" else (0.92 if difficulty=="Expert" else 1.0)))
-	var expenses := upkeep() + loss + auto_cost
+	var business: Dictionary = enterprise.tick(self,online)
+	revenue += int(business.revenue)
+	var expenses := upkeep() + loss + auto_cost + int(business.cost)
 	daily_profit = revenue - expenses
 	cash += daily_profit + auto_cost
 	record_history(revenue,expenses)
@@ -875,13 +882,13 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 10, "scenario_id":scenario_id, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
+	return {"version": 11, "enterprise":enterprise.snapshot(), "scenario_id":scenario_id, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
 
 func restore(data: Dictionary) -> bool:
-	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
+	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
 		return false
 	for key in EQUIPMENT:
-		if not data.equipment.has(key) and (int(data.get("version",1)) >= 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
+		if not data.equipment.has(key) and (not key in Enterprise.DEVICES or int(data.get("version",1))>=11) and (int(data.get("version",1)) >= 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
 			return false
 	var new_contracts: Array = []
 	for value in data.contracts:
@@ -1055,6 +1062,8 @@ func restore(data: Dictionary) -> bool:
 	scenario_event_days_ok = clampi(int(data.get("scenario_event_days_ok",0)),0,day)
 	scenario_completed_day = clampi(int(data.get("scenario_completed_day",day if scenario_state=="won" else 0)),0,day) if scenario_state=="won" else 0
 	scenario_failure = str(data.get("scenario_failure","")) if scenario_state=="failed" else ""
+	enterprise = Enterprise.new()
+	enterprise.restore(data.get("enterprise",{}))
 	return true
 
 # Scenario presets are only applied to a fresh company, never to loaded saves.
@@ -1127,3 +1136,11 @@ func scenario_progress(locale: String = "en") -> String:
 		"c4","ransom": return language.phrase("%d infected · %d isolated · %.1f%%",locale) % [infected.size(),isolated.size(),uptime]
 		"c5": return language.phrase("Compute L%d · Cooling L%d · %d RPS",locale) % [int(tech.compute),int(tech.cooling),roundi(network_capacity())]
 	return ""
+
+func buy_region(region: String) -> bool:
+	if not enterprise.can_expand(region) or cash<enterprise.site_cost(region):
+		return false
+	cash -= enterprise.site_cost(region)
+	enterprise.expand_site(region)
+	log_event("Regional capacity expanded: "+region)
+	return true

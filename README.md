@@ -21,3 +21,7 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 - Lean startup starts with $8,500 at Standard, preserving the difficulty scaling. Old saves remain readable. Release packaging stays opt-in.
 
 - CI exercises all 11 finite scenarios at each of the three difficulties with two fixed seeds (66 routes), including public gameplay actions and save/load during the run. It also checks impossible incident failure and endless mode.
+
+## RC16 Enterprise Edition
+- Three buildable equipment types (GPU rack, liquid cooling, storage array), seven optional cloud/AI products with price tiers and shared capacity/SLA penalties, and three abstract regional facilities with capacity upgrades, active-active/DR routing and regional incidents.
+- Opt-in workforce policies affect fatigue, morale and costs. Market share uses service volume, reputation and availability; three rival shares are a simplified distribution, not independently simulated companies. Legacy campaign goals and local capacity remain unchanged. Save v11 accepts older saves. Regions are capacity investments, not separate editable construction maps.

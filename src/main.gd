@@ -8,6 +8,7 @@ const TOOLBAR_ART = preload("res://assets/art/premium_toolbar.svg")
 const HistoryChart = preload("res://src/history_chart.gd")
 const Simulation = preload("res://src/simulation.gd")
 const ScenarioCatalog = preload("res://src/scenario_catalog.gd")
+const Enterprise = preload("res://src/enterprise.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
 const MASCOT = preload("res://assets/art/pixel_cat.svg")
@@ -108,6 +109,14 @@ var tech_buttons: Dictionary = {}
 var sidebar_tabs: Dictionary = {}
 var current_sidebar: String = "Clients"
 var overview_panel: VBoxContainer
+var enterprise_panel: VBoxContainer
+var enterprise_summary: Label
+var enterprise_plans: Dictionary = {}
+var enterprise_regions: Dictionary = {}
+var enterprise_routing: Button
+var enterprise_hr: Button
+var enterprise_shifts: Button
+var enterprise_benefits: Button
 var overview_values: Dictionary = {}
 var overview_meters: Dictionary = {}
 var overview_chart: HistoryChart
@@ -126,7 +135,7 @@ var focus_button: Button
 var focus_sidebar: ScrollContainer
 var campus_focus_active := false
 var focus_shop_was_visible := true
-const SHOP_GROUPS = {"Core":["server","database","cache","network","router","switch","balancer"],"Security":["firewall","ddos","backup","security","ids","ips","siem"],"Utilities":["ups","generator","cooler"]}
+const SHOP_GROUPS = {"Core":["server","database","cache","network","router","switch","balancer"],"Security":["firewall","ddos","backup","security","ids","ips","siem"],"Utilities":["ups","generator","cooler"],"AI":["gpu","liquid","storage"]}
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -332,7 +341,7 @@ func _ready() -> void:
 	right.add_child(second_tabs)
 	var third_tabs := HBoxContainer.new()
 	right.add_child(third_tabs)
-	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms","Stats","Device","Overview"]:
+	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms","Stats","Device","Overview","Enterprise"]:
 		var key: String = tab
 		var button := action(key,func(): open_sidebar(key))
 		if key=="Stats" or key=="Rooms":
@@ -340,7 +349,7 @@ func _ready() -> void:
 		button.add_theme_font_size_override("font_size",14)
 		button.custom_minimum_size.x = 50
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		(third_tabs if key=="Overview" else (second_tabs if key in ["Goals","Rooms","Stats","Device"] else side_tabs)).add_child(button)
+		(third_tabs if key in ["Overview","Enterprise"] else (second_tabs if key in ["Goals","Rooms","Stats","Device"] else side_tabs)).add_child(button)
 		sidebar_tabs[key] = button
 	soc_tab = sidebar_tabs["SOC"]
 	clients_panel = VBoxContainer.new()
@@ -373,6 +382,7 @@ func _ready() -> void:
 	setup_analytics(right)
 	setup_inspector(right)
 	setup_overview(right)
+	setup_enterprise(right)
 	open_sidebar("Clients")
 	var build_panel := panel_box(root)
 	var shop_header := HBoxContainer.new()
@@ -595,6 +605,7 @@ func refresh() -> void:
 	refresh_rooms()
 	refresh_analytics()
 	refresh_overview()
+	refresh_enterprise()
 	if is_instance_valid(overhead_button):
 		overhead_button.modulate = Color("#e4c57b") if map_view.overhead_visible else Color.WHITE
 	refresh_soc()
@@ -616,7 +627,7 @@ func refresh() -> void:
 	for key in buy_buttons:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var btn: Button = buy_buttons[key]
-		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer","router":"Router","switch":"Switch","balancer":"Balancer","ups":"UPS","generator":"Generator","cooler":"Cooler","ids":"IDS","ips":"IPS","siem":"SIEM"}
+		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer","router":"Router","switch":"Switch","balancer":"Balancer","ups":"UPS","generator":"Generator","cooler":"Cooler","ids":"IDS","ips":"IPS","siem":"SIEM","gpu":"GPU","liquid":"Liquid","storage":"Storage"}
 		btn.text = "%s ×%d\n$%d" % [t(short_names[key]),sim.equipment[key],item.cost]
 		btn.tooltip_text = "%s  |  $%d  |  %d W  |  $%d/day" % [t(short_names[key]),item.cost,Simulation.WATTS[key],item.upkeep]
 		btn.disabled = not sim.can_buy(key) or not sim.valid_cell(sim.first_free())
@@ -998,7 +1009,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC15  /  Gameplay & Balance", 12, MUTED)
+	var version := label("v1.0 RC16  /  Enterprise Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1083,6 +1094,7 @@ func open_sidebar(key: String) -> void:
 	analytics_panel.visible = key == "Stats"
 	inspector_panel.visible = key == "Device"
 	overview_panel.visible = key == "Overview"
+	enterprise_panel.visible = key == "Enterprise"
 	if key!="Device":
 		sale_armed = false
 	for tab in sidebar_tabs:
@@ -1926,3 +1938,67 @@ func show_scenarios() -> void:
 			close_title())
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered(Vector2i(560,400))
+
+func setup_enterprise(parent: VBoxContainer) -> void:
+	enterprise_panel = VBoxContainer.new()
+	parent.add_child(enterprise_panel)
+	enterprise_panel.add_child(label("Enterprise",22,BLUE))
+	enterprise_summary = label("",13,INK)
+	enterprise_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	enterprise_panel.add_child(enterprise_summary)
+	enterprise_panel.add_child(label("Cloud and AI products",17,BLUE))
+	for key in Enterprise.SERVICES:
+		var id: String = key
+		var row := HBoxContainer.new()
+		enterprise_panel.add_child(row)
+		var name_label := label(str(Enterprise.SERVICES[key].name),13,INK)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_label)
+		var picker := OptionButton.new()
+		for option in ["Off","Budget","Standard","Premium"]:
+			picker.add_item(t(option))
+		picker.set_meta("options_l10n",["Off","Budget","Standard","Premium"])
+		style_option(picker)
+		row.add_child(picker)
+		picker.item_selected.connect(func(index: int): sim.enterprise.set_plan(id,index); refresh())
+		enterprise_plans[key] = picker
+	enterprise_panel.add_child(label("Regional capacity",17,BLUE))
+	for region in Enterprise.REGIONS:
+		var id: String = region
+		var btn := action("",func(): sim.buy_region(id); refresh())
+		enterprise_panel.add_child(btn)
+		enterprise_regions[region] = btn
+	enterprise_routing = action("",func(): sim.enterprise.routing = "Disaster recovery" if sim.enterprise.routing=="Active-active" else "Active-active"; refresh())
+	enterprise_panel.add_child(enterprise_routing)
+	enterprise_panel.add_child(label("Workforce policies",17,BLUE))
+	enterprise_hr = action("",func(): sim.enterprise.hr_enabled = not sim.enterprise.hr_enabled; refresh())
+	enterprise_panel.add_child(enterprise_hr)
+	enterprise_shifts = action("",func(): sim.enterprise.shifts = not sim.enterprise.shifts; refresh())
+	enterprise_panel.add_child(enterprise_shifts)
+	enterprise_benefits = action("",func(): sim.enterprise.benefits = not sim.enterprise.benefits; refresh())
+	enterprise_panel.add_child(enterprise_benefits)
+	enterprise_panel.hide()
+
+func refresh_enterprise() -> void:
+	if not is_instance_valid(enterprise_summary):
+		return
+	var e = sim.enterprise
+	var online: Dictionary = sim.online_counts()
+	enterprise_summary.text = t("Cloud revenue $%d · Costs $%d\nService SLA %.1f%% · Market share %.1f%%\nGPU online %d · Remote RPS %d\nFatigue %.0f%% · Morale %.0f%%") % [e.last_revenue,e.last_cost,e.last_sla,e.share,int(online.get("gpu",0)),roundi(e.site_capacity()),e.fatigue,e.morale]
+	if e.remote_days>0:
+		enterprise_summary.text += "\n"+t(str(e.remote_event))+" / "+t(str(e.remote_incident))+" · "+str(e.remote_days)
+	var remainder: float = 100.0-e.share
+	enterprise_summary.text += "\nNimbus %.1f%% · Atlas %.1f%% · Orion %.1f%%" % [remainder*0.45,remainder*0.33,remainder*0.22]
+	for key in enterprise_plans:
+		var picker: OptionButton = enterprise_plans[key]
+		picker.select(int(e.plans.get(key,0)))
+	for region in enterprise_regions:
+		var btn: Button = enterprise_regions[region]
+		btn.text = "%s  L%d  /  $%d" % [t(str(region)),int(e.sites.get(region,0)),e.site_cost(str(region))]
+		btn.disabled = not e.can_expand(str(region)) or sim.cash<e.site_cost(str(region))
+	enterprise_routing.text = t(str(e.routing))
+	enterprise_hr.text = t("Workforce management")+": "+t("ON" if e.hr_enabled else "Off")
+	enterprise_shifts.text = t("Shift rotation")+": "+t("ON" if e.shifts else "Off")
+	enterprise_benefits.text = t("Staff benefits")+": "+t("ON" if e.benefits else "Off")
+	enterprise_shifts.disabled = not e.hr_enabled
+	enterprise_benefits.disabled = not e.hr_enabled

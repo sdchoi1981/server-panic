@@ -6,6 +6,8 @@ signal inspected(cell: Vector2i)
 const Rc11Art = preload("res://src/rc11_art.gd")
 const Rc12Art = preload("res://src/rc12_art.gd")
 const Rc13Art = preload("res://src/rc13_art.gd")
+const ENTERPRISE_ART = preload("res://assets/art/rc16_equipment.svg")
+const ENTERPRISE_KEYS = ["gpu","liquid","storage"]
 var zoom_goal: float = -1.0
 var zoom_anchor := Vector2.ZERO
 const GLOW = preload("res://assets/art/premium_glow.svg")
@@ -99,6 +101,12 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 static func equipment_art(key: String) -> AtlasTexture:
+	if key in ENTERPRISE_KEYS:
+		var tex := AtlasTexture.new()
+		tex.atlas = ENTERPRISE_ART
+		tex.region = Rect2(ENTERPRISE_KEYS.find(key)*128,0,128,128)
+		tex.filter_clip = true
+		return tex
 	if Rc11Art.EQUIPMENT.has(key) and Rc11Art.texture()!=null:
 		return Rc11Art.sprite(int(Rc11Art.EQUIPMENT[key]))
 	var premium := Rc12Art.equipment(key)
@@ -428,7 +436,7 @@ func _draw() -> void:
 	draw_sleeping_cat(project_cell(float(n)-0.5,float(n)-0.15),tile.x)
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
 		var p := project_cell(hover.x+0.5,hover.y+0.5)
-		var illustrated: bool = (Rc11Art.EQUIPMENT.has(selected) and Rc11Art.texture()!=null) or selected in Rc12Art.EQUIPMENT
+		var illustrated: bool = (Rc11Art.EQUIPMENT.has(selected) and Rc11Art.texture()!=null) or selected in Rc12Art.EQUIPMENT or selected in ENTERPRISE_KEYS
 		var ghost_size := tile.x*(1.76 if illustrated else 2.05)
 		var ghost := equipment_art(selected)
 		draw_texture_rect(ghost,Rect2(p-Vector2(ghost_size*0.5,ghost_size*(0.95 if illustrated else 0.91)),Vector2.ONE*ghost_size),false,Color("#ffffff80"))
@@ -449,7 +457,7 @@ func _draw() -> void:
 	draw_incident_banner(font)
 
 func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: int = 0) -> void:
-	var new_art: bool = (Rc11Art.EQUIPMENT.has(key) and Rc11Art.texture()!=null) or key in Rc12Art.EQUIPMENT
+	var new_art: bool = (Rc11Art.EQUIPMENT.has(key) and Rc11Art.texture()!=null) or key in Rc12Art.EQUIPMENT or key in ENTERPRISE_KEYS
 	var side := tile.x*(1.76 if new_art else 2.05)
 	var target := Rect2((p-Vector2(side*0.5,side*(0.95 if new_art else 0.91))).round(),Vector2.ONE*side)
 	draw_soft_shadow(p+Vector2(tile.x*0.16,tile.y*0.14),tile.x*0.70,tile.y*0.48)
