@@ -90,6 +90,7 @@ const TUTORIAL = [
 ]
 var zones: Dictionary = {}
 var rooms: Array = []
+var rotations: Dictionary = {}
 var history: Array = []
 const HISTORY_LIMIT = 90
 const ROOM_TILE_COST = 90
@@ -110,6 +111,83 @@ func set_zone(cell: Vector2i, zone: String) -> bool:
 	else:
 		zones[id] = zone
 	return true
+
+func rotation_at(cell: Vector2i) -> int:
+	return int(rotations.get(cell_id(cell),0))
+
+func rotate_at(cell: Vector2i) -> bool:
+	var id := cell_id(cell)
+	if not layout.has(id) or layout[id]=="security":
+		return false
+	var value := (rotation_at(cell)+1)%2
+	if value==0:
+		rotations.erase(id)
+	else:
+		rotations[id] = value
+	return true
+
+func door_cell(room: Dictionary) -> Vector2i:
+	var rect := room_rect(room)
+	return Vector2i(rect.end.x-1,rect.position.y+floori(rect.size.y/2.0))
+
+func furniture_at(cell: Vector2i) -> int:
+	if not valid_cell(cell) or layout.has(cell_id(cell)):
+		return -1
+	var kind := zone_at(cell)
+	if kind=="Server":
+		return -1
+	var index := room_index(cell)
+	if index>=0:
+		var rect := room_rect(rooms[index])
+		# Furnish the far wall, keeping at least one continuous aisle to the door.
+		if cell.x!=rect.position.x or cell==door_cell(rooms[index]):
+			return -1
+	elif (cell.x+cell.y)%3!=0:
+		return -1
+	match kind:
+		"Office": return 5 if cell.y%3==2 else 0
+		"SOC": return 1
+		"Break": return [2,3,4][cell.y%3]
+	return -1
+
+func walkable(cell: Vector2i) -> bool:
+	return valid_cell(cell) and not layout.has(cell_id(cell)) and furniture_at(cell)<0
+
+func can_walk(a: Vector2i,b: Vector2i) -> bool:
+	if not walkable(a) or not walkable(b) or absi(a.x-b.x)+absi(a.y-b.y)!=1:
+		return false
+	var ai := room_index(a)
+	var bi := room_index(b)
+	if ai==bi:
+		return true
+	if ai>=0 and (a!=door_cell(rooms[ai]) or b!=a+Vector2i.RIGHT):
+		return false
+	if bi>=0 and (b!=door_cell(rooms[bi]) or a!=b+Vector2i.RIGHT):
+		return false
+	return true
+
+func walking_path(start: Vector2i,goal: Vector2i) -> Array:
+	if not walkable(start) or not walkable(goal):
+		return []
+	var queue: Array[Vector2i] = [start]
+	var previous: Dictionary = {}
+	previous[start] = start
+	var cursor := 0
+	while cursor<queue.size():
+		var cell: Vector2i = queue[cursor]
+		cursor += 1
+		if cell==goal:
+			var path: Array = [cell]
+			while cell!=start:
+				cell = previous[cell]
+				path.push_front(cell)
+			return path
+		for delta in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]:
+			var next: Vector2i = cell+delta
+			if not previous.has(next) and can_walk(cell,next):
+				previous[next] = cell
+				queue.append(next)
+	return []
 
 func room_rect(room: Dictionary) -> Rect2i:
 	return Rect2i(int(room.x),int(room.y),int(room.w),int(room.h))
@@ -422,6 +500,9 @@ func move_at(source: Vector2i, target: Vector2i) -> bool:
 		return false
 	layout[to_id] = layout[from_id]
 	layout.erase(from_id)
+	if rotations.has(from_id):
+		rotations[to_id] = rotations[from_id]
+		rotations.erase(from_id)
 	for states in [infected,isolated]:
 		var idx: int = states.find(from_id)
 		if idx >= 0:
@@ -746,10 +827,10 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 8, "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
+	return {"version": 9, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
 
 func restore(data: Dictionary) -> bool:
-	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
+	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8, 9] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
 		return false
 	for key in EQUIPMENT:
 		if not data.equipment.has(key) and (int(data.get("version",1)) >= 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
@@ -910,4 +991,10 @@ func restore(data: Dictionary) -> bool:
 				continue
 			previous_day = d
 			history.append({"day":d,"revenue":int(row.revenue),"expenses":int(row.expenses),"profit":int(row.profit),"cash":int(row.cash),"traffic":maxf(0.0,float(row.traffic)),"uptime":clampf(float(row.uptime),0.0,100.0)})
+	rotations.clear()
+	var saved_rotations = data.get("rotations",{})
+	if saved_rotations is Dictionary:
+		for id in saved_rotations:
+			if layout.has(id) and layout[id]!="security" and int(saved_rotations[id])==1:
+				rotations[id] = 1
 	return true

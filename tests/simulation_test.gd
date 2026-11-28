@@ -331,7 +331,40 @@ func _initialize() -> void:
 	old7.erase("history")
 	if not check(studio_copy.restore(old7) and studio_copy.rooms.is_empty() and studio_copy.history.is_empty() and studio_copy.victory,"v7 migration preserves victory"):
 		return
+	var immersion = Simulation.new()
+	immersion.cash = 100000
+	immersion.expand()
+	var original_links: Array = immersion.links.duplicate(true)
+	if not check(immersion.rotate_at(Vector2i(0,0)) and immersion.rotation_at(Vector2i(0,0))==1 and immersion.links==original_links and not immersion.rotate_at(Vector2i(5,5)),"Rotation preserves topology"):
+		return
+	if not check(immersion.move_at(Vector2i(0,0),Vector2i(0,2)) and immersion.rotation_at(Vector2i(0,2))==1 and immersion.rotation_at(Vector2i(0,0))==0,"Orientation follows equipment relocation"):
+		return
+	if not check(immersion.construct_room(Vector2i(2,3),Vector2i(3,4),"Office"),"Navigation test room"):
+		return
+	var door: Vector2i = immersion.door_cell(immersion.rooms[0])
+	if not check(door==Vector2i(3,4) and immersion.can_walk(Vector2i(4,4),door) and not immersion.can_walk(Vector2i(4,3),Vector2i(3,3)) and not immersion.walkable(Vector2i(2,3)),"Door-only crossing and furniture obstacle"):
+		return
+	var route: Array = immersion.walking_path(Vector2i(5,5),Vector2i(3,3))
+	if not check(not route.is_empty() and door in route and route[0]==Vector2i(5,5) and route[-1]==Vector2i(3,3),"Path through actual doorway"):
+		return
+	for i in range(1,route.size()):
+		if not check(immersion.can_walk(route[i-1],route[i]),"Every path step is valid"):
+			return
+	if not check(immersion.walking_path(Vector2i(5,5),Vector2i(0,2)).is_empty(),"Occupied device cannot be a destination"):
+		return
+	var immersion_copy = Simulation.new()
+	if not check(immersion_copy.restore(immersion.snapshot()) and immersion_copy.rotations==immersion.rotations and immersion_copy.rooms==immersion.rooms,"RC3 save restoration"):
+		return
+	var old8: Dictionary = immersion.snapshot()
+	old8["version"] = 8
+	old8.erase("rotations")
+	if not check(immersion_copy.restore(old8) and immersion_copy.rotations.is_empty(),"Legacy rotation defaults"):
+		return
 	var sound = CozyAudio.new()
+	var hum: AudioStreamWAV = sound.make_ambience()
+	if not check(hum.data.size()==176400 and hum.loop_end==88200 and hum.loop_mode==AudioStreamWAV.LOOP_FORWARD,"Ambient audio loop format"):
+		sound.free()
+		return
 	var tune: AudioStreamWAV = sound.make_tune([440.0,660.0],0.1,true)
 	var audio_ok: bool = tune.data.size() == 8820 and tune.loop_end == 4410 and tune.loop_mode == AudioStreamWAV.LOOP_FORWARD
 	sound.free()
