@@ -11,11 +11,14 @@ var pan := Vector2.ZERO
 var selected: String = ""
 var moving := false
 var wiring := false
+var isolating := false
 var heat_view := false
 var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
 var message: String = "Select equipment, then click an empty tile."
 const ART = preload("res://assets/art/equipment.svg")
+const CYBER_ART = preload("res://assets/art/cyber.svg")
+const CYBER_KEYS = ["ids","ips","siem"]
 const EXTRA_ART = preload("res://assets/art/infrastructure.svg")
 const EXTRA_KEYS = ["router","switch","balancer","ups","generator","cooler"]
 const ART_KEYS = ["server", "database", "cache", "network", "firewall", "ddos", "backup", "security"]
@@ -44,9 +47,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 static func equipment_art(key: String) -> AtlasTexture:
-	var idx: int = EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key))
+	var idx: int = CYBER_KEYS.find(key) if key in CYBER_KEYS else (EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key)))
 	var texture := AtlasTexture.new()
-	texture.atlas = EXTRA_ART if key in EXTRA_KEYS else ART
+	texture.atlas = CYBER_ART if key in CYBER_KEYS else (EXTRA_ART if key in EXTRA_KEYS else ART)
 	texture.region = Rect2((idx % 4) * 128, floori(idx / 4.0) * 128, 128, 128)
 	return texture
 
@@ -65,6 +68,7 @@ func reset_camera() -> void:
 func select_build(key: String) -> void:
 	selected = key
 	wiring = false
+	isolating = false
 	moving = false
 	source = Vector2i(-1, -1)
 	message = "Place " + str(model.EQUIPMENT[key].name) + " on a free tile."
@@ -73,6 +77,7 @@ func select_build(key: String) -> void:
 func select_move() -> void:
 	selected = ""
 	wiring = false
+	isolating = false
 	moving = true
 	source = Vector2i(-1, -1)
 	message = "Click equipment, then an empty tile to relocate it."
@@ -82,13 +87,21 @@ func select_wire() -> void:
 	selected = ""
 	moving = false
 	wiring = true
+	isolating = false
 	source = Vector2i(-1,-1)
 	message = "Cable mode: click two network devices. Click an existing pair to remove."
+	changed.emit()
+
+func select_isolate() -> void:
+	cancel_selection()
+	isolating = true
+	message = "Isolation mode: click a network device to quarantine or reconnect."
 	changed.emit()
 
 func cancel_selection() -> void:
 	selected = ""
 	wiring = false
+	isolating = false
 	moving = false
 	source = Vector2i(-1, -1)
 	message = "Select equipment, then click an empty tile."
@@ -132,7 +145,9 @@ func _gui_input(event: InputEvent) -> void:
 			var cell := cell_at(event.position)
 			if model.valid_cell(cell):
 				var occupied: bool = model.layout.has(model.cell_id(cell))
-				if wiring:
+				if isolating:
+					message = "Isolation updated." if model.toggle_isolation(cell) else "Cannot reconnect an infected device. Recover it in SOC first."
+				elif wiring:
 					if model.is_network_device(model.cell_id(cell)):
 						if not model.valid_cell(source):
 							source = cell
@@ -170,7 +185,7 @@ func tile_points(x: int, y: int) -> PackedVector2Array:
 	return PackedVector2Array([project_cell(x,y), project_cell(x+1,y), project_cell(x+1,y+1), project_cell(x,y+1)])
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#9ed6c2"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#a8d9c7"))
 	for y in range(15, int(size.y), 30):
 		for x in range(15, int(size.x), 30):
 			draw_circle(Vector2(x,y), 1.2, Color("#f1fffa60"))
@@ -196,7 +211,7 @@ func _draw() -> void:
 			var cell := Vector2i(i,j)
 			if cell == hover or cell == source:
 				var available: bool = not model.layout.has(model.cell_id(cell))
-				var tint := Color("#52e5af55") if available or moving or wiring else Color("#ff687c55")
+				var tint := Color("#52e5af55") if available or moving or wiring or isolating else Color("#ff687c55")
 				draw_colored_polygon(points, tint)
 				draw_polyline(outline, Color("#73d8c3"), 2.0, true)
 	var active: Dictionary = model.active_network()
@@ -229,7 +244,13 @@ func _draw() -> void:
 			var id: String = model.cell_id(Vector2i(x,y))
 			if model.layout.has(id):
 				draw_rack(project_cell(x+0.5,y+0.5), str(model.layout[id]), tile, x+y)
-				if model.is_network_device(id) and not active.has(id):
+				if id in model.infected or id in model.isolated:
+					var marker := project_cell(x+0.5,y+0.5)-Vector2(0,tile.x*1.25)
+					var marker_color := Color("#b26ac9") if id in model.infected else Color("#edaa4b")
+					draw_circle(marker,10.0,Color.WHITE)
+					draw_circle(marker,8.0,marker_color)
+					draw_string(font,marker+Vector2(-4,4),"!" if id in model.infected else "Q",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color.WHITE)
+				elif model.is_network_device(id) and not active.has(id):
 					var p := project_cell(x+0.5,y+0.5)
 					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),5.5,Color("#f7bd54"))
 					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),2.5,Color("#875724"))
@@ -268,9 +289,9 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 		return
 	var side := tile.x*1.95
 	var target := Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side)
-	var idx: int = EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key))
+	var idx: int = CYBER_KEYS.find(key) if key in CYBER_KEYS else (EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key)))
 	var region := Rect2((idx % 4)*128,floori(idx/4.0)*128,128,128)
-	draw_texture_rect_region(EXTRA_ART if key in EXTRA_KEYS else ART,target,region)
+	draw_texture_rect_region(CYBER_ART if key in CYBER_KEYS else (EXTRA_ART if key in EXTRA_KEYS else ART),target,region)
 	if key == "server" and fposmod(phase+index*0.17,1.0)<0.65:
 		var led := target.position+Vector2(side*35.0/128.0,side*52.0/128.0)
 		draw_circle(led,maxf(1.6,side*0.022),Color("#ff7581") if model.uptime<85.0 else Color("#b9ffe5"))
