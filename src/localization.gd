@@ -1,6 +1,18 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Industrial district": ["산업 단지","工業地区","工业园区"],
+ "Metro technology park": ["도심 테크노파크","都市テクノパーク","城市科技园"],
+ "Energy campus": ["에너지 캠퍼스","エネルギー拠点","能源园区"],
+ "Secure research site": ["보안 연구 시설","セキュリティ研究拠点","安全研究基地"],
+ "AI research campus": ["AI 연구 캠퍼스","AI研究拠点","AI研究园区"],
+ "Global cloud headquarters": ["글로벌 클라우드 본부","グローバルクラウド本部","全球云总部"],
+ "Independent campus": ["독립 데이터센터","独立データセンター","独立数据中心"],
+ "Expansion district": ["확장 단지","拡張地区","扩建园区"],
+ "Starter facility": ["초기 시설","小規模施設","初始设施"],
+ "Regional facility": ["지역 거점","地域拠点","区域设施"],
+ "Enterprise campus": ["기업형 캠퍼스","企業キャンパス","企业园区"],
+ "Capacity %d RPS": ["처리 용량 %d RPS","処理容量 %d RPS","处理容量 %d RPS"],
  "A studio wants reliable hosting. Hire an operator and establish a profitable business before expanding.": ["스튜디오가 안정적인 호스팅을 요청합니다. 운영 직원을 채용하고 안정적인 수익을 만드세요.","スタジオが安定ホスティングを希望。運用員を雇い黒字経営を確立しよう。","工作室需要可靠托管。雇用运维人员并建立盈利业务。"],
  "An AI laboratory needs real training capacity. Build a GPU facility and keep paid training workloads running.": ["AI 연구소가 학습 인프라를 요청합니다. GPU 시설을 구축하고 유료 학습 서비스를 안정적으로 운영하세요.","AI研究所が学習容量を要求。GPU施設を建て有料学習を安定運用しよう。","AI实验室需要训练容量。建设GPU设施并稳定提供付费训练服务。"],
  "Investors expect an international cloud provider. Equip regional facilities, staff a control room and prove sustained cloud profit.": ["투자자들은 글로벌 클라우드 기업을 기대합니다. 해외 시설과 관제실을 구축하고 지속적인 클라우드 흑자를 증명하세요.","投資家は国際クラウド企業を期待。海外拠点とSOCを整え継続黒字を証明しよう。","投资者期待国际云服务商。建设区域设施和SOC并证明持续盈利。"],

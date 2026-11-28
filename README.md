@@ -57,3 +57,10 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 New campaigns require real operating outcomes: staff, stable days, GPU/liquid/office, paid AI workload, SOC, two equipped regional facilities and consecutive cloud profit. Legacy active campaigns retain revision 1 rules. New saved streaks and goal progress; incident-specific emergency lighting, infected rack particles and traffic pressure rings. Endless QA route uses earned cash for later expansion, workspaces, staffing and regional modules. Actual CI and human playtest still required.
 
 - Four opt-in sandbox/endless growth milestones reward actual campus staffing, regional modules, AI inference and long-term cloud profit. CI asserts AI and regional outcomes and late-game physical expansion in captured state.
+
+## RC22 World Experience (combined RC20–22)
+- Six campaign-specific presentation palettes and district scenery, three campus growth tiers and localized facility names. These are visual profiles, not different simulation rules or independently playable maps.
+- Live device state lamps, cooling fan motion, emergency generator exhaust, traffic-dependent data packets and staff work particles reuse existing sprites and navigation. Placement ghost uses the actual equipment placement and affordability predicates.
+- HUD metric accents, larger equipment icons, active category indication, district/size in scenario selection, F1–F6 shortcuts (Overview, Goals, SOC, Team, Enterprise, reset camera).
+- Real playthrough capture includes all six campaign exterior completions and three endless exterior checkpoints; metadata records district, tier and camera mode. Existing captures retained. No release packaging.
+- Visual profiles and device state assertions run in the existing polish regression test. Human playtest, visual review, performance benchmark and Windows CI still required. Not a complete new asset suite, day/night cycle, staff schedule system or UI redesign.

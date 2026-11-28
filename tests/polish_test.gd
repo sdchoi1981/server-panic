@@ -1,4 +1,5 @@
 extends SceneTree
+const World = preload("res://src/world_experience.gd")
 const Simulation = preload("res://src/simulation.gd")
 func check(ok: bool, message: String) -> bool:
 	if not ok:
@@ -83,4 +84,15 @@ func _initialize() -> void:
 	if not check(restored_growth.cash==old_cash+6000,"no duplicated growth reward"):
 		return
 	print("RC19 opportunity and campaign depth regression checks passed.")
+	var profiles: Dictionary = {}
+	for id in ["c1","c2","c3","c4","c5","c6"]:
+		var profile: Array = World.profile(id)
+		profiles[profile[1]] = true
+	if not check(profiles.size()==6 and World.profile_id("power")=="c3" and World.profile_id("")=="sandbox","unique campaign visual profiles and fallback"):
+		return
+	if not check(World.campus_tier(6)==0 and World.campus_tier(7)==1 and World.campus_tier(10)==2,"campus growth boundaries"):
+		return
+	if not check(World.equipment_state("gpu",false,1.0,1.0,0.5,"None")==0 and World.equipment_state("gpu",true,1.0,1.0,0.5,"None")==1 and World.equipment_state("gpu",true,1.0,0.8,1.1,"None")==2 and World.equipment_state("generator",true,0.8,1.0,0.5,"Power outage")==3,"live device animation state"):
+		return
+	print("RC22 visual profile and equipment presentation checks passed.")
 	quit(0)
