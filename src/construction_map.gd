@@ -297,10 +297,10 @@ func _draw() -> void:
 			var points := tile_points(i,j)
 			var zone: String = model.zone_at(Vector2i(i,j))
 			var index := 1 if zone=="SOC" else (2 if zone=="Office" or zone=="Break" else (3 if i==n-1 or j==n-1 else 0))
-			var tint := Color.WHITE if (i+j)%2==0 else Color("#e1e8e9")
+			var tile_tint := Color.WHITE if (i+j)%2==0 else Color("#e1e8e9")
 			var dest := Rect2(points[3],Vector2(tile.x*2.0,tile.y*2.0))
 			dest.position.y = points[0].y
-			draw_texture_rect_region(TILE_ART,dest,Rect2(index*64,0,64,32),tint)
+			draw_texture_rect_region(TILE_ART,dest,Rect2(index*64,0,64,32),tile_tint)
 			if heat_view:
 				var heat: float = clampf((model.temperature()-24.0)/16.0,0.0,1.0)
 				draw_colored_polygon(points,Color(0.98,0.36,0.20,heat*0.55) if heat>0.0 else Color("#64dcce35"))
