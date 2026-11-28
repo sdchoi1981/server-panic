@@ -9,7 +9,7 @@ The upstream copyright and permission notices are preserved in assets/lucide/LIC
 The isometric facility floor, rack geometry, LED indicators and traffic animation are original procedural drawings in src/construction_map.gd. No paid assets are used. Kenney model packs are not yet imported; their selection is a future art task.
 
 ## Controls
-- Select equipment in the left panel, then click an empty floor tile to purchase and place.
+- Select equipment in the bottom shop, then click an empty floor tile to purchase and place.
 - MOVE: click the floor tile containing a rack, then an empty tile.
 - EXPAND: buy one extra row and column (maximum 8 by 8).
 - Mouse wheel: zoom; middle drag: pan; right-click: cancel tool.
@@ -20,3 +20,6 @@ Original procedural room walls, windows, plants, miniature equipment, chibi staf
 
 ## v0.4 art polish
 `assets/art/equipment.svg` contains eight original vector illustrations: compute rack, database, cache, network, firewall, DDoS guard, backup and engineer. `assets/art/mascot.svg` is an original cat engineer mascot. These are created for this project without paid assets and are not copied from the earlier concept illustration. Lucide icons and notices remain included. No external font or third-party 3D model has been added. The facility uses 2.5D sprites, not a 3D engine scene.
+
+## v0.5 living facility
+Original procedural door, wall cooler, monitor, lights, desk and sleeping cat decorations are drawn outside or along the build grid. They are decorative, not functional cooling or management equipment. The music loop and four game sound effects are original synthesized PCM generated in `src/cozy_audio.gd`, without samples or third-party compositions. Existing Lucide notices remain included. No paid assets, third-party font or external 3D model is introduced in this iteration.

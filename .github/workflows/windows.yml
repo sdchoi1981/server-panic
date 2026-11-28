@@ -57,6 +57,8 @@ jobs:
           test -s build/ServerPanic-Preview.png
           timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-showcase
           test -s build/ServerPanic-Showcase.png
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-title
+          test -s build/ServerPanic-Title.png
       - uses: actions/upload-artifact@v4
         with:
           name: ServerPanic-Windows

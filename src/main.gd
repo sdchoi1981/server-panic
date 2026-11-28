@@ -2,6 +2,7 @@ extends Control
 
 const Simulation = preload("res://src/simulation.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
+const CozyAudio = preload("res://src/cozy_audio.gd")
 const MASCOT = preload("res://assets/art/mascot.svg")
 const SAVE_PATH = "user://server_panic_v1.json"
 const INK = Color("#24445f")
@@ -26,11 +27,19 @@ var pause_button: Button
 var load_bar: ProgressBar
 var mascot_tip: Label
 var speed_button: Button
+var audio: CozyAudio
+var title_layer: Control
+var hud: VBoxContainer
+var log_panel: Control
+var music_button: Button
+var effects_button: Button
 
 func _ready() -> void:
 	var theme_data := Theme.new()
 	theme_data.default_font_size = 16
 	theme = theme_data
+	audio = CozyAudio.new()
+	add_child(audio)
 	var backdrop := ColorRect.new()
 	backdrop.color = Color("#bce7ed")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -39,10 +48,11 @@ func _ready() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 20)
+		margin.add_theme_constant_override("margin_" + side, 12)
 	add_child(margin)
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 8)
+	hud = root
+	root.add_theme_constant_override("separation", 6)
 	margin.add_child(root)
 	var header := HBoxContainer.new()
 	root.add_child(header)
@@ -50,13 +60,13 @@ func _ready() -> void:
 	mascot.texture = MASCOT
 	mascot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mascot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mascot.custom_minimum_size = Vector2(76, 60)
+	mascot.custom_minimum_size = Vector2(64, 48)
 	header.add_child(mascot)
 	var brand_box := VBoxContainer.new()
 	brand_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brand_box.add_theme_constant_override("separation", 0)
 	header.add_child(brand_box)
-	var brand := label("SERVER PANIC", 32, BLUE)
+	var brand := label("SERVER PANIC", 28, BLUE)
 	brand.add_theme_color_override("font_outline_color", Color.WHITE)
 	brand.add_theme_constant_override("outline_size", 5)
 	brand_box.add_child(brand)
@@ -68,14 +78,14 @@ func _ready() -> void:
 	header.add_child(speed_button)
 	header.add_child(action("SAVE", save_game))
 	header.add_child(action("LOAD", load_game))
-	header.add_child(action("NEW", new_game))
+	header.add_child(action("MENU", show_title))
 	var metrics := HBoxContainer.new()
 	metrics.add_theme_constant_override("separation", 10)
 	root.add_child(metrics)
 	for key in ["DAY", "CASH", "DAILY PROFIT", "TRAFFIC", "AVAILABILITY", "REPUTATION"]:
 		var panel := panel_box(metrics)
-		panel.add_child(label(key, 13, MUTED))
-		var value := label("--", 24, INK)
+		panel.add_child(label(key, 12, MUTED))
+		var value := label("--", 21, INK)
 		panel.add_child(value)
 		stats[key] = value
 	var body := HBoxContainer.new()
@@ -84,41 +94,47 @@ func _ready() -> void:
 	root.add_child(body)
 	var middle := panel_box(body)
 	(middle.get_parent() as Control).size_flags_stretch_ratio = 2.5
-	middle.add_child(label("Your little data center", 22, BLUE))
 	var tools := HBoxContainer.new()
 	middle.add_child(tools)
+	var room_title := label("Your data center", 19, BLUE)
+	room_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tools.add_child(room_title)
 	tools.add_child(action("MOVE", func(): map_view.select_move()))
 	expand_button = action("EXPAND $3500", expand_room)
 	tools.add_child(expand_button)
 	tools.add_child(action("RESET VIEW", func(): map_view.reset_camera()))
+	tools.add_child(action("ZOOM +", func(): map_view.zoom = minf(2.5, map_view.zoom * 1.15)))
+	tools.add_child(action("ZOOM -", func(): map_view.zoom = maxf(0.65, map_view.zoom / 1.15)))
 	map_view = ConstructionMap.new()
 	map_view.changed.connect(refresh)
+	map_view.built.connect(func(): audio.play_effect("build"))
 	map_view.model = sim
-	map_view.custom_minimum_size = Vector2(640, 300)
+	map_view.custom_minimum_size = Vector2(600, 210)
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle.add_child(map_view)
 	build_hint = label("", 13, MUTED)
 	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(build_hint)
-	var help := label("Wheel: zoom  /  Middle drag: pan  /  Right-click: cancel", 12, MUTED)
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	middle.add_child(help)
+	build_hint.tooltip_text = "Wheel: zoom / Middle drag: pan / Right-click: cancel"
 	load_bar = ProgressBar.new()
-	load_bar.custom_minimum_size.y = 16
+	load_bar.custom_minimum_size.y = 9
 	load_bar.show_percentage = false
 	middle.add_child(load_bar)
 	status = label("", 15, INK)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(status)
-	var right := panel_box(body)
-	right.custom_minimum_size.x = 270
-	(right.get_parent() as Control).size_flags_horizontal = Control.SIZE_FILL
+	var side_scroll := ScrollContainer.new()
+	side_scroll.custom_minimum_size.x = 275
+	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(side_scroll)
+	var right := panel_box(side_scroll)
+	right.custom_minimum_size.x = 245
 	right.add_child(label("Client contracts", 22, BLUE))
 	right.add_child(label("Grow reputation to unlock clients.", 13, MUTED))
 	for i in range(Simulation.CONTRACTS.size()):
 		var idx := i
 		var btn := action("", func(): contract_action(idx))
-		btn.custom_minimum_size.y = 48
+		btn.custom_minimum_size.y = 40
 		right.add_child(btn)
 		contract_buttons[i] = btn
 	var advice := HBoxContainer.new()
@@ -127,7 +143,7 @@ func _ready() -> void:
 	mini_cat.texture = MASCOT
 	mini_cat.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mini_cat.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mini_cat.custom_minimum_size = Vector2(64,54)
+	mini_cat.custom_minimum_size = Vector2(48,42)
 	advice.add_child(mini_cat)
 	mascot_tip = label("", 13, MUTED)
 	mascot_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -142,27 +158,32 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(105, 91)
+		btn.custom_minimum_size = Vector2(105, 76)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 54)
+		btn.add_theme_constant_override("icon_max_width", 44)
 		btn.add_theme_font_size_override("font_size", 13)
 		btn.tooltip_text = "%s  /  Daily upkeep: $%d" % [item.name, item.upkeep]
 		shop.add_child(btn)
 		buy_buttons[k] = btn
 	var bottom := panel_box(root)
+	log_panel = bottom.get_parent() as Control
 	bottom.add_child(label("Company news  •  Operations log", 16, BLUE))
 	log_view = RichTextLabel.new()
-	log_view.custom_minimum_size.y = 48
+	log_view.custom_minimum_size.y = 39
+	log_view.fit_content = false
 	log_view.add_theme_color_override("default_color", INK)
 	log_view.scroll_following = true
 	bottom.add_child(log_view)
 	refresh()
-	if OS.get_cmdline_user_args().has("--capture-preview") or OS.get_cmdline_user_args().has("--capture-showcase"):
+	var args := OS.get_cmdline_user_args()
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title"):
 		capture_preview.call_deferred()
+	elif DisplayServer.get_name() != "headless":
+		show_title()
 
 func label(value: String, font_size: int, color: Color) -> Label:
 	var node := Label.new()
@@ -184,12 +205,12 @@ func panel_box(parent: Control) -> VBoxContainer:
 	style.shadow_offset = Vector2(0, 3)
 	style.content_margin_left = 14
 	style.content_margin_right = 14
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
 	panel.add_theme_stylebox_override("panel", style)
 	parent.add_child(panel)
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 6)
+	content.add_theme_constant_override("separation", 4)
 	panel.add_child(content)
 	return content
 
@@ -213,6 +234,7 @@ func action(value: String, callback: Callable) -> Button:
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		btn.add_theme_color_override(state, INK)
 	btn.add_theme_color_override("font_disabled_color", Color("#7b8b98"))
+	btn.pressed.connect(func(): audio.play_effect("click"))
 	btn.pressed.connect(callback)
 	return btn
 
@@ -226,8 +248,13 @@ func _process(delta: float) -> void:
 func advance() -> void:
 	if sim.cash < 0:
 		return
+	var previous_incident: String = sim.incident
 	sim.tick()
 	map_view.show_profit(sim.daily_profit)
+	if sim.incident != "None" and previous_incident != sim.incident:
+		audio.play_effect("alert")
+	elif sim.daily_profit > 0:
+		audio.play_effect("profit")
 	if sim.cash < 0:
 		running = false
 	refresh()
@@ -285,6 +312,7 @@ func load_game() -> void:
 func new_game() -> void:
 	sim = Simulation.new()
 	map_view.model = sim
+	map_view.floating_effects.clear()
 	map_view.cancel_selection()
 	map_view.reset_camera()
 	running = false
@@ -329,7 +357,11 @@ func refresh() -> void:
 	map_view.queue_redraw()
 
 func capture_preview() -> void:
+	var title_capture := OS.get_cmdline_user_args().has("--capture-title")
+	if title_capture:
+		show_title()
 	var showcase := OS.get_cmdline_user_args().has("--capture-showcase")
+	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
 		sim.buy_at("firewall", Vector2i(0,2))
@@ -342,9 +374,79 @@ func capture_preview() -> void:
 		refresh()
 	await get_tree().create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
+	if not title_capture and not hud_fits():
+		push_error("HUD layout exceeds the visible viewport")
+		get_tree().quit(1)
+		return
 	var preview := get_viewport().get_texture().get_image()
 	if preview == null or preview.is_empty():
 		get_tree().quit(1)
 		return
-	var result := preview.save_png("res://build/ServerPanic-Showcase.png" if showcase else "res://build/ServerPanic-Preview.png")
+	var filename := "ServerPanic-Title.png" if title_capture else ("ServerPanic-Showcase.png" if showcase else "ServerPanic-Preview.png")
+	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
+
+func hud_fits() -> bool:
+	var screen := get_viewport_rect()
+	return screen.encloses(log_panel.get_global_rect()) and screen.encloses(hud.get_global_rect())
+
+func show_title() -> void:
+	if is_instance_valid(title_layer):
+		return
+	running = false
+	refresh()
+	hud.hide()
+	title_layer = Control.new()
+	add_child(title_layer)
+	title_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color("#d4f0eef5")
+	title_layer.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	title_layer.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var menu := panel_box(center)
+	menu.custom_minimum_size = Vector2(460, 0)
+	menu.add_theme_constant_override("separation", 12)
+	var art := TextureRect.new()
+	art.texture = MASCOT
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size = Vector2(250, 185)
+	menu.add_child(art)
+	var heading := label("SERVER PANIC", 48, BLUE)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu.add_child(heading)
+	var sub := label("Build a tiny data center. Grow a big dream.", 17, MUTED)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu.add_child(sub)
+	menu.add_child(action("Continue current company", close_title))
+	menu.add_child(action("New company", func(): new_game(); close_title()))
+	var load_btn := action("Load saved company", func(): load_game(); close_title())
+	load_btn.disabled = not FileAccess.file_exists(SAVE_PATH)
+	menu.add_child(load_btn)
+	var toggles := HBoxContainer.new()
+	menu.add_child(toggles)
+	music_button = action("", func(): audio.toggle_music(); refresh_audio_buttons())
+	music_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toggles.add_child(music_button)
+	effects_button = action("", func(): audio.toggle_effects(); refresh_audio_buttons())
+	effects_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toggles.add_child(effects_button)
+	refresh_audio_buttons()
+	menu.add_child(action("Exit game", func(): get_tree().quit()))
+	var version := label("v0.5  /  Living Facility", 12, MUTED)
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu.add_child(version)
+
+func refresh_audio_buttons() -> void:
+	music_button.text = "Music: ON" if audio.music_enabled else "Music: OFF"
+	effects_button.text = "Effects: ON" if audio.effects_enabled else "Effects: OFF"
+
+func close_title() -> void:
+	if is_instance_valid(title_layer):
+		title_layer.hide()
+		title_layer.queue_free()
+		title_layer = null
+		hud.show()
