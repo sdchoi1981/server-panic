@@ -20,7 +20,8 @@ const MODULES = {
 	"generator":{"name":"Generator","cost":2800,"upkeep":110,"compute":0,"power":0,"heat":0,"supply":6000,"cooling":0},
 	"liquid":{"name":"Liquid cooling","cost":3200,"upkeep":100,"compute":0,"power":500,"heat":0,"supply":0,"cooling":9000},
 	"firewall":{"name":"Firewall / WAF","cost":1700,"upkeep":90,"compute":0,"power":450,"heat":400,"supply":0,"cooling":0},
-	"ups":{"name":"UPS","cost":1600,"upkeep":40,"compute":0,"power":100,"heat":100,"supply":0,"cooling":0}
+	"ups":{"name":"UPS","cost":1600,"upkeep":40,"compute":0,"power":100,"heat":100,"supply":0,"cooling":0},
+	"suppression":{"name":"Fire suppression","cost":1800,"upkeep":55,"compute":0,"power":100,"heat":0,"supply":0,"cooling":0}
 }
 var site_layouts: Dictionary = {}
 var rival_firms: Array = [
@@ -102,7 +103,7 @@ func tick(model, online: Dictionary) -> Dictionary:
 		remote_incident = str(names[model.rng.randi_range(0,names.size()-1)])
 		remote_event = ["Network outage","Cooling failure","Regional disaster","Facility fire","Insider breach"][model.rng.randi_range(0,4)]
 		var protection: Dictionary = region_stats(remote_incident)
-		remote_days = 1 if (remote_event=="Facility fire" and int(protection.ups)>0) or (remote_event=="Insider breach" and int(protection.firewall)>0) else 2
+		remote_days = 1 if (remote_event=="Facility fire" and int(protection.suppression)>0) or (remote_event=="Insider breach" and int(protection.firewall)>0) else 2
 		regional_loss = 1800 if remote_event in ["Facility fire","Insider breach"] and remote_days==2 else 250
 		model.log_event("Regional incident: "+remote_incident+" / "+remote_event)
 	var local_free: float = maxf(0.0,model.capacity()-model.traffic)
@@ -242,7 +243,7 @@ func region_slots(region: String) -> int:
 
 func region_stats(region: String) -> Dictionary:
 	var level: int = int(sites.get(region,0))
-	var result: Dictionary = {"capacity":0.0,"gpu":0.0,"storage":0.0,"db":0.0,"power":0,"supply":level*8000,"heat":0,"cooling":level*6000,"upkeep":0,"ups":0,"firewall":0}
+	var result: Dictionary = {"capacity":0.0,"gpu":0.0,"storage":0.0,"db":0.0,"power":0,"supply":level*8000,"heat":0,"cooling":level*6000,"upkeep":0,"ups":0,"firewall":0,"suppression":0}
 	var compute: float = 0.0
 	var layout: Dictionary = site_layouts.get(region,{})
 	for cell in layout:
@@ -260,6 +261,7 @@ func region_stats(region: String) -> Dictionary:
 			"database": result.db += 500.0
 			"ups": result.ups += 1
 			"firewall": result.firewall += 1
+			"suppression": result.suppression += 1
 	var factor: float = minf(1.0,minf(float(result.supply)/maxf(1.0,float(result.power)),float(result.cooling)/maxf(1.0,float(result.heat))))
 	result.capacity = level*1800.0+compute*factor
 	result.gpu *= factor

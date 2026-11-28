@@ -434,7 +434,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play") or args.has("--capture-enterprise"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play") or args.has("--capture-enterprise") or args.has("--capture-regional-builder"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -658,7 +658,8 @@ func refresh() -> void:
 	map_view.queue_redraw()
 
 func capture_preview() -> void:
-	var enterprise_capture := OS.get_cmdline_user_args().has("--capture-enterprise")
+	var regional_capture := OS.get_cmdline_user_args().has("--capture-regional-builder")
+	var enterprise_capture := OS.get_cmdline_user_args().has("--capture-enterprise") or regional_capture
 	if enterprise_capture:
 		populate_architecture_showroom(sim)
 		for key in ["gpu","liquid","storage"]:
@@ -675,6 +676,10 @@ func capture_preview() -> void:
 		select_shop("AI")
 		open_sidebar("Enterprise")
 		refresh()
+		if regional_capture:
+			for i in range(4):
+				sim.build_region_module("Europe",i,["server","gpu","liquid","suppression"][i])
+			show_region_builder("Europe")
 	var scenario_menu_capture := OS.get_cmdline_user_args().has("--capture-scenario-menu")
 	var scenario_play_capture := OS.get_cmdline_user_args().has("--capture-scenario-play")
 	var title_capture := OS.get_cmdline_user_args().has("--capture-title") or scenario_menu_capture
@@ -900,7 +905,7 @@ func capture_preview() -> void:
 	elif scenario_play_capture:
 		filename = "DataCenterTycoon-ScenarioPlay.png"
 	if enterprise_capture:
-		filename = "DataCenterTycoon-Enterprise.png"
+		filename = "DataCenterTycoon-RegionalBuilder.png" if regional_capture else "DataCenterTycoon-Enterprise.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -2066,7 +2071,7 @@ func show_region_builder(region: String) -> void:
 			var key: String = str(layout.get(str(i),""))
 			var btn: Button = cells[i]
 			btn.text = t("Empty slot") if key.is_empty() else t(str(Enterprise.MODULES[key].name))
-			btn.icon = null if key.is_empty() else ConstructionMap.equipment_art(key)
+			btn.icon = null if key.is_empty() else ConstructionMap.equipment_art("liquid" if key=="suppression" else key)
 			btn.disabled = (key.is_empty() and picker.selected==keys.size()) or (not key.is_empty() and picker.selected!=keys.size())
 	for i in range(count):
 		var cell: int = i

@@ -124,6 +124,9 @@ jobs:
           timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-enterprise 2>&1 | tee /tmp/enterprise.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/enterprise.log; then exit 1; fi
           test -s build/DataCenterTycoon-Enterprise.png
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-regional-builder 2>&1 | tee /tmp/regional-builder.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/regional-builder.log; then exit 1; fi
+          test -s build/DataCenterTycoon-RegionalBuilder.png
       - name: Package release notes and checksum
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release && github.ref == 'refs/heads/main' }}
         run: |

@@ -30,4 +30,6 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 
 ### RC16 expanded enterprise systems
 - Every purchased region has a separate 8/16/24-slot modular construction floor plan with local power/cooling constraints, equipment sales, and compute/GPU/storage/database capacity. Base facility capacity remains compatible with older saves. Regional grids are simplified modular layouts, not copies of the main isometric campus.
-- Rival firms maintain cash, capacity, price, quality and profit and independently invest or change prices. Employees can be promoted individually at skill levels 2 and 3, increasing payroll and role effectiveness. Regional fire and insider breach may impose losses; UPS/firewall modules reduce duration and expense. Save compatibility retained with optional v11 fields.
+- Rival firms maintain cash, capacity, price, quality and profit and independently invest or change prices. Employees can be promoted individually at skill levels 2 and 3, increasing payroll and role effectiveness. Regional fire and insider breach may impose losses; Fire suppression/firewall modules reduce duration and expense. Save compatibility retained with optional v11 fields.
+
+- Regional floor-plan dialog adds a 40th runtime screenshot. Fire suppression currently uses the cooling-equipment icon as a placeholder.

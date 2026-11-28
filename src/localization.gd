@@ -1,6 +1,7 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Fire suppression": ["소화 설비","消火設備","消防灭火设备"],
  "Regional floor plan": ["지역별 건설 맵","地域別フロア","区域建设布局"],
  "Regional RPS %d · Cash $%d\nPower %d / %d W · Cooling %d / %d W": ["지역 RPS %d · 자금 $%d\n전력 %d / %d W · 냉각 %d / %d W","地域 RPS %d · 資金 $%d\n電力 %d / %d W · 冷却 %d / %d W","区域 RPS %d · 资金 $%d\n电力 %d / %d W · 冷却 %d / %d W"],
  "Empty slot": ["빈 공간","空きスロット","空闲位置"],
