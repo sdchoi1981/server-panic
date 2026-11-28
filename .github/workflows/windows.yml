@@ -49,6 +49,8 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/polish_test.gd
       - name: Premium contract and campaign replay tests
         run: timeout 60 godot --headless --path . --script res://tests/business_depth_test.gd
+      - name: Immersion audio and graphics settings tests
+        run: timeout 60 godot --headless --path . --script res://tests/immersion_test.gd
       - name: Scene smoke test
         shell: bash
         run: |
@@ -177,6 +179,26 @@ jobs:
               assert (folder / row["file"]).stat().st_size > 1000, row
           print(f"Verified {len(rows)} distinct playthrough checkpoints")
           PY
+      - name: Rendered performance benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          for resolution in 1440x900 1920x1080; do
+            timeout 90 xvfb-run -a -s "-screen 0 2048x1200x24" godot --audio-driver Dummy --path . --resolution "$resolution" -- --capture-benchmark 2>&1 | tee /tmp/benchmark-$resolution.log
+            if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/benchmark-$resolution.log; then exit 1; fi
+            python3 - <<'PY'
+          import json, pathlib, math
+          p = pathlib.Path("build/benchmark")
+          rows = json.loads((p / "metrics.json").read_text())
+          assert {r["quality"] for r in rows} == {0,1,2}
+          for r in rows:
+              assert r["frames"] > 0 and r["map_redraws"] > 0
+              assert math.isfinite(r["fps"]) and r["fps"] > 0
+              assert math.isfinite(r["p95_ms"]) and r["p95_ms"] > 0
+              assert (p / f'quality-{r["quality"]}.png').stat().st_size > 1000
+          PY
+            mv build/benchmark "build/benchmark-$resolution"
+          done
       - name: Upload gameplay screenshots and state manifest
         uses: actions/upload-artifact@v4
         with:
