@@ -4,6 +4,7 @@ signal changed
 signal built
 signal inspected(cell: Vector2i)
 const WorldExperience = preload("res://src/world_experience.gd")
+const OPERATIONS_ART = preload("res://assets/art/rc41_operations.svg")
 const RC29_ATLAS = preload("res://assets/art/rc29_equipment.svg")
 const RC29_KEYS = ["server","database","cache","network","firewall","ddos","backup","security","router","switch","balancer","ups","generator","cooler","ids","ips","siem","gpu","liquid","storage"]
 const Rc11Art = preload("res://src/rc11_art.gd")
@@ -91,6 +92,13 @@ var _frame_origin: Vector2=Vector2.ZERO
 var visual_power: float = 1.0
 var visual_thermal: float = 1.0
 var visual_utilization: float = 0.0
+var visual_states: Dictionary={}
+var visual_power_load: float=0.0
+var _staff_depth: Dictionary={}
+var _tray_signature: int=-1
+var _tray_segments: Dictionary={}
+var _tray_anchors: Dictionary={}
+var visual_draw_usec: int=0
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
@@ -366,11 +374,13 @@ func _draw() -> void:
 	if model==null:
 		draw_stage()
 		return
+	var start_usec: int=Time.get_ticks_usec()
 	_frame_tile=tile_size()
 	_frame_origin=origin()
 	_drawing_projection=true
 	_draw_scene()
 	_drawing_projection=false
+	visual_draw_usec=Time.get_ticks_usec()-start_usec
 
 func _draw_scene() -> void:
 	redraw_count+=1
@@ -384,6 +394,19 @@ func _draw_scene() -> void:
 	visual_power = model.power_factor()
 	visual_thermal = model.thermal_factor()
 	visual_utilization = model.traffic/maxf(1.0,model.capacity())
+	visual_power_load=model.power_draw()/maxf(1.0,model.power_supply())
+	visual_states.clear()
+	for id in model.layout:
+		var connected: bool=not model.is_network_device(id) or visual_active.has(id)
+		connected=connected and not (id in model.infected or id in model.isolated)
+		visual_states[id]=WorldExperience.equipment_state(str(model.layout[id]),connected,visual_power,visual_thermal,visual_utilization,model.incident)
+	_staff_depth.clear()
+	for agent in navigation.agents:
+		var pos: Vector2=navigation.position(agent)
+		var depth: int=floori(pos.x+pos.y+0.5)
+		if not _staff_depth.has(depth):
+			_staff_depth[depth]=[]
+		_staff_depth[depth].append([agent,pos])
 	draw_world_district(n,tile)
 	draw_plinth(n,tile)
 	if exterior:
@@ -426,8 +449,6 @@ func _draw_scene() -> void:
 					draw_colored_polygon(points,Color(0.98,0.36,0.20,0.25+heat*0.60) if factor>1.10 else (Color("#62d5c278") if factor<0.95 else Color("#e4bc6270")))
 				else:
 					draw_colored_polygon(points,Color(0.98,0.36,0.20,heat*0.55) if heat>0.0 else Color("#64dcce35"))
-			var outline := points.duplicate()
-			outline.append(points[0])
 			if model.layout.has(model.cell_id(Vector2i(i,j))):
 				var a := points[3].lerp(points[0],0.12)
 				var b := points[3].lerp(points[2],0.12)
@@ -438,6 +459,8 @@ func _draw_scene() -> void:
 				var available: bool = not model.layout.has(model.cell_id(cell))
 				var tint := Color("#52e5af55") if available or moving or wiring or isolating or rotating or not zone_mode.is_empty() else Color("#ff687c55")
 				draw_colored_polygon(points, tint)
+				var outline := points.duplicate()
+				outline.append(points[0])
 				draw_polyline(outline, Color("#73d8c3"), 2.0, true)
 	if not room_mode.is_empty() and room_mode!="Demolish" and model.valid_cell(source) and model.valid_cell(hover):
 		var rect: Rect2i = model.normalized_room(source,hover)
@@ -506,13 +529,13 @@ func _draw_scene() -> void:
 				draw_zone_detail(project_cell(x+0.5,y+0.5),tile,model.furniture_at(Vector2i(x,y)),x+y)
 			if walls_visible:
 				draw_room_edges(Vector2i(x,y),tile,true)
-		for agent in navigation.agents:
-			var pos: Vector2 = navigation.position(agent)
-			if floori(pos.x+pos.y+0.5)==depth:
-				var motion: Vector2 = Vector2(agent.next-agent.cell)
-				if bool(agent.working):
-					motion = work_direction(Vector2i(agent.cell),int(agent.index))
-				draw_staff(project_cell(pos.x+0.5,pos.y+0.5),tile,int(agent.index),bool(agent.working),agent.cell!=agent.next,motion)
+		for entry in _staff_depth.get(depth,[]):
+			var agent: Dictionary=entry[0]
+			var pos: Vector2=entry[1]
+			var motion: Vector2 = Vector2(agent.next-agent.cell)
+			if bool(agent.working):
+				motion = work_direction(Vector2i(agent.cell),int(agent.index))
+			draw_staff(project_cell(pos.x+0.5,pos.y+0.5),tile,int(agent.index),bool(agent.working),agent.cell!=agent.next,motion)
 
 	if tray_view_active():
 		draw_overhead_network(tile,active)
@@ -659,6 +682,12 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walk
 			var age := fposmod(phase*1.8+spark*0.33,1.0)
 			var offset := Vector2(cos(float(spark)*2.1),-absf(sin(float(spark)*2.1)))*side*0.24*age
 			draw_circle(tool_pos+offset,maxf(1.0,side*0.035),Color(work_color.r,work_color.g,work_color.b,1.0-age))
+	if working and graphics_quality>0 and tile.x>=26.0:
+		# Work pulse is a visual animation, not a task-completion meter.
+		var progress: float=0.35+0.65*absf(sin(phase*2.0+idx*0.4))
+		var bar:=Rect2(point+Vector2(-side*0.22,-side*0.99),Vector2(side*0.44,3.0))
+		draw_rect(bar,Color("#182e3c"))
+		draw_rect(Rect2(bar.position,Vector2(bar.size.x*progress,bar.size.y)),Color("#9ee2ce") if role!=0 else Color("#f1c578"))
 	if working:
 		var tint := Color("#ffce71") if role==0 else (Color("#81dfff") if role==1 else Color("#9dec9d"))
 		draw_circle(p-Vector2(0,side*0.45),maxf(1.5,side*0.04),Color(tint.r,tint.g,tint.b,0.55+0.35*sin(phase*6.0+idx)))
@@ -763,13 +792,13 @@ func draw_soft_shadow(p: Vector2, rx: float, ry: float) -> void:
 		for i in range(32):
 			var angle := TAU*float(i)/32.0
 			shadow_unit.append(Vector2(cos(angle),sin(angle)))
-	var layers: int = 1 if graphics_quality==0 else (2 if graphics_quality==1 else 4)
-	for layer in range(layers,0,-1):
+	if graphics_quality==0:
 		var points := PackedVector2Array()
-		var spread := 1.0+float(layer)*0.12
-		for unit in shadow_unit:
-			points.append(p+unit*Vector2(rx,ry)*spread)
-		draw_colored_polygon(points,Color(0.05,0.11,0.18,0.15 if layers==1 else 0.075))
+		for i in range(0,shadow_unit.size(),4):
+			points.append(p+shadow_unit[i]*Vector2(rx,ry)*1.12)
+		draw_colored_polygon(points,Color(0.05,0.11,0.18,0.15))
+	else:
+		draw_texture_rect(Rc13Art.GLOW,Rect2(p-Vector2(rx,ry)*1.35,Vector2(rx,ry)*2.70),false,Color(0.05,0.11,0.18,0.48 if graphics_quality==2 else 0.36))
 
 func draw_stage() -> void:
 	var night := model!=null and is_night()
@@ -855,6 +884,7 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 	draw_roof_service_block(n,tile,h)
 	draw_master_roof(n,tile,h)
 	draw_premium_roof(n,tile,h)
+	draw_operations_roof(n,tile,h)
 	var parapet := Vector2(0,-tile.x*0.13)
 	poly([d+h,c+h,c+h+parapet,d+h+parapet],Color("#728c9d"))
 	poly([c+h,b+h,b+h+parapet,c+h+parapet],Color("#425e72"))
@@ -939,6 +969,10 @@ func draw_incident_banner(font: Font) -> void:
 		draw_disaster_effects()
 	var tint := Color("#76d5ad") if recovered else Color("#f59a80")
 	var caption := L10N.phrase("Service restored" if recovered else model.incident,locale)
+	if not recovered:
+		caption+="  ·  %.0f%% SLA" % model.uptime
+		if model.customer_market.standby_active(model,model.incident):
+			caption+="  ·  "+L10N.phrase("Standby active",locale)
 	var w := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
 	var pos := Vector2(size.x-w-42,8)
 	draw_rect(Rect2(pos,Vector2(w+34,29)),Color("#263a44ee"))
@@ -966,7 +1000,7 @@ func draw_zone_detail(p: Vector2, tile: Vector2, art_index: int, variant: int = 
 	draw_texture_rect_region(Rc13Art.WORLD,Rect2((p-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side),Rc13Art.world_region(index))
 	if art_index==1:
 		draw_soc_display(p,tile)
-		var live := clampf(model.traffic/maxf(1.0,model.capacity()),0.0,1.0)
+		var live := clampf(visual_utilization,0.0,1.0)
 		var origin_point := p+Vector2(-tile.x*0.28,tile.y*0.24)
 		draw_rect(Rect2(origin_point,Vector2(tile.x*0.56,3)),Color("#183e4c"))
 		draw_rect(Rect2(origin_point,Vector2(tile.x*0.56*live,3)),Color("#7ce4c4") if model.uptime>=85.0 else Color("#ed8b76"))
@@ -1152,27 +1186,31 @@ func tray_view_active() -> bool:
 func draw_overhead_network(tile: Vector2,active: Dictionary) -> void:
 	# Split links into unit segments; shared physical routes are drawn once.
 	var lift := Vector2(0,-tile.x*1.25)
-	var segments: Dictionary = {}
-	var anchors: Dictionary = {}
-	for edge in model.links:
-		var a: Vector2i = model.parse_cell(edge[0])
-		var b: Vector2i = model.parse_cell(edge[1])
-		var live: bool = active.has(edge[0]) and active.has(edge[1]) and visual_power>0.0
-		var cursor := a
-		while cursor!=b:
-			var next_cell := cursor
-			if cursor.x!=b.x:
-				next_cell.x += 1 if b.x>cursor.x else -1
-			else:
-				next_cell.y += 1 if b.y>cursor.y else -1
-			var left: String = model.cell_id(cursor)
-			var right: String = model.cell_id(next_cell)
-			var k := left+":"+right if left<right else right+":"+left
-			var enabled: bool = live or bool(segments.get(k,[cursor,next_cell,false])[2])
-			segments[k] = [cursor,next_cell,enabled]
-			anchors[cursor] = true
-			anchors[next_cell] = true
-			cursor = next_cell
+	var signature: int=hash([model.get_instance_id(),model.links,active,visual_power>0.0])
+	if signature!=_tray_signature:
+		_tray_signature=signature
+		_tray_segments.clear()
+		_tray_anchors.clear()
+		for edge in model.links:
+			var a: Vector2i=model.parse_cell(edge[0])
+			var b: Vector2i=model.parse_cell(edge[1])
+			var live: bool=active.has(edge[0]) and active.has(edge[1]) and visual_power>0.0
+			var cursor:=a
+			while cursor!=b:
+				var next_cell:=cursor
+				if cursor.x!=b.x:
+					next_cell.x+=1 if b.x>cursor.x else -1
+				else:
+					next_cell.y+=1 if b.y>cursor.y else -1
+				var left: String=model.cell_id(cursor)
+				var right: String=model.cell_id(next_cell)
+				var k:=left+":"+right if left<right else right+":"+left
+				var enabled: bool=live or bool(_tray_segments.get(k,[cursor,next_cell,false])[2])
+				_tray_segments[k]=[cursor,next_cell,enabled]
+				_tray_anchors[cursor]=true
+				_tray_anchors[next_cell]=true
+	var anchors: Dictionary=_tray_anchors
+	var segments: Dictionary=_tray_segments
 	# Support rods attach to rack tops or floor posts on free cells; no collision state changes.
 	for value in anchors:
 		var cell: Vector2i = value
@@ -1218,7 +1256,7 @@ func draw_soc_display(p: Vector2,tile: Vector2) -> void:
 	var pos := p-Vector2(w*0.5,tile.x*1.64)
 	draw_rect(Rect2(pos-Vector2(2,2),Vector2(w+4,h+4)),Color("#182b3b"))
 	draw_rect(Rect2(pos,Vector2(w,h)),Color("#123b50"))
-	var values := [clampf(model.uptime/100.0,0.0,1.0),clampf(model.traffic/maxf(1.0,model.capacity()),0.0,1.0),clampf(model.power_draw()/maxf(1.0,model.power_supply()),0.0,1.0)]
+	var values := [clampf(model.uptime/100.0,0.0,1.0),clampf(visual_utilization,0.0,1.0),clampf(visual_power_load,0.0,1.0)]
 	for i in range(3):
 		var y := pos.y+3.0+float(i)*h/3.0
 		draw_rect(Rect2(Vector2(pos.x+3,y),Vector2(w-6,2)),Color("#36576a"))
@@ -1276,7 +1314,7 @@ func draw_soc_wall_segment(cell: Vector2i,tile: Vector2) -> void:
 	var l := a.lerp(b,0.06)+base
 	var r := a.lerp(b,0.94)+base
 	poly([l+h*0.08,r+h*0.08,r+h*0.92,l+h*0.92],Color("#1b5068"))
-	var value := clampf(model.uptime/100.0,0.0,1.0) if cell.y%3==0 else clampf(model.traffic/maxf(1.0,model.capacity()),0.0,1.0)
+	var value := clampf(model.uptime/100.0,0.0,1.0) if cell.y%3==0 else clampf(visual_utilization,0.0,1.0)
 	for j in range(3):
 		var yy := h*(0.22+float(j)*0.25)
 		draw_line(l+yy,r+yy,Color("#477c8e"),1.0,false)
@@ -1401,9 +1439,9 @@ func draw_material_wall(a: Vector2,b: Vector2,up: Vector2,tint: Color) -> void:
 	draw_polygon(PackedVector2Array([a,b,b+up,a+up]),PackedColorArray([tint,tint,tint,tint]),PackedVector2Array([Vector2(0,1),Vector2(1,1),Vector2(1,0),Vector2(0,0)]),Rc13Art.WALL)
 
 func draw_disaster_effects() -> void:
-	var tile: Vector2 = tile_size()
+	var tile: Vector2 = _frame_tile if _drawing_projection else tile_size()
 	if model.incident=="Power outage":
-		draw_rect(Rect2(Vector2.ZERO,size),Color(0.02,0.07,0.15,0.40 if model.power_factor()<0.99 else 0.20))
+		draw_rect(Rect2(Vector2.ZERO,size),Color(0.02,0.07,0.15,0.40 if visual_power<0.99 else 0.20))
 		for id in model.layout:
 			if model.layout[id] in ["generator","ups"]:
 				var cell: Vector2i = model.parse_cell(id)
@@ -1414,7 +1452,7 @@ func draw_disaster_effects() -> void:
 			var cell: Vector2i = model.parse_cell(id)
 			var p: Vector2 = project_cell(cell.x+0.5,cell.y+0.5)
 			glow_at(p-Vector2(0,tile.x*0.50),tile.x*1.5,Color(1.0,0.08,0.22,0.5))
-			for i in range(5):
+			for i in range(1 if graphics_quality==0 else 5):
 				var age: float = fposmod(phase*0.8+i*0.2,1.0)
 				draw_rect(Rect2(p+Vector2(sin(i*2.3+phase)*tile.x*0.3,-age*tile.x*1.4),Vector2(3,3)),Color(1.0,0.30,0.35,1.0-age))
 	elif model.incident in ["Traffic surge","DDoS"]:
@@ -1422,7 +1460,7 @@ func draw_disaster_effects() -> void:
 			if model.layout[id]=="network":
 				var cell: Vector2i = model.parse_cell(id)
 				var p: Vector2 = project_cell(cell.x+0.5,cell.y+0.5)
-				for i in range(3):
+				for i in range(1 if graphics_quality==0 else 3):
 					var age: float = fposmod(phase*1.3+i/3.0,1.0)
 					draw_arc(p,tile.x*(0.3+age),0,TAU,32,Color(1.0,0.35,0.13,(1.0-age)*0.85),2.0,true)
 
@@ -1490,14 +1528,16 @@ func draw_world_district(n: int,tile: Vector2) -> void:
 func draw_operating_device(p: Vector2,tile: Vector2,key: String,id: String,orientation: int) -> void:
 	if tile.x<18.0:
 		return
-	var connected: bool = not model.is_network_device(id) or visual_active.has(id)
-	connected = connected and not (id in model.infected or id in model.isolated)
-	var state: int = WorldExperience.equipment_state(key,connected,visual_power,visual_thermal,visual_utilization,model.incident)
+	var state: int = int(visual_states.get(id,0))
 	var tint: Color = WorldExperience.state_color(state)
 	var sign_x: float = 1.0 if orientation==0 else -1.0
 	var lamp := p+Vector2(sign_x*tile.x*0.30,-tile.x*0.52)
 	var alpha: float = 0.9 if state==0 else 0.60+0.40*absf(sin(phase*(7.0 if state>=2 else 2.5)+p.x*0.03))
 	draw_circle(lamp,maxf(1.5,tile.x*0.042),Color(tint.r,tint.g,tint.b,alpha))
+	if state>=2 and graphics_quality>0 and tile.x>=28.0:
+		var alert_pos:=p+Vector2(sign_x*tile.x*0.31,-tile.x*0.70)
+		draw_rect(Rect2(alert_pos-Vector2(4,2),Vector2(8,4)),Color("#203b49"))
+		draw_rect(Rect2(alert_pos-Vector2(3,1),Vector2(6,2)),Color(tint.r,tint.g,tint.b,0.5+0.5*absf(sin(phase*5.0))))
 	if key in ["cooler","liquid"] and state!=0 and graphics_quality>0:
 		var hub := p+Vector2(sign_x*tile.x*0.17,-tile.x*0.27)
 		var radius := tile.x*0.095
@@ -1523,3 +1563,21 @@ func draw_service_grate(cell: Vector2i,tile: Vector2) -> void:
 	for i in range(1,5):
 		var fraction:=float(i)/5.0
 		draw_line(a.lerp(d,fraction),b.lerp(c,fraction),Color("#b4c9ca"),maxf(1.0,tile.x*0.023),true)
+
+func draw_operations_roof(n: int,tile: Vector2,h: Vector2) -> void:
+	# Visible architectural growth, derived from actual installed utilities.
+	var tier: int=WorldExperience.campus_tier(n)
+	if tier==0:
+		return
+	var entries: Array=[]
+	if int(model.equipment.cooler)+int(model.equipment.liquid)>0:
+		entries.append([1,Vector2(float(n)-1.4,1.1)])
+	if tier>=2:
+		entries.append([0,Vector2(float(n)-1.4,float(n)-2.2)])
+		if int(model.equipment.generator)+int(model.equipment.ups)>0:
+			entries.append([2,Vector2(float(n)-3.0,float(n)-1.4)])
+	for entry in entries:
+		var cell: Vector2=entry[1]
+		var p:=project_cell(cell.x,cell.y)+h
+		var side: float=tile.x*1.85
+		draw_texture_rect_region(OPERATIONS_ART,Rect2(p-Vector2(side*0.5,side*0.78),Vector2.ONE*side),Rect2(int(entry[0])*128,0,128,128))
