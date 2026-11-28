@@ -29,9 +29,14 @@ var incident_days: int = 0
 var daily_profit: int = 0
 var logs: Array = ["Welcome to your first data center.", "Local web hosting contract activated."]
 var rng := RandomNumberGenerator.new()
+var grid_size: int = 5
+var layout: Dictionary = {}
+const MAX_GRID = 8
+const EXPANSION_COST = 3500
 
 func _init() -> void:
 	rng.randomize()
+	rebuild_layout()
 
 func capacity() -> float:
 	var compute: float = equipment.server * 850.0
@@ -57,15 +62,61 @@ func income() -> int:
 		total += int(CONTRACTS[index].income)
 	return total
 
+func cell_id(cell: Vector2i) -> String:
+	return "%d,%d" % [cell.x, cell.y]
+
+func valid_cell(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < grid_size and cell.y < grid_size
+
+func first_free() -> Vector2i:
+	for y in range(grid_size):
+		for x in range(grid_size):
+			var cell := Vector2i(x, y)
+			if not layout.has(cell_id(cell)):
+				return cell
+	return Vector2i(-1, -1)
+
+func rebuild_layout() -> void:
+	layout.clear()
+	for key in EQUIPMENT:
+		for i in range(int(equipment[key])):
+			var cell := first_free()
+			while not valid_cell(cell) and grid_size < MAX_GRID:
+				grid_size += 1
+				cell = first_free()
+			if valid_cell(cell):
+				layout[cell_id(cell)] = key
+
+func can_buy(key: String) -> bool:
+	return EQUIPMENT.has(key) and cash >= int(EQUIPMENT[key].cost) and int(equipment[key]) < int(EQUIPMENT[key].max)
+
 func buy(key: String) -> bool:
-	if not EQUIPMENT.has(key):
+	return buy_at(key, first_free())
+
+func buy_at(key: String, cell: Vector2i) -> bool:
+	if not can_buy(key) or not valid_cell(cell) or layout.has(cell_id(cell)):
 		return false
-	var item: Dictionary = EQUIPMENT[key]
-	if cash < int(item.cost) or int(equipment[key]) >= int(item.max):
-		return false
-	cash -= int(item.cost)
+	cash -= int(EQUIPMENT[key].cost)
 	equipment[key] += 1
-	log_event("Purchased %s." % item.name)
+	layout[cell_id(cell)] = key
+	log_event("Built %s at %s." % [EQUIPMENT[key].name, cell_id(cell)])
+	return true
+
+func move_at(source: Vector2i, target: Vector2i) -> bool:
+	var from_id := cell_id(source)
+	var to_id := cell_id(target)
+	if not valid_cell(source) or not valid_cell(target) or not layout.has(from_id) or layout.has(to_id):
+		return false
+	layout[to_id] = layout[from_id]
+	layout.erase(from_id)
+	return true
+
+func expand() -> bool:
+	if grid_size >= MAX_GRID or cash < EXPANSION_COST:
+		return false
+	cash -= EXPANSION_COST
+	grid_size += 1
+	log_event("Expanded data center to %d x %d." % [grid_size, grid_size])
 	return true
 
 func sign_contract(index: int) -> bool:
@@ -128,10 +179,10 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 1, "cash": cash, "day": day, "reputation": reputation, "equipment": equipment, "contracts": contracts, "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
+	return {"version": 2, "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment, "contracts": contracts, "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
 
 func restore(data: Dictionary) -> bool:
-	if data.get("version") != 1 or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
+	if not data.get("version") in [1, 2] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
 		return false
 	for key in EQUIPMENT:
 		if not data.equipment.has(key):
@@ -156,4 +207,28 @@ func restore(data: Dictionary) -> bool:
 	incident_days = maxi(0, int(data.get("incident_days", 0)))
 	daily_profit = int(data.get("daily_profit", 0))
 	logs = data.get("logs", []) if data.get("logs", []) is Array else []
+	grid_size = clampi(int(data.get("grid_size", 5)), 5, MAX_GRID)
+	var saved_layout = data.get("layout", {})
+	var valid_layout := saved_layout is Dictionary
+	var totals: Dictionary = {}
+	for key in EQUIPMENT:
+		totals[key] = 0
+	if valid_layout:
+		for id in saved_layout:
+			var parts := str(id).split(",")
+			if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+				valid_layout = false
+				break
+			var cell := Vector2i(int(parts[0]), int(parts[1]))
+			var key = saved_layout[id]
+			if not valid_cell(cell) or cell_id(cell) != str(id) or not EQUIPMENT.has(key):
+				valid_layout = false
+				break
+			totals[key] += 1
+		if totals != equipment:
+			valid_layout = false
+	if valid_layout:
+		layout = saved_layout.duplicate()
+	else:
+		rebuild_layout()
 	return true
