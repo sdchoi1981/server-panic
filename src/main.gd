@@ -3226,7 +3226,7 @@ func refresh_strategy() -> void:
 	if not st.training.is_empty():
 		strategy_summary.text+="\n"+t("Training: %s · %d days") % [t(str(st.training.role)),int(st.training.left)]
 	var m: Dictionary=st.metrics(sim)
-	strategy_layout.text=t("Rack heat %.0f%% · Layout power %.0f%%") % [float(m.heat)*100.0,float(m.power)*100.0]+"\n"+t("Hotspots %d · Cooled racks %d/%d") % [int(m.hotspots),int(m.cooled),int(m.racks)]+"\n"+t("Leave aisles and place cooling next to hot equipment.")
+	strategy_layout.text=t("Rack heat %.0f%% · Layout power %.0f%%") % [float(m.heat)*100.0,float(m.power)*100.0]+"\n"+t("Hotspots %d · Cooled racks %d/%d") % [int(m.hotspots),int(m.cooled),int(m.racks)]+"\n"+t("Leave aisles and place cooling next to hot equipment.")+"\n"+t("Heat map: red hotspots · amber normal · teal cooled")
 	for i in range(strategy_profiles.size()):
 		var btn: Button=strategy_profiles[i]
 		var item: Dictionary=st.PROFILES[i]
@@ -3236,7 +3236,7 @@ func refresh_strategy() -> void:
 		btn.modulate=Color("#a8efca") if i==st.profile else Color.WHITE
 	var item: Dictionary=st.current_story()
 	if not item.is_empty():
-		strategy_story.text=t(str(item.title))+"\n"+t(str(item.brief))+"\n"+t("Choose before advancing; otherwise the free option is used.")
+		strategy_story.text=t(str(item.title))+"\n"+t(str(item.brief))+"\n"+t("Choose before advancing; otherwise the free option is used.")+(("\n"+t("Renting adds 300 RPS and up to $500/day revenue.")) if st.story_index==1 else "")
 	elif st.active_story>=0:
 		strategy_story.text=t(str(st.STORIES[st.active_story].title))+"\n"+t("Days remaining %d · Successful days %d/2") % [st.story_remaining,st.story_days_ok]
 	else:
