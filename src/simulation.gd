@@ -1,5 +1,11 @@
 extends RefCounted
 
+const ScenarioCatalog = preload("res://src/scenario_catalog.gd")
+var scenario_id: String = ""
+var scenario_state: String = "active"
+var scenario_event_started: bool = false
+var scenario_event_days_ok: int = 0
+
 const EQUIPMENT = {
 	"server": {"name": "Compute rack", "cost": 1500, "upkeep": 75, "max": 16},
 	"database": {"name": "Database", "cost": 2200, "upkeep": 100, "max": 10},
@@ -788,8 +794,21 @@ func update_victory() -> void:
 		log_event("Milestone: regional cloud champion!")
 
 func tick() -> void:
+	if scenario_state=="failed":
+		return
 	day += 1
-	if incident_days == 0 and day > (8 if difficulty=="Relaxed" else (3 if difficulty=="Expert" else 4)) and rng.randf() < incident_probability():
+	var scenario: Dictionary = ScenarioCatalog.find(scenario_id)
+	if not scenario.is_empty() and not scenario_event_started and scenario.has("event") and day>=int(scenario.event_day):
+		scenario_event_started = true
+		var kind: String = str(scenario.event)
+		if kind in CYBER_EVENTS:
+			start_cyber(kind,int(scenario.event_length))
+		else:
+			incident = kind
+			incident_days = int(scenario.event_length)
+			log_event("Incident: %s detected!" % incident)
+	var scripted: bool = not scenario.is_empty() and scenario_id!="endless" and scenario_state=="active"
+	if not scripted and incident_days == 0 and day > (8 if difficulty=="Relaxed" else (3 if difficulty=="Expert" else 4)) and rng.randf() < incident_probability():
 		var events := ["DDoS", "Data breach", "Ransomware", "Hardware failure", "Traffic surge", "Power outage"]
 		incident = events[rng.randi_range(0, events.size() - 1)]
 		incident_days = rng.randi_range(3, 5) if incident in CYBER_EVENTS else rng.randi_range(1, 3)
@@ -830,6 +849,9 @@ func tick() -> void:
 	if thermal_factor() < 0.99:
 		log_event("Overheating: add cooling capacity.")
 	if incident_days > 0:
+		if scenario_event_started and not scenario.is_empty() and incident==str(scenario.get("event","")):
+			if uptime>=(85.0 if incident=="DDoS" else 90.0):
+				scenario_event_days_ok += 1
 		incident_days -= 1
 	response_guard = maxi(0,response_guard-1)
 	var revenue := roundi(income() * uptime / 100.0 * (1.12 if difficulty=="Relaxed" else (0.92 if difficulty=="Expert" else 1.0)))
@@ -846,14 +868,15 @@ func tick() -> void:
 		cyber_stage = 0
 		response_guard = 0
 	update_victory()
+	update_scenario()
 	if cash < 0:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 9, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
+	return {"version": 10, "scenario_id":scenario_id, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
 
 func restore(data: Dictionary) -> bool:
-	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8, 9] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
+	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
 		return false
 	for key in EQUIPMENT:
 		if not data.equipment.has(key) and (int(data.get("version",1)) >= 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
@@ -1020,4 +1043,74 @@ func restore(data: Dictionary) -> bool:
 		for id in saved_rotations:
 			if layout.has(id) and layout[id]!="security" and int(saved_rotations[id])==1:
 				rotations[id] = 1
+	scenario_id = str(data.get("scenario_id",""))
+	if ScenarioCatalog.find(scenario_id).is_empty():
+		scenario_id = ""
+	scenario_state = str(data.get("scenario_state","active")) if not scenario_id.is_empty() else "active"
+	if not scenario_state in ["active","won","failed"]:
+		scenario_state = "active"
+	scenario_event_started = bool(data.get("scenario_event_started",false)) if not scenario_id.is_empty() else false
+	scenario_event_days_ok = clampi(int(data.get("scenario_event_days_ok",0)),0,day)
 	return true
+
+# Scenario presets are only applied to a fresh company, never to loaded saves.
+func start_scenario(id: String) -> bool:
+	var item: Dictionary = ScenarioCatalog.find(id)
+	if item.is_empty() or day!=1 or not scenario_id.is_empty():
+		return false
+	scenario_id = id
+	scenario_state = "active"
+	scenario_event_started = false
+	scenario_event_days_ok = 0
+	var scale: float = 1.5 if difficulty=="Relaxed" else (0.85 if difficulty=="Expert" else 1.0)
+	cash = roundi(float(item.cash)*scale)
+	grid_size = int(item.grid)
+	reputation = float(item.rep)
+	contracts = item.clients.duplicate()
+	for key in item.devices:
+		equipment[key] = int(item.devices[key])
+	rebuild_layout()
+	migrate_links()
+	traffic = demand()
+	tutorial_skipped = true
+	log_event("Scenario started.")
+	return true
+
+func scenario_ready() -> bool:
+	var item: Dictionary = ScenarioCatalog.find(scenario_id)
+	if item.is_empty() or scenario_id=="endless" or day<int(item.min_day) or cash<0:
+		return false
+	match scenario_id:
+		"c1": return grid_size>=6 and contracts.size()>=2 and network_capacity()>=1000 and uptime>=95
+		"c2": return scenario_event_started and incident_days==0 and network_capacity()>=1800 and contracts.size()>=3 and stable_days>=2
+		"c3","power": return scenario_event_started and incident_days==0 and equipment.generator>=1 and equipment.ups>=1 and scenario_event_days_ok>=2
+		"c4","ransom": return scenario_event_started and incident_days==0 and infected.is_empty() and isolated.is_empty() and equipment.backup>=1 and uptime>=95
+		"c5": return int(tech.compute)>=1 and int(tech.cooling)>=1 and network_capacity()>=2400
+		"c6": return victory_ready()
+		"budget": return contracts.size()>=2 and network_capacity()>=1000 and uptime>=95
+		"sla": return contracts.size()>=3 and stable_days>=5
+		"ddos": return scenario_event_started and incident_days==0 and int(online_counts().ddos)>=1 and scenario_event_days_ok>=2
+	return false
+
+func update_scenario() -> void:
+	if scenario_state!="active" or scenario_id.is_empty() or scenario_id=="endless":
+		return
+	var item: Dictionary = ScenarioCatalog.find(scenario_id)
+	if item.is_empty():
+		return
+	if scenario_ready() and day<=int(item.days):
+		scenario_state = "won"
+		cash += int(item.reward)
+		log_event("Scenario complete!")
+	elif cash<0 or day>=int(item.days):
+		scenario_state = "failed"
+		log_event("Scenario failed.")
+
+func scenario_progress() -> String:
+	match scenario_id:
+		"c1","budget": return "%d/2 · %d RPS · %.1f%%" % [contracts.size(),roundi(network_capacity()),uptime]
+		"c2","sla","c6": return "%d clients · %d RPS · %d stable days" % [contracts.size(),roundi(network_capacity()),stable_days]
+		"c3","power","ddos": return "%d/2 successful incident days" % scenario_event_days_ok
+		"c4","ransom": return "%d infected · %d isolated · %.1f%%" % [infected.size(),isolated.size(),uptime]
+		"c5": return "Compute L%d · Cooling L%d · %d RPS" % [int(tech.compute),int(tech.cooling),roundi(network_capacity())]
+	return ""
