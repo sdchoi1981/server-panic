@@ -723,7 +723,72 @@ const WORDS = {
 "Review": ["다시 확인","確認","查看"],
 "Research maxed": ["연구 완료","研究完了","研究完成"],
 "Research L%d  $%d": ["연구 L%d $%d","研究 L%d $%d","研究 L%d $%d"],
-"Wheel: zoom / Middle drag: pan / Right-click: cancel": ["휠: 확대/축소 · 휠 드래그: 이동 · 우클릭: 취소","ホイール：拡縮・中ボタン：移動・右クリック：取消","滚轮：缩放 · 中键：平移 · 右键：取消"]
+"Wheel: zoom / Middle drag: pan / Right-click: cancel": ["휠: 확대/축소 · 휠 드래그: 이동 · 우클릭: 취소","ホイール：拡縮・中ボタン：移動・右クリック：取消","滚轮：缩放 · 中键：平移 · 右键：取消"],
+"Settings": ["설정","設定","设置"],
+"Close": ["닫기","閉じる","关闭"],
+"Fullscreen": ["전체 화면","全画面","全屏"],
+"Window size": ["창 크기","画面サイズ","窗口大小"],
+"Music volume": ["음악 볼륨","音楽音量","音乐音量"],
+"Effects volume": ["효과음 볼륨","効果音音量","音效音量"],
+"Relaxed": ["쉬움","かんたん","轻松"],
+"Standard": ["보통","標準","标准"],
+"Expert": ["어려움","上級","专家"],
+"Save slot %d": ["저장 슬롯 %d","保存スロット %d","存档槽 %d"],
+"Cloud champion": ["클라우드 챔피언","クラウド王者","云服务冠军"],
+"Champion achieved!": ["최종 목표 달성!","最終目標達成！","最终目标达成！"],
+"Stable days: %d/5": ["안정 운영: %d/5일","安定稼働：%d/5日","稳定运营：%d/5天"],
+"9x9 facility · 4 clients · 3200 RPS · 80 reputation · 5 profitable days at 99% uptime": ["9×9 시설 · 고객 4개 · 3200 RPS · 평판 80 · 가용성 99% 및 흑자 5일","9×9施設・顧客4社・3200 RPS・評判80・稼働率99%で黒字5日","9×9设施 · 4个客户 · 3200 RPS · 声誉80 · 可用率99%且盈利5天"],
+"FACILITY / %d x %d / %d%% ZOOM": ["시설 / %d×%d / 확대 %d%%","施設 / %d×%d / 拡大 %d%%","设施 / %d×%d / 缩放 %d%%"],
+"CABLES  •  SERVICE FLOOR  •  UTILITIES": ["네트워크 · 서버실 · 설비","配線・サーバー室・設備","连线 · 机房 · 设施"],
+"Welcome to your first data center.": ["첫 데이터센터에 오신 것을 환영합니다.","初めてのデータセンターへようこそ。","欢迎来到你的首个数据中心。"],
+"Local web hosting contract activated.": ["지역 웹 호스팅 계약이 시작되었습니다.","地域ホスティング契約開始。","本地托管合同已生效。"],
+"Cable removed.": ["케이블 제거 완료.","配線解除。","连线已移除。"],
+"Cable connected.": ["케이블 연결 완료.","配線完了。","连线已连接。"],
+"Device returned to service.": ["장비 정상 복귀.","機器復旧。","设备恢复服务。"],
+"SOC: emergency traffic mitigation enabled.": ["관제: 긴급 트래픽 완화 시작.","監視：緊急通信緩和開始。","监控：启动紧急流量缓解。"],
+"SOC: containment enabled.": ["관제: 위협 억제 시작.","監視：封じ込め開始。","监控：启动遏制。"],
+"SOC: recovered affected devices.": ["관제: 감염 장비 복구.","監視：感染機器を復旧。","监控：已恢复受影响设备。"],
+"Manual maintenance completed.": ["수동 유지보수 완료.","手動保守完了。","手动维护完成。"],
+"Security team: automatic response.": ["보안팀 자동 대응.","保安チーム自動対応。","安全团队自动响应。"],
+"Milestone: regional cloud champion!": ["지역 클라우드 챔피언 달성!","地域クラウド王者達成！","区域云服务冠军达成！"],
+"Power shortage: capacity reduced.": ["전력 부족: 처리량 감소.","電力不足：容量低下。","电力不足：容量降低。"],
+"Overheating: add cooling capacity.": ["과열: 냉각 설비를 추가하세요.","過熱：冷却設備を追加。","过热：请增加冷却设备。"],
+"INSOLVENT: reduce operating costs or restart.": ["파산: 운영비를 줄이거나 다시 시작하세요.","資金不足：費用削減または再開。","破产：降低成本或重新开始。"],
+"Autosave failed.": ["자동 저장 실패.","自動保存失敗。","自动保存失败。"],
+"Save failed.": ["저장 실패.","保存失敗。","保存失败。"],
+"No valid saved game.": ["유효한 저장 파일 없음.","有効な保存なし。","没有有效存档。"],
+"Compute rack": ["서버 랙","サーバーラック","计算机架"],
+"Cache cluster": ["캐시 클러스터","キャッシュクラスタ","缓存集群"],
+"Network uplink": ["네트워크 업링크","回線機器","上联设备"],
+"Firewall / WAF": ["방화벽 / WAF","ファイアウォール / WAF","防火墙 / WAF"],
+"DDoS protection": ["DDoS 방어","DDoS防御","DDoS防护"],
+"Backup vault": ["백업 저장소","バックアップ庫","备份库"],
+"Security engineer": ["보안 엔지니어","保安技術者","安全工程师"],
+"Load balancer": ["로드밸런서","負荷分散装置","负载均衡器"],
+"Cooling unit": ["냉각기","冷却装置","冷却装置"],
+"IDS sensor": ["IDS 센서","IDSセンサー","IDS传感器"],
+"IPS appliance": ["IPS 장비","IPS機器","IPS设备"],
+"SIEM console": ["SIEM 콘솔","SIEM端末","SIEM控制台"],
+"compute": ["컴퓨팅","演算","计算"],
+"efficiency": ["전력 효율","電力効率","电力效率"],
+"cooling": ["냉각","冷却","冷却"],
+"Mission reward: %s.": ["미션 보상: %s.","ミッション報酬：%s。","任务奖励：%s。"],
+"Built %s at %s.": ["%s 설치 (%s).","%sを設置（%s）。","已安装%s（%s）。"],
+"Expanded data center to %s x %s.": ["데이터센터 %s×%s 확장.","施設を%s×%sに拡張。","扩建至%s×%s。"],
+"Signed: %s.": ["계약 체결: %s.","契約：%s。","已签约：%s。"],
+"Cancelled: %s (-3 reputation).": ["계약 취소: %s (평판 -3).","契約解除：%s（評判-3）。","取消合同：%s（声誉-3）。"],
+"SOC alert: %s.": ["관제 경보: %s.","監視警報：%s。","监控警报：%s。"],
+"Device isolated: %s.": ["장비 격리: %s.","機器隔離：%s。","设备隔离：%s。"],
+"Security research upgraded to L%s.": ["보안 연구 L%s 달성.","保安研究 L%s達成。","安全研究升至L%s。"],
+"SOC: compromised device %s. Isolate and restore.": ["관제: 장비 %s 감염. 격리 후 복구하세요.","監視：機器%s感染。隔離して復旧。","监控：设备%s感染。隔离后恢复。"],
+"Hired %s.": ["%s 채용 완료.","%sを雇用。","已雇用%s。"],
+"Research started: %s.": ["연구 시작: %s.","研究開始：%s。","研究开始：%s。"],
+"Research completed: %s L%s.": ["연구 완료: %s L%s.","研究完了：%s L%s。","研究完成：%s L%s。"],
+"%s gained a skill level.": ["%s 능력치 성장.","%sの能力向上。","%s技能提升。"],
+"Incident: %s detected!": ["장애 발생: %s!","障害検知：%s！","检测到事件：%s！"],
+"Incident costs: %s.": ["장애 비용: %s.","障害費用：%s。","事件成本：%s。"],
+"Incident resolved: %s.": ["장애 해결: %s.","障害解決：%s。","事件解决：%s。"],
+"Simulation speed: %sx.": ["진행 속도: %s배.","速度：%s倍。","模拟速度：%s倍。"]
 }
 
 static func phrase(key: String, locale: String) -> String:
@@ -731,3 +796,37 @@ static func phrase(key: String, locale: String) -> String:
 	if index<0 or not WORDS.has(key):
 		return key
 	return WORDS[key][index]
+
+const LOG_PATTERNS = ["Mission reward: %s.","Built %s at %s.","Expanded data center to %s x %s.","Signed: %s.","Cancelled: %s (-3 reputation).","SOC alert: %s.","Device isolated: %s.","Security research upgraded to L%s.","SOC: compromised device %s. Isolate and restore.","Hired %s.","Research started: %s.","Research completed: %s L%s.","%s gained a skill level.","Incident: %s detected!","Incident costs: %s.","Incident resolved: %s.","Simulation speed: %sx."]
+
+static func log_line(line: String, locale: String) -> String:
+	if locale=="en":
+		return line
+	var prefix := ""
+	var message := line
+	if line.begins_with("D") and line.contains("  "):
+		var split := line.find("  ")+2
+		prefix = line.left(split)
+		message = line.substr(split)
+	if WORDS.has(message):
+		return prefix+phrase(message,locale)
+	for pattern in LOG_PATTERNS:
+		var parts: PackedStringArray = pattern.split("%s")
+		var regex := RegEx.new()
+		var expression := "^"
+		for i in range(parts.size()):
+			var literal: String = parts[i]
+			for symbol in ["\\",".","(",")","$","[","]","+","?","*","^","|"]:
+				literal = literal.replace(symbol,"\\"+symbol)
+			expression += literal
+			if i<parts.size()-1:
+				expression += "(.+?)"
+		if regex.compile(expression+"$")!=OK:
+			continue
+		var result := regex.search(message)
+		if result:
+			var values: Array = []
+			for i in range(1,result.get_group_count()+1):
+				values.append(phrase(result.get_string(i),locale))
+			return prefix+(phrase(pattern,locale) % values)
+	return line
