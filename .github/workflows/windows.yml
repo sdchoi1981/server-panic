@@ -158,6 +158,12 @@ jobs:
               assert (folder / row["file"]).stat().st_size > 1000, row
           print(f"Verified {len(rows)} distinct playthrough checkpoints")
           PY
+      - name: Upload gameplay screenshots and state manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: DataCenterTycoon-Gameplay-Playthroughs
+          path: build/playthrough/
+          if-no-files-found: error
       - name: Package release notes and checksum
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release && github.ref == 'refs/heads/main' }}
         run: |

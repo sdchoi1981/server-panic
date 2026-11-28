@@ -2355,7 +2355,7 @@ func reset_playthrough(id: String, difficulty: String = "Standard") -> bool:
 	map_view.reset_camera()
 	running=false
 	elapsed=0.0
-	select_shop("Compute")
+	select_shop("Core")
 	return true
 
 func capture_playthrough() -> void:
