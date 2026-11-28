@@ -145,6 +145,8 @@ static func grow_endless(model) -> void:
 		for region in model.enterprise.sites:
 			if int(model.enterprise.sites[region])<3:
 				model.buy_region(region)
+			if not model.enterprise.site_layouts[region].has("4"):
+				model.build_region_module(region,4,"server")
 			for cell in [1,2,3]:
 				if not model.enterprise.site_layouts[region].has(str(cell)):
 					model.build_region_module(region,cell,["server","liquid","generator"][cell-1])

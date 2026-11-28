@@ -1,6 +1,17 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Incident active · Review operations": ["장애 진행 중 · 운영 상태 확인","障害発生中・運用状況確認","事件进行中 · 查看运行状态"],
+ "Long-term growth": ["장기 성장 목표","長期成長目標","长期成长目标"],
+ "Regional campus": ["지역 캠퍼스","地域キャンパス","区域园区"],
+ "10×10, 4 staff, office and SOC": ["10×10 · 직원 4명 · 사무실·관제실","10×10・従業員4名・事務室とSOC","10×10 · 4名员工 · 办公室与SOC"],
+ "Global network": ["글로벌 네트워크","グローバルネットワーク","全球网络"],
+ "3 level-3 regions with compute modules": ["컴퓨팅 장비를 갖춘 3단계 지역 3곳","計算設備のあるレベル3拠点3つ","3个配备计算模块的3级区域"],
+ "AI infrastructure": ["AI 인프라","AIインフラ","AI基础设施"],
+ "2 online GPUs, 2 liquid units, paid inference at 95% SLA": ["연결 GPU 2개 · 수랭 2개 · 유료 추론 SLA 95%","接続GPU2台・液冷2台・有料推論SLA95%","联网GPU 2台 · 液冷2台 · 付费推理SLA 95%"],
+ "Cloud empire": ["클라우드 제국","クラウド帝国","云帝国"],
+ "12×12, 6 staff, break room and 100 profitable cloud days": ["12×12 · 직원 6명 · 휴게실 · 클라우드 흑자 100일","12×12・従業員6名・休憩室・クラウド黒字100日","12×12 · 6名员工 · 休息室 · 云盈利100天"],
+ "Available in sandbox and endless.": ["샌드박스 및 무한 모드에서 이용 가능.","サンドボックスとエンドレスで利用可能。","可在沙盒和无尽模式使用。"],
  "Expand to 6×6, hire operations staff, sign 2 clients and sustain 3 profitable days.": ["6×6 확장, 운영 직원 채용, 고객 2곳, 3일 연속 안정 흑자 달성.","6×6に拡張、運用スタッフ雇用、顧客2社、安定黒字3日。","扩展至6×6、雇用运维员工、2个客户、连续3天稳定盈利。"],
  "Recover from the surge, reach 3400 RPS, 3 clients and 4 stable days.": ["폭증 복구 후 3400 RPS, 고객 3곳, 안정 운영 4일 달성.","急増から復旧し3400 RPS、顧客3社、安定4日。","恢复流量峰值后达到3400 RPS、3个客户、稳定4天。"],
  "Install a generator and UPS; survive 2 outage days at 90%, then sustain 3 stable days.": ["발전기와 UPS 설치, 정전 중 90% 이상 2일, 이후 안정 운영 3일.","発電機とUPSを設置、停電中90%以上2日、その後安定3日。","安装发电机和UPS，停电期间90%以上2天，随后稳定3天。"],

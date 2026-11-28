@@ -154,6 +154,12 @@ jobs:
           assert {30,100,365} <= {x["day"] for x in rows if x["scenario"] == "endless"}
           assert any(x["state"] == "failed" for x in rows if x["scenario"] == "power-failed")
           assert len({x["file"] for x in rows}) == len(rows)
+          ai = next(x for x in rows if x["scenario"] == "c5" and x["state"] == "won")
+          cloud = next(x for x in rows if x["scenario"] == "c6" and x["state"] == "won")
+          assert ai["ai_streak"] >= 5 and ai["equipment"]["gpu"] >= 1
+          assert cloud["cloud_streak"] >= 7 and cloud["equipped_regions"] >= 2
+          growth = {x["day"]: x for x in rows if x["scenario"] == "endless"}
+          assert growth[365]["grid"] > growth[30]["grid"] and growth[365]["staff"] > growth[30]["staff"]
           for row in rows:
               assert (folder / row["file"]).stat().st_size > 1000, row
           print(f"Verified {len(rows)} distinct playthrough checkpoints")

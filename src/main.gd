@@ -113,6 +113,7 @@ var overview_panel: VBoxContainer
 var pulse_status: Label
 var pulse_action: Button
 var pulse_target: String = "Overview"
+var growth_status: Label
 var opportunity_title: Label
 var opportunity_body: Label
 var opportunity_accept: Button
@@ -1894,6 +1895,11 @@ func setup_overview(parent: VBoxContainer) -> void:
 		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info_card.add_child(value)
 		overview_values[key] = value
+	var growth_card := panel_box(overview_panel)
+	growth_card.add_child(label("Long-term growth",17,BLUE))
+	growth_status = label("",13,INK)
+	growth_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	growth_card.add_child(growth_status)
 	var chart_card := panel_box(overview_panel)
 	chart_card.add_child(label("DAILY PROFIT",13,BLUE))
 	overview_chart = HistoryChart.new()
@@ -2288,7 +2294,7 @@ func refresh_pulse() -> void:
 		text_key="Capacity bottleneck · Add connected racks"
 		tint=AMBER
 	elif sim.incident!="None":
-		text_key="Incident active · Backup systems operating"
+		text_key="Incident active · Review operations"
 		tint=AMBER
 	elif sim.polish.index>=0:
 		text_key="Customer opportunity · Review in Overview"
@@ -2297,6 +2303,12 @@ func refresh_pulse() -> void:
 		text_key="Research underway · Check the lab"
 		pulse_target="Lab"
 		tint=BLUE
+	if is_instance_valid(growth_status):
+		var growth_lines: PackedStringArray = []
+		if sim.polish.eligible(sim):
+			for item in sim.polish.GROWTH:
+				growth_lines.append(("✓ " if str(item.id) in sim.polish.growth_claimed else "○ ")+t(str(item.title))+" · $%d\n" % int(item.reward)+t(str(item.goal)))
+		growth_status.text="\n".join(growth_lines) if sim.polish.eligible(sim) else t("Available in sandbox and endless.")
 	pulse_status.text=t(text_key)
 	pulse_status.add_theme_color_override("font_color",tint)
 	pulse_action.text=t(pulse_target)
@@ -2339,7 +2351,7 @@ func capture_checkpoint(stage: String, panel: String) -> bool:
 	var filename: String = "%s-%s-D%03d.png" % [playthrough_id,stage,sim.day]
 	if img==null or img.is_empty() or img.save_png("res://build/playthrough/"+filename)!=OK:
 		return false
-	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42})
+	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42})
 	print("PLAYTHROUGH %s %s day=%d state=%s cash=%d" % [playthrough_id,stage,sim.day,sim.scenario_state,sim.cash])
 	return true
 
@@ -2381,6 +2393,7 @@ func capture_playthrough() -> void:
 			return
 		var event_seen: bool = false
 		var response_seen: bool = false
+		var business_seen: bool = false
 		while sim.scenario_state=="active" and sim.day<int(item.days):
 			var was_event: bool = sim.scenario_event_started
 			var previous_incident: String = sim.incident
@@ -2401,6 +2414,12 @@ func capture_playthrough() -> void:
 			elif not event_seen and not response_seen and sim.day>=3 and sim.scenario_state=="active":
 				response_seen=true
 				if not await capture_checkpoint("03-progress","Lab" if id=="c5" else "Overview"):
+					get_tree().quit(1)
+					return
+			if not business_seen and ((id=="c5" and sim.campaign_ai_streak>0) or (id=="c6" and sim.equipped_regions()>=2)):
+				business_seen=true
+				select_shop("AI")
+				if not await capture_checkpoint("04-business","Enterprise"):
 					get_tree().quit(1)
 					return
 		if sim.scenario_state!="won":

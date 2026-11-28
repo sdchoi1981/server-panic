@@ -10,6 +10,8 @@ var active: bool = false
 var completed: int = 0
 var next_day: int = 7
 var last_result: String = ""
+var growth_claimed: Array[String] = []
+const GROWTH = [{"id":"campus","title":"Regional campus","goal":"10×10, 4 staff, office and SOC","reward":6000},{"id":"global","title":"Global network","goal":"3 level-3 regions with compute modules","reward":16000},{"id":"ai","title":"AI infrastructure","goal":"2 online GPUs, 2 liquid units, paid inference at 95% SLA","reward":10000},{"id":"empire","title":"Cloud empire","goal":"12×12, 6 staff, break room and 100 profitable cloud days","reward":25000}]
 func eligible(model) -> bool:
 	return model.scenario_id in ["","endless"] and model.scenario_state!="failed"
 func current() -> Dictionary:
@@ -31,6 +33,7 @@ func dismiss(model) -> void:
 func tick(model) -> void:
 	if not eligible(model):
 		return
+	update_growth(model)
 	if index<0 and model.day>=next_day:
 		index=0 if model.capacity()<1800 else (1 if model.equipment.gpu==0 else 2)
 		remaining=3
@@ -55,7 +58,7 @@ func tick(model) -> void:
 		else:
 			dismiss(model)
 func snapshot() -> Dictionary:
-	return {"index":index,"remaining":remaining,"active":active,"completed":completed,"next_day":next_day,"last_result":last_result}
+	return {"index":index,"remaining":remaining,"active":active,"completed":completed,"next_day":next_day,"last_result":last_result,"growth_claimed":growth_claimed.duplicate()}
 func restore(data) -> void:
 	if not data is Dictionary:
 		return
@@ -65,5 +68,29 @@ func restore(data) -> void:
 	completed=maxi(0,int(data.get("completed",0)))
 	next_day=maxi(1,int(data.get("next_day",7)))
 	last_result=str(data.get("last_result",""))
+	growth_claimed.clear()
+	var saved = data.get("growth_claimed",[])
+	if saved is Array:
+		for key in saved:
+			if key in ["campus","global","ai","empire"] and not key in growth_claimed:
+				growth_claimed.append(str(key))
 	if remaining<=0:
 		index=-1
+
+func growth_ready(model, key: String) -> bool:
+	match key:
+		"campus": return model.grid_size>=10 and model.staff.size()>=4 and model.has_room_kind("Office") and model.has_room_kind("SOC")
+		"global":
+			return model.equipped_regions()==3 and model.enterprise.sites.values().count(3)==3
+		"ai":
+			var result: Dictionary = model.enterprise.service_results.get("inference",{})
+			return int(model.online_counts().gpu)>=2 and model.equipment.liquid>=2 and float(result.get("sla",0.0))>=95.0 and int(result.get("revenue",0))>0
+		"empire": return model.grid_size>=12 and model.staff.size()>=6 and model.has_room_kind("Break") and model.enterprise.profitable_business_days>=100
+	return false
+
+func update_growth(model) -> void:
+	for item in GROWTH:
+		if not str(item.id) in growth_claimed and growth_ready(model,str(item.id)):
+			growth_claimed.append(str(item.id))
+			model.cash+=int(item.reward)
+			model.log_event("Growth milestone: %s +$%d" % [str(item.title),int(item.reward)])
