@@ -415,14 +415,37 @@ func _initialize() -> void:
 	pixel_map.pan = Vector2.ZERO
 	var frame_tile: Vector2 = pixel_map.tile_size()
 	var lower_corner: Vector2 = pixel_map.project_cell(city_copy.grid_size+0.27,city_copy.grid_size+0.27)+Vector2(0,frame_tile.y*0.92)
-	var upper_corner: Vector2 = pixel_map.project_cell(0,0)-Vector2(0,frame_tile.x)
+	var upper_corner: Vector2 = pixel_map.project_cell(0,0)-Vector2(0,frame_tile.x*1.55)
 	var frame_ok: bool = upper_corner.y>=0.0 and lower_corner.y<=pixel_map.size.y
 	var anchor: Vector2 = pixel_map.project_cell(1.5,2.5)
 	pixel_map.zoom_at(1.5,anchor)
 	var anchored: bool = pixel_map.project_cell(1.5,2.5).distance_to(anchor)<=1.5
 	pixel_map.zoom_at(1.0/1.5,anchor)
 	anchored = anchored and pixel_map.project_cell(1.5,2.5).distance_to(anchor)<=1.5
+	var architecture_model = Simulation.new()
+	architecture_model.cash = 100000
+	var architecture_fit := true
+	for grid in range(5,13):
+		while architecture_model.grid_size<grid:
+			architecture_model.expand()
+		pixel_map.model = architecture_model
+		for viewport in [Vector2(900,500),Vector2(700,350),Vector2(1200,600)]:
+			pixel_map.size = viewport
+			pixel_map.reset_camera()
+			var arch_tile: Vector2 = pixel_map.tile_size()
+			var top: Vector2 = pixel_map.project_cell(0,0)-Vector2(0,arch_tile.x*1.55)
+			var bottom: Vector2 = pixel_map.project_cell(grid+0.27,grid+0.27)+Vector2(0,arch_tile.y*0.92)
+			architecture_fit = architecture_fit and top.y>=0.0 and bottom.y<=viewport.y
+			architecture_fit = architecture_fit and pixel_map.cell_at(pixel_map.project_cell(2.5,2.5))==Vector2i(2,2)
+	var before_overlay: Dictionary = architecture_model.snapshot()
+	pixel_map.overhead_visible = false
+	pixel_map.overhead_visible = true
+	var overlay_safe: bool = architecture_model.snapshot()==before_overlay
 	pixel_map.free()
+	if not check(architecture_fit,"Tall architectural walls and base fit three viewports at grid sizes 5 to 12"):
+		return
+	if not check(overlay_safe,"Overhead tray toggle does not mutate saved simulation"):
+		return
 	if not check(anchored,"Cursor anchored camera zoom preserves world location"):
 		return
 	if not check(frame_ok,"Diorama cutaway base and rear wall fit the default viewport"):
