@@ -14,12 +14,12 @@ const SaveService = preload("res://src/save_service.gd")
 const AUTO_PATH = "user://autosave.json"
 const SETTINGS_PATH = "user://settings.cfg"
 const SAVE_PATH = "user://server_panic_v1.json"
-const INK = Color("#e6ede4")
-const MUTED = Color("#aac3c7")
+const INK = Color("#edf6f1")
+const MUTED = Color("#a5bdc8")
 const GREEN = Color("#8df2a3")
 const RED = Color("#ff9294")
 const AMBER = Color("#e6aa38")
-const BLUE = Color("#94dfd4")
+const BLUE = Color("#89e9db")
 var sim = Simulation.new()
 var running := false
 var speed := 1.0
@@ -137,7 +137,7 @@ func _ready() -> void:
 	if not effects_enabled:
 		audio.toggle_effects()
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("#14232d")
+	backdrop.color = Color("#101e29")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
@@ -152,7 +152,7 @@ func _ready() -> void:
 	margin.add_child(root)
 	var header_panel := panel_box(root)
 	var header_style := (header_panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	header_style.bg_color = Color("#172b36")
+	header_style.bg_color = Color("#132936")
 	(header_panel.get_parent() as PanelContainer).add_theme_stylebox_override("panel",header_style)
 	var header := HBoxContainer.new()
 	header_panel.add_child(header)
@@ -187,12 +187,12 @@ func _ready() -> void:
 	for key in ["DAY", "CASH", "DAILY PROFIT", "TRAFFIC", "AVAILABILITY", "REPUTATION"]:
 		var panel := panel_box(metrics)
 		var frame := (panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-		frame.bg_color = Color("#293d40") if key in ["CASH","DAILY PROFIT"] else Color("#1c303d")
+		frame.bg_color = Color("#263e42") if key in ["CASH","DAILY PROFIT"] else Color("#1b3444")
 		frame.border_color = Color("#a48b59") if key in ["CASH","DAILY PROFIT"] else Color("#314953")
 		frame.border_width_left = 2
 		frame.border_width_right = 0
-		frame.border_width_top = 0
-		frame.border_width_bottom = 0
+		frame.border_width_top = 1
+		frame.border_width_bottom = 1
 		(panel.get_parent() as PanelContainer).add_theme_stylebox_override("panel",frame)
 		var metric_row := HBoxContainer.new()
 		panel.add_child(metric_row)
@@ -206,7 +206,7 @@ func _ready() -> void:
 		metric_row.add_child(metric_title)
 		var accent := ColorRect.new()
 		accent.color = Color("#f6c760") if key in ["CASH","DAILY PROFIT"] else Color("#469bb9")
-		accent.custom_minimum_size.y = 1
+		accent.custom_minimum_size.y = 2
 		panel.add_child(accent)
 		var value := label("--", 20, Color("#ffdda0") if key=="CASH" else INK)
 		panel.add_child(value)
@@ -412,7 +412,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -429,7 +429,7 @@ func label(value: String, font_size: int, color: Color) -> Label:
 func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := premium_frame(Color("#1a2e3a"),Color("#344e59"),false)
+	var style := premium_frame(Color("#162c39"),Color("#36586a"),false)
 	style.content_margin_left = 9
 	style.content_margin_right = 9
 	style.content_margin_top = 5
@@ -448,9 +448,9 @@ func action(value: String, callback: Callable) -> Button:
 		btn.set_meta("l10n",value)
 	btn.custom_minimum_size = Vector2(62, 30)
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		var face := Color("#3b5e5c") if state=="hover" else Color("#263e4b")
+		var face := Color("#365e65") if state=="hover" else Color("#203b4b")
 		if state=="pressed":
-			face = Color("#456c60")
+			face = Color("#3c746e")
 		if state=="disabled":
 			face = Color("#1c3039")
 		var style := premium_frame(face,Color("#dfb96d") if state in ["hover","pressed"] else Color("#3e5965"),true)
@@ -657,6 +657,10 @@ func capture_preview() -> void:
 	var architecture_capture := OS.get_cmdline_user_args().has("--capture-architecture")
 	var arch_exterior := OS.get_cmdline_user_args().has("--capture-architecture-exterior")
 	var overview_capture := OS.get_cmdline_user_args().has("--capture-overview")
+	var master_day := OS.get_cmdline_user_args().has("--capture-master-day")
+	var master_night := OS.get_cmdline_user_args().has("--capture-master-night")
+	var master_clean := OS.get_cmdline_user_args().has("--capture-master-clean")
+	var master_detail := OS.get_cmdline_user_args().has("--capture-master-detail")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -738,10 +742,11 @@ func capture_preview() -> void:
 		if diorama_detail:
 			map_view.reset_camera()
 		refresh()
-	if architecture_capture or arch_exterior or overview_capture:
+	if architecture_capture or arch_exterior or overview_capture or master_day or master_night or master_clean or master_detail:
 		populate_architecture_showroom(sim)
 		map_view.exterior = arch_exterior
-		map_view.lighting_mode = 2 if arch_exterior else 1
+		map_view.lighting_mode = 2 if arch_exterior or master_night else 1
+		map_view.overhead_visible = not master_clean
 		if overview_capture:
 			for i in range(12):
 				sim.tick()
@@ -750,12 +755,15 @@ func capture_preview() -> void:
 		else:
 			toggle_focus()
 		refresh()
+	if master_detail:
+		await get_tree().process_frame
+		map_view.zoom_at(1.12,map_view.size*0.5)
 	if market_capture:
 		inspect_equipment(Vector2i(0,0))
 		refresh()
 	if settings_capture:
 		show_settings()
-	await get_tree().create_timer(8.0 if architecture_capture else (3.0 if diorama_detail or studio_day or studio_night or arch_exterior or overview_capture else 1.0)).timeout
+	await get_tree().create_timer(8.0 if architecture_capture or master_day or master_night or master_clean or master_detail else (3.0 if diorama_detail or studio_day or studio_night or arch_exterior or overview_capture else 1.0)).timeout
 	await RenderingServer.frame_post_draw
 	if not title_capture and not hud_fits():
 		push_error("HUD layout exceeds the visible viewport")
@@ -810,6 +818,14 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-ArchitectureExterior.png"
 	elif overview_capture:
 		filename = "DataCenterTycoon-Overview.png"
+	elif master_day:
+		filename = "DataCenterTycoon-MasterDay.png"
+	elif master_night:
+		filename = "DataCenterTycoon-MasterNight.png"
+	elif master_clean:
+		filename = "DataCenterTycoon-MasterClean.png"
+	elif master_detail:
+		filename = "DataCenterTycoon-MasterDetail.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -851,7 +867,7 @@ func show_title() -> void:
 	title_map.model = demo
 	title_map.locale = locale
 	title_map.cinematic = true
-	title_map.lighting_mode = 1
+	title_map.lighting_mode = 2
 	title_layer.add_child(title_map)
 	title_layer.move_child(title_map,1)
 	title_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -869,15 +885,18 @@ func show_title() -> void:
 	var menu := panel_box(center)
 	menu.custom_minimum_size = Vector2(340, 0)
 	var menu_frame := (menu.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	menu_frame.bg_color = Color("#142e3bed")
-	menu_frame.border_color = Color("#c2a06a")
+	menu_frame.bg_color = Color("#122a3bf5")
+	menu_frame.border_color = Color("#76bfb5")
+	menu_frame.set_border_width_all(1)
+	menu_frame.border_width_left = 3
+	menu_frame.shadow_size = 8
 	(menu.get_parent() as PanelContainer).add_theme_stylebox_override("panel",menu_frame)
 	menu.add_theme_constant_override("separation", 5)
 	var art := TextureRect.new()
 	art.texture = CITY_LOGO
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size = Vector2(320, 95)
+	art.custom_minimum_size = Vector2(320, 110)
 	menu.add_child(art)
 	var heading := label("DATA CENTER TYCOON", 24, BLUE)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -889,8 +908,8 @@ func show_title() -> void:
 	menu.add_child(action("Continue current company", close_title))
 	var start_button := action("New company", func(): new_game(); close_title())
 	start_button.add_theme_color_override("font_color",Color("#ffdb83"))
-	start_button.custom_minimum_size.y = 40
-	start_button.add_theme_stylebox_override("normal",premium_frame(Color("#4d6d56"),Color("#edc57a"),true))
+	start_button.custom_minimum_size.y = 44
+	start_button.add_theme_stylebox_override("normal",premium_frame(Color("#426d60"),Color("#f0ce82"),true))
 	menu.add_child(start_button)
 	var difficulty_picker := OptionButton.new()
 	for mode in Simulation.DIFFICULTIES:
@@ -934,7 +953,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC9  /  Architecture Edition", 12, MUTED)
+	var version := label("v1.0 RC10  /  Visual Master Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1575,9 +1594,9 @@ func premium_frame(fill: Color,edge: Color,button: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
 	style.border_color = edge
-	style.set_border_width_all(0 if not button else 1)
-	style.border_width_bottom = 2 if button else 0
-	style.set_corner_radius_all(3 if button else 5)
+	style.set_border_width_all(1)
+	style.border_width_bottom = 2 if button else 1
+	style.set_corner_radius_all(4 if button else 6)
 	style.anti_aliasing = false
 	style.shadow_color = Color("#081b2680")
 	style.shadow_size = 2 if not button else 1
@@ -1680,9 +1699,10 @@ func setup_overview(parent: VBoxContainer) -> void:
 	overview_panel = VBoxContainer.new()
 	parent.add_child(overview_panel)
 	overview_panel.add_child(label("Operations overview",20,BLUE))
+	var meter_card := panel_box(overview_panel)
 	for key in ["Capacity","Power","Cooling","Availability"]:
 		var row := HBoxContainer.new()
-		overview_panel.add_child(row)
+		meter_card.add_child(row)
 		var name_label := label(key,13,MUTED)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
@@ -1691,21 +1711,23 @@ func setup_overview(parent: VBoxContainer) -> void:
 		overview_values[key] = value
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
-		bar.custom_minimum_size.y = 7
+		bar.custom_minimum_size.y = 8
 		style_meter(bar)
-		overview_panel.add_child(bar)
+		meter_card.add_child(bar)
 		overview_meters[key] = bar
+	var info_card := panel_box(overview_panel)
 	for key in ["Finance","Crew","Contracts","Research","Incident"]:
 		var value := label("",13,INK)
 		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		overview_panel.add_child(value)
+		info_card.add_child(value)
 		overview_values[key] = value
-	overview_panel.add_child(label("DAILY PROFIT",13,BLUE))
+	var chart_card := panel_box(overview_panel)
+	chart_card.add_child(label("DAILY PROFIT",13,BLUE))
 	overview_chart = HistoryChart.new()
 	overview_chart.model = sim
 	overview_chart.field = "profit"
 	overview_chart.period = 30
-	overview_panel.add_child(overview_chart)
+	chart_card.add_child(overview_chart)
 	overview_panel.add_child(action("Company analytics",func(): open_sidebar("Stats")))
 	overview_panel.hide()
 
