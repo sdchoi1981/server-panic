@@ -33,7 +33,6 @@ var zone_mode: String = ""
 var room_mode: String = ""
 var walls_visible := true
 var overhead_visible := true
-var work_facing: Dictionary = {}
 const ZONE_COLORS = {"SOC":Color("#b8bce8"),"Office":Color("#b8dce9"),"Break":Color("#f4d6a6")}
 var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
@@ -77,7 +76,6 @@ func _process(delta: float) -> void:
 		if identity!=previous_model:
 			previous_model = identity
 			staff_facing.clear()
-			work_facing.clear()
 			previous_incident = model.incident
 			recovery_until = 0.0
 		elif model.incident!=previous_incident:
@@ -395,7 +393,7 @@ func _draw() -> void:
 		for agent in navigation.agents:
 			var pos: Vector2 = navigation.position(agent)
 			if floori(pos.x+pos.y+0.5)==depth:
-				var motion := Vector2(agent.next-agent.cell)
+				var motion: Vector2 = Vector2(agent.next-agent.cell)
 				if bool(agent.working):
 					motion = work_direction(Vector2i(agent.cell),int(agent.index))
 				draw_staff(project_cell(pos.x+0.5,pos.y+0.5),tile,int(agent.index),bool(agent.working),agent.cell!=agent.next,motion)
