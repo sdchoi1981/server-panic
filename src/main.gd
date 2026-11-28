@@ -1,5 +1,6 @@
 extends Control
 
+const WorldExperience = preload("res://src/world_experience.gd")
 const CITY_LOGO = preload("res://assets/art/premium_logo.svg")
 const PREMIUM_BRAND = preload("res://assets/art/rc12_brand.svg")
 const Rc13Art = preload("res://src/rc13_art.gd")
@@ -146,6 +147,9 @@ var response_buttons: Dictionary = {}
 var research_button: Button
 var soc_tab: Button
 var shop_category: String = "Core"
+var shop_categories: Dictionary = {}
+var metric_accents: Dictionary = {}
+var campus_status: Label
 var shop_row: HBoxContainer
 var shop_toggle: Button
 var focus_button: Button
@@ -245,7 +249,8 @@ func _ready() -> void:
 		accent.color = Color("#f6c760") if key in ["CASH","DAILY PROFIT"] else Color("#469bb9")
 		accent.custom_minimum_size.y = 2
 		panel.add_child(accent)
-		var value := label("--", 20, Color("#ffdda0") if key=="CASH" else INK)
+		metric_accents[key] = accent
+		var value := label("--", 22, Color("#ffdda0") if key=="CASH" else INK)
 		panel.add_child(value)
 		stats[key] = value
 	var pulse_card := panel_box(root)
@@ -275,6 +280,10 @@ func _ready() -> void:
 	var room_title := label("Facility", 19, BLUE)
 	room_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	view_bar.add_child(room_title)
+	campus_status = label("",12,MUTED)
+	campus_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	campus_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	view_bar.add_child(campus_status)
 	focus_button = studio_tool("Focus",8,toggle_focus)
 	view_bar.add_child(focus_button)
 	exterior_button = studio_tool("Exterior",6,func(): map_view.cancel_selection(); map_view.exterior = not map_view.exterior; refresh())
@@ -419,7 +428,9 @@ func _ready() -> void:
 	shop_header.add_child(shop_title)
 	for category in SHOP_GROUPS:
 		var name_key: String = category
-		shop_header.add_child(action(name_key,func(): select_shop(name_key)))
+		var category_button := action(name_key,func(): select_shop(name_key))
+		shop_header.add_child(category_button)
+		shop_categories[name_key] = category_button
 	var shop := HBoxContainer.new()
 	shop_row = shop
 	shop.add_theme_constant_override("separation", 5)
@@ -431,13 +442,13 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(86, 68)
+		btn.custom_minimum_size = Vector2(86, 74)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 42)
+		btn.add_theme_constant_override("icon_max_width", 52)
 		btn.add_theme_font_size_override("font_size", 12)
 		btn.add_theme_stylebox_override("normal",premium_frame(Color("#233b47"),Color("#3e5965"),true))
 		btn.add_theme_stylebox_override("hover",premium_frame(Color("#38575b"),Color("#e4bc73"),true))
@@ -635,6 +646,7 @@ func refresh() -> void:
 		light_button.modulate = Color("#f5d6a0") if map_view.lighting_mode==2 else Color.WHITE
 		exterior_button.modulate = Color("#a8efca") if map_view.exterior else Color.WHITE
 	refresh_mode_buttons()
+	refresh_world_hud()
 	sim.update_tutorial()
 	refresh_goals()
 	refresh_rooms()
@@ -1038,7 +1050,10 @@ func show_title() -> void:
 	start_button.custom_minimum_size.y = 44
 	start_button.add_theme_stylebox_override("normal",premium_frame(Color("#426d60"),Color("#f0ce82"),true))
 	menu.add_child(start_button)
-	menu.add_child(action("Campaign and scenarios",show_scenarios))
+	var campaign_button := action("Campaign and scenarios",show_scenarios)
+	campaign_button.custom_minimum_size.y = 42
+	campaign_button.add_theme_stylebox_override("normal",premium_frame(Color("#284e66"),Color("#78c8dc"),true))
+	menu.add_child(campaign_button)
 	var difficulty_picker := OptionButton.new()
 	for mode in Simulation.DIFFICULTIES:
 		difficulty_picker.add_item(t(mode))
@@ -1081,7 +1096,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC19.2  /  Campaign Depth", 12, MUTED)
+	var version := label("v1.0 RC22  /  World Experience", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -2011,6 +2026,8 @@ func show_scenarios() -> void:
 		picker.add_item(prefix+"%s / %s" % [t(str(item.mode)),t(str(item.title))])
 	style_option(picker)
 	content.add_child(picker)
+	var district_banner := label("",16,BLUE)
+	content.add_child(district_banner)
 	var detail := label("",16,INK)
 	detail.custom_minimum_size = Vector2(480,190)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2019,6 +2036,9 @@ func show_scenarios() -> void:
 		var item: Dictionary = options[index]
 		var chapter: int = ScenarioCatalog.CAMPAIGN.find(str(item.id))
 		var locked: bool = chapter>campaign_unlocked
+		var district: Array = WorldExperience.profile(str(item.id))
+		district_banner.text = t(str(district[0]))+"  ·  %d×%d" % [int(item.grid),int(item.grid)]
+		district_banner.add_theme_color_override("font_color",Color(district[1]))
 		var deadline: String = t("Day %d / %d") % [1,int(item.days)] if int(item.days)>0 else t("No deadline")
 		detail.text = "%s\n\n%s\n\n%s\n$%d · %s%s" % [t(str(item.brief)),t(str(item.goal)),t("Start a new company in the selected save slot."),int(item.cash),deadline,("\n"+t("Complete the previous chapter to unlock.")) if locked else ""]
 		var best_key: String = str(item.id)+"|"+new_difficulty
@@ -2336,7 +2356,8 @@ const PlaythroughRoutes = preload("res://src/playthrough_routes.gd")
 var playthrough_manifest: Array = []
 var playthrough_id: String = ""
 
-func capture_checkpoint(stage: String, panel: String) -> bool:
+func capture_checkpoint(stage: String, panel: String, outside: bool = false) -> bool:
+	map_view.exterior = outside
 	open_sidebar(panel)
 	map_view.floating_effects.clear()
 	map_view.cancel_selection()
@@ -2351,7 +2372,7 @@ func capture_checkpoint(stage: String, panel: String) -> bool:
 	var filename: String = "%s-%s-D%03d.png" % [playthrough_id,stage,sim.day]
 	if img==null or img.is_empty() or img.save_png("res://build/playthrough/"+filename)!=OK:
 		return false
-	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42})
+	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside})
 	print("PLAYTHROUGH %s %s day=%d state=%s cash=%d" % [playthrough_id,stage,sim.day,sim.scenario_state,sim.cash])
 	return true
 
@@ -2429,6 +2450,9 @@ func capture_playthrough() -> void:
 		if not await capture_checkpoint("05-complete","Goals"):
 			get_tree().quit(1)
 			return
+		if id in ScenarioCatalog.CAMPAIGN and not await capture_checkpoint("06-exterior","Goals",true):
+			get_tree().quit(1)
+			return
 	# A real failure route, without preparation: no forced result.
 	playthrough_id="power-failed"
 	if not reset_playthrough("power") or not await capture_checkpoint("01-start","Goals"):
@@ -2449,6 +2473,9 @@ func capture_playthrough() -> void:
 		sim.tick()
 		if sim.day in [30,100,365]:
 			if not await capture_checkpoint("growth","Overview" if sim.day==30 else "Enterprise"):
+				get_tree().quit(1)
+				return
+			if not await capture_checkpoint("growth-exterior","Overview",true):
 				get_tree().quit(1)
 				return
 	if sim.day<365:
@@ -2476,3 +2503,36 @@ func capture_playthrough() -> void:
 	manifest.close()
 	print("PLAYTHROUGH complete: %d actual runtime images" % playthrough_manifest.size())
 	get_tree().quit(0)
+
+func refresh_world_hud() -> void:
+	if is_instance_valid(campus_status):
+		var district: Array = WorldExperience.profile(sim.scenario_id)
+		campus_status.text = "%s · %s" % [t(str(district[0])),t(["Starter facility","Regional facility","Enterprise campus"][WorldExperience.campus_tier(sim.grid_size)])]
+		campus_status.tooltip_text = campus_status.text
+		campus_status.add_theme_color_override("font_color",Color(district[1]))
+	for key in shop_categories:
+		var button: Button = shop_categories[key]
+		button.modulate = Color("#a1f3d6") if key==shop_category else Color.WHITE
+	if metric_accents.has("DAILY PROFIT"):
+		metric_accents["DAILY PROFIT"].color = GREEN if sim.daily_profit>=0 else RED
+		metric_accents["AVAILABILITY"].color = GREEN if sim.uptime>=98.0 else AMBER
+		metric_accents["TRAFFIC"].color = AMBER if sim.traffic>sim.capacity() else BLUE
+		stats["TRAFFIC"].tooltip_text = t("Capacity %d RPS") % roundi(sim.capacity())
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if not is_instance_valid(hud) or not hud.visible or is_instance_valid(title_layer) or is_instance_valid(settings_layer):
+		return
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:
+		return
+	match event.keycode:
+		KEY_F1: open_sidebar("Overview")
+		KEY_F2: open_sidebar("Goals")
+		KEY_F3: open_sidebar("SOC")
+		KEY_F4: open_sidebar("Team")
+		KEY_F5: open_sidebar("Enterprise")
+		KEY_F6: map_view.reset_camera()
+		_: return
+	get_viewport().set_input_as_handled()
