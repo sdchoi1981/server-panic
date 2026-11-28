@@ -131,7 +131,7 @@ func _ready() -> void:
 	if not effects_enabled:
 		audio.toggle_effects()
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("#102632")
+	backdrop.color = Color("#14232d")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
@@ -146,7 +146,7 @@ func _ready() -> void:
 	margin.add_child(root)
 	var header_panel := panel_box(root)
 	var header_style := (header_panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	header_style.bg_color = Color("#142f39")
+	header_style.bg_color = Color("#172b36")
 	(header_panel.get_parent() as PanelContainer).add_theme_stylebox_override("panel",header_style)
 	var header := HBoxContainer.new()
 	header_panel.add_child(header)
@@ -181,8 +181,12 @@ func _ready() -> void:
 	for key in ["DAY", "CASH", "DAILY PROFIT", "TRAFFIC", "AVAILABILITY", "REPUTATION"]:
 		var panel := panel_box(metrics)
 		var frame := (panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-		frame.bg_color = Color("#263c40") if key in ["CASH","DAILY PROFIT"] else Color("#203945")
-		frame.border_color = Color("#95794a") if key in ["CASH","DAILY PROFIT"] else Color("#3e6872")
+		frame.bg_color = Color("#293d40") if key in ["CASH","DAILY PROFIT"] else Color("#1c303d")
+		frame.border_color = Color("#a48b59") if key in ["CASH","DAILY PROFIT"] else Color("#314953")
+		frame.border_width_left = 2
+		frame.border_width_right = 0
+		frame.border_width_top = 0
+		frame.border_width_bottom = 0
 		(panel.get_parent() as PanelContainer).add_theme_stylebox_override("panel",frame)
 		var metric_row := HBoxContainer.new()
 		panel.add_child(metric_row)
@@ -196,19 +200,21 @@ func _ready() -> void:
 		metric_row.add_child(metric_title)
 		var accent := ColorRect.new()
 		accent.color = Color("#f6c760") if key in ["CASH","DAILY PROFIT"] else Color("#469bb9")
-		accent.custom_minimum_size.y = 2
+		accent.custom_minimum_size.y = 1
 		panel.add_child(accent)
-		var value := label("--", 23, Color("#ffdda0") if key=="CASH" else INK)
+		var value := label("--", 22, Color("#ffdda0") if key=="CASH" else INK)
 		panel.add_child(value)
 		stats[key] = value
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 12)
+	body.add_theme_constant_override("separation", 8)
 	root.add_child(body)
 	var middle := panel_box(body)
 	var play_frame := (middle.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	play_frame.bg_color = Color("#10232e")
-	play_frame.border_color = Color("#345662")
+	play_frame.bg_color = Color("#14232d")
+	play_frame.border_color = Color("#243b48")
+	play_frame.set_border_width_all(0)
+	play_frame.shadow_size = 0
 	(middle.get_parent() as PanelContainer).add_theme_stylebox_override("panel",play_frame)
 	(middle.get_parent() as Control).size_flags_stretch_ratio = 3.2
 	var view_bar := HBoxContainer.new()
@@ -228,9 +234,9 @@ func _ready() -> void:
 	middle.add_child(map_row)
 	var tools := VBoxContainer.new()
 	tools.custom_minimum_size.x = 100
-	tools.add_theme_constant_override("separation",5)
+	tools.add_theme_constant_override("separation",6)
 	map_row.add_child(tools)
-	tools.add_child(label("Build tools",15,BLUE))
+	tools.add_child(label("Build tools",14,MUTED))
 	var move_tool := tool_action("MOVE",0,func(): map_view.select_move())
 	tools.add_child(move_tool)
 	mode_buttons["move"] = move_tool
@@ -362,15 +368,15 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(90, 87)
+		btn.custom_minimum_size = Vector2(90, 90)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 72)
+		btn.add_theme_constant_override("icon_max_width", 76)
 		btn.add_theme_font_size_override("font_size", 13)
-		btn.add_theme_stylebox_override("normal",premium_frame(Color("#243b46"),Color("#587a7e"),true))
+		btn.add_theme_stylebox_override("normal",premium_frame(Color("#233b47"),Color("#3e5965"),true))
 		btn.add_theme_stylebox_override("hover",premium_frame(Color("#38575b"),Color("#e4bc73"),true))
 		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
 		shop.add_child(btn)
@@ -391,7 +397,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -408,7 +414,7 @@ func label(value: String, font_size: int, color: Color) -> Label:
 func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := premium_frame(Color("#1b3540"),Color("#52747b"),false)
+	var style := premium_frame(Color("#1a2e3a"),Color("#344e59"),false)
 	style.content_margin_left = 9
 	style.content_margin_right = 9
 	style.content_margin_top = 5
@@ -425,14 +431,14 @@ func action(value: String, callback: Callable) -> Button:
 	btn.text = t(value)
 	if not value.is_empty():
 		btn.set_meta("l10n",value)
-	btn.custom_minimum_size = Vector2(62, 32)
+	btn.custom_minimum_size = Vector2(62, 30)
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		var face := Color("#3c625f") if state=="hover" else Color("#284751")
+		var face := Color("#3b5e5c") if state=="hover" else Color("#263e4b")
 		if state=="pressed":
 			face = Color("#456c60")
 		if state=="disabled":
 			face = Color("#1c3039")
-		var style := premium_frame(face,Color("#dfb96d") if state in ["hover","pressed"] else Color("#5a7c80"),true)
+		var style := premium_frame(face,Color("#dfb96d") if state in ["hover","pressed"] else Color("#3e5965"),true)
 		style.content_margin_left = 9
 		style.content_margin_right = 9
 		btn.add_theme_stylebox_override(state, style)
@@ -622,6 +628,8 @@ func capture_preview() -> void:
 	var pixel_campus := OS.get_cmdline_user_args().has("--capture-pixel-campus")
 	var pixel_night := OS.get_cmdline_user_args().has("--capture-pixel-night")
 	var premium_focus := OS.get_cmdline_user_args().has("--capture-premium-focus")
+	var diorama_day := OS.get_cmdline_user_args().has("--capture-diorama-day")
+	var diorama_detail := OS.get_cmdline_user_args().has("--capture-diorama-detail")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -666,7 +674,7 @@ func capture_preview() -> void:
 		update_journal()
 		open_sidebar("Goals")
 		refresh()
-	if rooms_capture or stats_capture or immersion_capture or exterior_capture or night_capture or pixel_campus or pixel_night or premium_focus:
+	if rooms_capture or stats_capture or immersion_capture or exterior_capture or night_capture or pixel_campus or pixel_night or premium_focus or diorama_day or diorama_detail:
 		populate_campus(sim)
 		build_demo_rooms(sim)
 		if stats_capture:
@@ -696,12 +704,19 @@ func capture_preview() -> void:
 		map_view.lighting_mode = 2
 		toggle_focus()
 		refresh()
+	if diorama_day or diorama_detail:
+		map_view.lighting_mode = 1
+		toggle_focus()
+		if diorama_detail:
+			map_view.zoom = 1.45
+			map_view.pan = Vector2(0,90)
+		refresh()
 	if market_capture:
 		inspect_equipment(Vector2i(0,0))
 		refresh()
 	if settings_capture:
 		show_settings()
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(3.0 if diorama_detail else 1.0).timeout
 	await RenderingServer.frame_post_draw
 	if not title_capture and not hud_fits():
 		push_error("HUD layout exceeds the visible viewport")
@@ -742,6 +757,10 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-PixelNight.png"
 	elif premium_focus:
 		filename = "DataCenterTycoon-PremiumFocus.png"
+	elif diorama_day:
+		filename = "DataCenterTycoon-DioramaDay.png"
+	elif diorama_detail:
+		filename = "DataCenterTycoon-DioramaDetail.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -802,7 +821,7 @@ func show_title() -> void:
 	title_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vignette := ColorRect.new()
-	vignette.color = Color("#0c203077")
+	vignette.color = Color("#0c203026")
 	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_layer.add_child(vignette)
 	title_layer.move_child(vignette,2)
@@ -879,7 +898,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC6  /  Premium Pixel Edition", 12, MUTED)
+	var version := label("v1.0 RC7  /  Diorama Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -966,7 +985,9 @@ func open_sidebar(key: String) -> void:
 	if key!="Device":
 		sale_armed = false
 	for tab in sidebar_tabs:
-		sidebar_tabs[tab].modulate = Color("#b8d8ff") if tab==key else Color.WHITE
+		var tab_button: Button = sidebar_tabs[tab]
+		tab_button.modulate = Color.WHITE
+		tab_button.add_theme_stylebox_override("normal",premium_frame(Color("#365958"),Color("#b1d3bc"),true) if tab==key else premium_frame(Color("#263e4b"),Color("#3e5965"),true))
 	if sim.cyber_active():
 		soc_tab.modulate = Color("#ffc4b9")
 
@@ -1427,7 +1448,8 @@ func refresh_mode_buttons() -> void:
 	var modes := {"move":map_view.moving,"rotate":map_view.rotating,"wire":map_view.wiring,"heat":map_view.heat_view,"isolate":map_view.isolating}
 	for key in mode_buttons:
 		var btn: Button = mode_buttons[key]
-		btn.modulate = Color("#88efcd") if modes.get(key,false) else Color.WHITE
+		btn.modulate = Color.WHITE
+		btn.add_theme_stylebox_override("normal",premium_frame(Color("#3f655d"),Color("#e4c57b"),true) if modes.get(key,false) else premium_frame(Color("#263e4b"),Color("#3e5965"),true))
 		btn.tooltip_text = t(str(btn.get_meta("l10n",btn.text)))
 
 func setup_inspector(parent: VBoxContainer) -> void:
@@ -1514,8 +1536,8 @@ func premium_frame(fill: Color,edge: Color,button: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
 	style.border_color = edge
-	style.set_border_width_all(2 if not button else 1)
-	style.border_width_bottom = 3
+	style.set_border_width_all(0 if not button else 1)
+	style.border_width_bottom = 2 if button else 0
 	style.set_corner_radius_all(3 if button else 5)
 	style.anti_aliasing = false
 	style.shadow_color = Color("#081b2680")
