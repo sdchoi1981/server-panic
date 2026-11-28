@@ -11,11 +11,14 @@ var pan := Vector2.ZERO
 var selected: String = ""
 var moving := false
 var wiring := false
+var isolating := false
 var heat_view := false
 var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
 var message: String = "Select equipment, then click an empty tile."
 const ART = preload("res://assets/art/equipment.svg")
+const CYBER_ART = preload("res://assets/art/cyber.svg")
+const CYBER_KEYS = ["ids","ips","siem"]
 const EXTRA_ART = preload("res://assets/art/infrastructure.svg")
 const EXTRA_KEYS = ["router","switch","balancer","ups","generator","cooler"]
 const ART_KEYS = ["server", "database", "cache", "network", "firewall", "ddos", "backup", "security"]
@@ -44,9 +47,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 static func equipment_art(key: String) -> AtlasTexture:
-	var idx: int = EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key))
+	var idx: int = CYBER_KEYS.find(key) if key in CYBER_KEYS else (EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key)))
 	var texture := AtlasTexture.new()
-	texture.atlas = EXTRA_ART if key in EXTRA_KEYS else ART
+	texture.atlas = CYBER_ART if key in CYBER_KEYS else (EXTRA_ART if key in EXTRA_KEYS else ART)
 	texture.region = Rect2((idx % 4) * 128, floori(idx / 4.0) * 128, 128, 128)
 	return texture
 
@@ -65,6 +68,7 @@ func reset_camera() -> void:
 func select_build(key: String) -> void:
 	selected = key
 	wiring = false
+	isolating = false
 	moving = false
 	source = Vector2i(-1, -1)
 	message = "Place " + str(model.EQUIPMENT[key].name) + " on a free tile."
@@ -73,6 +77,7 @@ func select_build(key: String) -> void:
 func select_move() -> void:
 	selected = ""
 	wiring = false
+	isolating = false
 	moving = true
 	source = Vector2i(-1, -1)
 	message = "Click equipment, then an empty tile to relocate it."
@@ -82,13 +87,21 @@ func select_wire() -> void:
 	selected = ""
 	moving = false
 	wiring = true
+	isolating = false
 	source = Vector2i(-1,-1)
 	message = "Cable mode: click two network devices. Click an existing pair to remove."
+	changed.emit()
+
+func select_isolate() -> void:
+	cancel_selection()
+	isolating = true
+	message = "Isolation mode: click a network device to quarantine or reconnect."
 	changed.emit()
 
 func cancel_selection() -> void:
 	selected = ""
 	wiring = false
+	isolating = false
 	moving = false
 	source = Vector2i(-1, -1)
 	message = "Select equipment, then click an empty tile."
@@ -132,7 +145,9 @@ func _gui_input(event: InputEvent) -> void:
 			var cell := cell_at(event.position)
 			if model.valid_cell(cell):
 				var occupied: bool = model.layout.has(model.cell_id(cell))
-				if wiring:
+				if isolating:
+					message = "Isolation updated." if model.toggle_isolation(cell) else "Cannot reconnect an infected device. Recover it in SOC first."
+				elif wiring:
 					if model.is_network_device(model.cell_id(cell)):
 						if not model.valid_cell(source):
 							source = cell
@@ -170,10 +185,7 @@ func tile_points(x: int, y: int) -> PackedVector2Array:
 	return PackedVector2Array([project_cell(x,y), project_cell(x+1,y), project_cell(x+1,y+1), project_cell(x,y+1)])
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#9ed6c2"))
-	for y in range(15, int(size.y), 30):
-		for x in range(15, int(size.x), 30):
-			draw_circle(Vector2(x,y), 1.2, Color("#f1fffa60"))
+	draw_landscape()
 	if model == null:
 		return
 	var n: int = model.grid_size
@@ -183,20 +195,26 @@ func _draw() -> void:
 	for i in range(n):
 		for j in range(n):
 			var points := tile_points(i,j)
-			var color := Color("#fff9eb") if (i+j)%2 == 0 else Color("#e6edf0")
+			var color := Color("#eaf0ef") if (i+j)%2 == 0 else Color("#dce6e8")
+			if i == n-1 or j == n-1:
+				color = Color("#c0dfd6")
 			draw_colored_polygon(points, color)
 			if heat_view:
 				var heat: float = clampf((model.temperature()-24.0)/16.0,0.0,1.0)
 				draw_colored_polygon(points,Color(0.98,0.36,0.20,heat*0.55) if heat>0.0 else Color("#64dcce35"))
 			var outline := points.duplicate()
 			outline.append(points[0])
-			draw_polyline(outline, Color("#bdced1"), 1.0, true)
+			draw_polyline(outline, Color("#a9bec5"), 1.0, true)
+			draw_line(points[0]+Vector2(0,2),points[1]+Vector2(-2,2),Color("#ffffffa0"),1.5,true)
+			if (i+j)%2 == 0:
+				var corner := points[0].lerp(points[2],0.17)
+				draw_circle(corner,1.2,Color("#9cb3bb"))
 			if i == n-1 or j == n-1:
-				draw_line(points[1], points[2], Color("#e2b76180"), 1.5, true)
+				draw_line(points[1].lerp(points[0],0.12), points[2].lerp(points[3],0.12), Color("#f9ffef"), 2.0, true)
 			var cell := Vector2i(i,j)
 			if cell == hover or cell == source:
 				var available: bool = not model.layout.has(model.cell_id(cell))
-				var tint := Color("#52e5af55") if available or moving or wiring else Color("#ff687c55")
+				var tint := Color("#52e5af55") if available or moving or wiring or isolating else Color("#ff687c55")
 				draw_colored_polygon(points, tint)
 				draw_polyline(outline, Color("#73d8c3"), 2.0, true)
 	var active: Dictionary = model.active_network()
@@ -229,7 +247,13 @@ func _draw() -> void:
 			var id: String = model.cell_id(Vector2i(x,y))
 			if model.layout.has(id):
 				draw_rack(project_cell(x+0.5,y+0.5), str(model.layout[id]), tile, x+y)
-				if model.is_network_device(id) and not active.has(id):
+				if id in model.infected or id in model.isolated:
+					var marker := project_cell(x+0.5,y+0.5)-Vector2(0,tile.x*1.25)
+					var marker_color := Color("#b26ac9") if id in model.infected else Color("#edaa4b")
+					draw_circle(marker,10.0,Color.WHITE)
+					draw_circle(marker,8.0,marker_color)
+					draw_string(font,marker+Vector2(-4,4),"!" if id in model.infected else "Q",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color.WHITE)
+				elif model.is_network_device(id) and not active.has(id):
 					var p := project_cell(x+0.5,y+0.5)
 					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),5.5,Color("#f7bd54"))
 					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),2.5,Color("#875724"))
@@ -268,9 +292,10 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 		return
 	var side := tile.x*1.95
 	var target := Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side)
-	var idx: int = EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key))
+	draw_soft_shadow(p+Vector2(tile.x*0.10,tile.y*0.12),tile.x*0.67,tile.y*0.46)
+	var idx: int = CYBER_KEYS.find(key) if key in CYBER_KEYS else (EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key)))
 	var region := Rect2((idx % 4)*128,floori(idx/4.0)*128,128,128)
-	draw_texture_rect_region(EXTRA_ART if key in EXTRA_KEYS else ART,target,region)
+	draw_texture_rect_region(CYBER_ART if key in CYBER_KEYS else (EXTRA_ART if key in EXTRA_KEYS else ART),target,region)
 	if key == "server" and fposmod(phase+index*0.17,1.0)<0.65:
 		var led := target.position+Vector2(side*35.0/128.0,side*52.0/128.0)
 		draw_circle(led,maxf(1.6,side*0.022),Color("#ff7581") if model.uptime<85.0 else Color("#b9ffe5"))
@@ -278,28 +303,43 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 	if (model.power_factor()<0.99 or model.thermal_factor()<0.99) and key in ["server","database"]:
 		alert = true
 	if alert:
-		draw_warning(p-Vector2(0,side*0.84),tile.x)
+		draw_warning(Vector2(p.x,maxf(18.0,p.y-side*0.84)),tile.x)
 
 func draw_room(n: int, tile: Vector2) -> void:
 	var a := project_cell(0,0)
 	var b := project_cell(n,0)
 	var c := project_cell(n,n)
 	var d := project_cell(0,n)
-	var thickness := Vector2(0, tile.y*0.55)
-	poly([d+Vector2(0,8),c+Vector2(0,8),b+Vector2(0,8),a+Vector2(0,8)],Color("#54889435"))
-	poly([d,c,c+thickness,d+thickness],Color("#8eb3c6"))
-	poly([c,b,b+thickness,c+thickness],Color("#76a1b7"))
+	var thickness := Vector2(0, tile.y*0.86)
+	for i in range(6,0,-1):
+		var offset := Vector2(0, tile.y*0.65+i*2.0)
+		var grow := float(i)*2.0
+		poly([d+offset+Vector2(-grow,0),c+offset+Vector2(0,grow*0.45),b+offset+Vector2(grow,0),a+offset],Color(0.13,0.33,0.35,0.035))
+	var lip := Vector2(0,tile.y*0.18)
+	poly([d,c,c+thickness,d+thickness],Color("#85aeb4"))
+	poly([c,b,b+thickness,c+thickness],Color("#557f8e"))
+	poly([d,c,c+lip,d+lip],Color("#d3e7e4"))
+	poly([c,b,b+lip,c+lip],Color("#a6c8cf"))
+	draw_line(d+thickness,c+thickness,Color("#4f7887"),2.0,true)
+	draw_line(c+thickness,b+thickness,Color("#3e687b"),2.0,true)
 	var h := Vector2(0,-tile.x*0.87)
-	poly([a,d,d+h,a+h],Color("#c7dceb"))
-	poly([a,b,b+h,a+h],Color("#e1edf6"))
+	poly([a,d,d+h,a+h],Color("#a5c2d0"))
+	poly([a,b,b+h,a+h],Color("#d7e9eb"))
+	poly([a,d,d+h*0.13,a+h*0.13],Color("#789ca9"))
+	poly([a,b,b+h*0.13,a+h*0.13],Color("#98b8c4"))
 	draw_line(a+h,d+h,Color("#ffffff"),3.0,true)
 	draw_line(a+h,b+h,Color("#ffffff"),3.0,true)
+	var cap := Vector2(0,-tile.y*0.15)
+	poly([a+h,d+h,d+h+cap,a+h+cap],Color("#c4e2df"))
+	poly([a+h,b+h,b+h+cap,a+h+cap],Color("#f4fffa"))
 	for i in range(n):
 		var l := project_cell(i,0)
 		var rr := project_cell(i+1,0)
 		var win_a := l.lerp(rr,0.17)+h*0.83
 		var win_b := l.lerp(rr,0.83)+h*0.83
-		poly([win_a,win_b,win_b-h*0.48,win_a-h*0.48],Color("#86c9e4"))
+		poly([win_a,win_b,win_b-h*0.48,win_a-h*0.48],Color("#689fb7"))
+		poly([win_a.lerp(win_b,0.06)-h*0.04,win_a.lerp(win_b,0.94)-h*0.04,win_a.lerp(win_b,0.94)-h*0.40,win_a.lerp(win_b,0.06)-h*0.40],Color("#b9e9ed"))
+		draw_line(win_a.lerp(win_b,0.5),win_a.lerp(win_b,0.5)-h*0.48,Color("#effffc"),2.0,true)
 		draw_line(win_a,win_b,Color("#f8ffff"),2.0,true)
 		draw_line(project_cell(0,i)+h,project_cell(0,i),Color("#a7c1d2"),1.0,true)
 		var wall_left := project_cell(0,i)
@@ -353,13 +393,17 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
 	var bob := sin(phase*9.0+idx)*u*0.08
 	var stride := sin(phase*8.0+idx)*u*0.12
 	var q := p+Vector2(0,bob)
-	draw_circle(p,u*0.8,Color("#45647635"))
+	draw_soft_shadow(p,u*0.95,u*0.38)
 	draw_circle(q+Vector2(-u*0.33,-u*0.18+stride),u*0.25,Color("#304c69"))
 	draw_circle(q+Vector2(u*0.33,-u*0.18-stride),u*0.25,Color("#304c69"))
 	var shirt := Color("#329dca") if idx%2==0 else Color("#b088df")
-	draw_circle(q+Vector2(0,-u*0.72),u*0.65,shirt)
+	draw_circle(q+Vector2(0,-u*0.72),u*0.69,Color("#456276"))
+	draw_circle(q+Vector2(0,-u*0.78),u*0.63,shirt)
+	draw_circle(q+Vector2(-u*0.7,-u*0.73+stride),u*0.2,Color("#ffcfaa"))
+	draw_circle(q+Vector2(u*0.7,-u*0.73-stride),u*0.2,Color("#ffcfaa"))
 	var head := q+Vector2(0,-u*1.65)
-	draw_circle(head,u*0.76,Color("#efb88c"))
+	draw_circle(head,u*0.79,Color("#9c7869"))
+	draw_circle(head,u*0.75,Color("#efb88c"))
 	draw_circle(head+Vector2(0,-u*0.14),u*0.72,Color("#ffd5ad"))
 	draw_circle(head+Vector2(-u*0.24,0),u*0.075,Color("#30445b"))
 	draw_circle(head+Vector2(u*0.24,0),u*0.075,Color("#30445b"))
@@ -368,7 +412,9 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
 	draw_rect(Rect2(q+Vector2(-u*0.35,-u*0.96),Vector2(u*0.7,u*0.48)),Color("#d5e5ef"))
 	draw_rect(Rect2(q+Vector2(-u*0.27,-u*0.88),Vector2(u*0.54,u*0.31)),Color("#77cdda"))
 	draw_arc(head+Vector2(0,u*0.12),u*0.18,0.1,3.0,8,Color("#a75c58"),maxf(1.0,u*0.05),true)
-	draw_circle(head-Vector2(0,u*0.48),u*0.7,Color("#f6c34e"))
+	draw_circle(head-Vector2(0,u*0.48),u*0.73,Color("#ba883c"))
+	draw_circle(head-Vector2(0,u*0.52),u*0.68,Color("#f6c34e"))
+	draw_arc(head-Vector2(0,u*0.52),u*0.52,3.4,5.3,12,Color("#ffe8a2"),2.0,true)
 	draw_line(head+Vector2(-u*0.8,-u*0.25),head+Vector2(u*0.8,-u*0.25),Color("#db9a29"),maxf(2.0,u*0.16),true)
 	draw_circle(head+Vector2(-u*0.18,-u*0.62),u*0.13,Color("#fff1ae"))
 
@@ -453,3 +499,27 @@ func draw_sleeping_cat(p: Vector2, scale_value: float) -> void:
 	draw_arc(p+Vector2(r*0.3,-r*0.25),r*0.52,-0.2,2.7,14,Color("#e4c7a9"),maxf(2.0,r*0.22),true)
 	var font := ThemeDB.fallback_font
 	draw_string(font,q+Vector2(0,-r*(1.1+sin(phase*2.0)*0.2)),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#548c95"))
+
+func draw_soft_shadow(p: Vector2, rx: float, ry: float) -> void:
+	for layer in range(4,0,-1):
+		var points := PackedVector2Array()
+		var spread := 1.0+float(layer)*0.12
+		for i in range(32):
+			var angle := TAU*float(i)/32.0
+			points.append(p+Vector2(cos(angle)*rx*spread,sin(angle)*ry*spread))
+		draw_colored_polygon(points,Color(0.13,0.27,0.32,0.045))
+
+func draw_landscape() -> void:
+	# Calm studio lighting, with a brighter center behind the miniature.
+	for i in range(24):
+		var t := float(i)/23.0
+		var shade := Color("#dbeee2").lerp(Color("#9bbfb4"),t)
+		draw_rect(Rect2(0,size.y*t,size.x,size.y/24.0+1.0),shade)
+	for y in range(12,int(size.y),32):
+		for x in range(12,int(size.x),32):
+			draw_circle(Vector2(x,y),0.9,Color("#ffffff40"))
+	if model == null:
+		return
+	var font := ThemeDB.fallback_font
+	var left := Vector2(14,size.y-17)
+	draw_string(font,left,"CABLES  •  SERVICE FLOOR  •  UTILITIES",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#436e72"))

@@ -14,7 +14,10 @@ const EQUIPMENT = {
 	"balancer": {"name": "Load balancer", "cost": 1800, "upkeep": 60, "max": 6},
 	"ups": {"name": "UPS", "cost": 1600, "upkeep": 40, "max": 6},
 	"generator": {"name": "Generator", "cost": 2800, "upkeep": 110, "max": 6},
-	"cooler": {"name": "Cooling unit", "cost": 1400, "upkeep": 55, "max": 8}
+	"cooler": {"name": "Cooling unit", "cost": 1400, "upkeep": 55, "max": 8},
+	"ids": {"name": "IDS sensor", "cost": 1100, "upkeep": 45, "max": 4},
+	"ips": {"name": "IPS appliance", "cost": 1900, "upkeep": 70, "max": 4},
+	"siem": {"name": "SIEM console", "cost": 2400, "upkeep": 90, "max": 3}
 }
 const CONTRACTS = [
 	{"name": "Local web hosting", "demand": 350, "income": 720, "rep": 0},
@@ -26,7 +29,7 @@ const CONTRACTS = [
 var cash: int = 12000
 var day: int = 1
 var reputation: float = 55.0
-var equipment: Dictionary = {"server": 1, "database": 1, "cache": 0, "network": 1, "firewall": 0, "ddos": 0, "backup": 0, "security": 0, "router": 0, "switch": 0, "balancer": 0, "ups": 0, "generator": 0, "cooler": 0}
+var equipment: Dictionary = {"server": 1, "database": 1, "cache": 0, "network": 1, "firewall": 0, "ddos": 0, "backup": 0, "security": 0, "router": 0, "switch": 0, "balancer": 0, "ups": 0, "generator": 0, "cooler": 0, "ids": 0, "ips": 0, "siem": 0}
 var contracts: Array = [0]
 var traffic: float = 350.0
 var uptime: float = 100.0
@@ -38,9 +41,16 @@ var rng := RandomNumberGenerator.new()
 var grid_size: int = 5
 var layout: Dictionary = {}
 var links: Array = []
-const NETWORK_KEYS = ["server", "database", "cache", "network", "firewall", "ddos", "backup", "router", "switch", "balancer"]
-const TRANSIT_KEYS = ["network", "router", "switch", "balancer", "firewall", "ddos"]
-const WATTS = {"server": 1800, "database": 1400, "cache": 800, "network": 350, "firewall": 450, "ddos": 600, "backup": 700, "security": 0, "router": 250, "switch": 200, "balancer": 400, "ups": 100, "generator": 0, "cooler": 700}
+var infected: Array[String] = []
+var isolated: Array[String] = []
+var cyber_stage: int = 0
+var research_level: int = 0
+var last_response_day: int = -1
+var response_guard: int = 0
+const CYBER_EVENTS = ["DDoS","Data breach","Ransomware"]
+const NETWORK_KEYS = ["server", "database", "cache", "network", "firewall", "ddos", "backup", "router", "switch", "balancer", "ids", "ips", "siem"]
+const TRANSIT_KEYS = ["network", "router", "switch", "balancer", "firewall", "ddos", "ips"]
+const WATTS = {"server": 1800, "database": 1400, "cache": 800, "network": 350, "firewall": 450, "ddos": 600, "backup": 700, "security": 0, "router": 250, "switch": 200, "balancer": 400, "ups": 100, "generator": 0, "cooler": 700, "ids": 150, "ips": 300, "siem": 350}
 const BASE_POWER = 8000.0
 const BASE_COOLING = 5000.0
 const MAX_GRID = 8
@@ -118,7 +128,7 @@ func reachable(root: String) -> Dictionary:
 		for next in neighbors(id):
 			if layout[id] == "server" and not layout[next] in ["database","cache","backup"]:
 				continue
-			if not seen.has(next):
+			if not seen.has(next) and not next in isolated and not next in infected:
 				seen[next] = true
 				queue.append(next)
 	return seen
@@ -127,7 +137,7 @@ func active_network() -> Dictionary:
 	# Only components containing an uplink, compute and database serve requests.
 	var active: Dictionary = {}
 	for id in layout:
-		if layout[id] != "network":
+		if layout[id] != "network" or str(id) in isolated or str(id) in infected:
 			continue
 		var seen := reachable(str(id))
 		var has_compute := false
@@ -249,6 +259,10 @@ func move_at(source: Vector2i, target: Vector2i) -> bool:
 		return false
 	layout[to_id] = layout[from_id]
 	layout.erase(from_id)
+	for states in [infected,isolated]:
+		var idx: int = states.find(from_id)
+		if idx >= 0:
+			states[idx] = to_id
 	for edge in links:
 		for i in range(2):
 			if edge[i] == from_id:
@@ -285,27 +299,145 @@ func log_event(message: String) -> void:
 	while logs.size() > 12:
 		logs.pop_front()
 
+func cyber_active() -> bool:
+	return incident in CYBER_EVENTS and incident_days > 0
+
+func detection_score() -> int:
+	var online := online_counts()
+	return mini(100, 20 + int(online.ids)*25 + int(online.siem)*30 + int(equipment.security)*10 + research_level*10)
+
+func start_cyber(kind: String, days: int = 4) -> void:
+	if not kind in CYBER_EVENTS:
+		return
+	incident = kind
+	incident_days = maxi(1,days)
+	cyber_stage = 1
+	response_guard = 0
+	log_event("SOC alert: %s." % kind)
+
+func toggle_isolation(cell: Vector2i) -> bool:
+	var id := cell_id(cell)
+	if not is_network_device(id):
+		return false
+	if id in isolated:
+		if id in infected:
+			return false
+		isolated.erase(id)
+		log_event("Device returned to service.")
+	else:
+		isolated.append(id)
+		log_event("Device isolated: %s." % id)
+	return true
+
+func research_cost() -> int:
+	return 1200 + research_level*1000
+
+func research_defense() -> bool:
+	if research_level >= 3 or cash < research_cost():
+		return false
+	cash -= research_cost()
+	research_level += 1
+	log_event("Security research upgraded to L%d." % research_level)
+	return true
+
+func response_cost(kind: String) -> int:
+	match kind:
+		"mitigate": return 450
+		"contain": return 350
+		"restore": return 500
+	return -1
+
+func can_respond(kind: String) -> bool:
+	var cost := response_cost(kind)
+	if cost < 0 or cash < cost or last_response_day == day:
+		return false
+	match kind:
+		"mitigate": return cyber_active() and incident == "DDoS"
+		"contain": return cyber_active() and incident in ["Data breach","Ransomware"]
+		"restore": return not infected.is_empty()
+	return false
+
+func respond(kind: String) -> bool:
+	if not can_respond(kind):
+		return false
+	cash -= response_cost(kind)
+	last_response_day = day
+	match kind:
+		"mitigate":
+			response_guard = 2
+			cyber_stage = maxi(1,cyber_stage-1)
+			log_event("SOC: emergency traffic mitigation enabled.")
+		"contain":
+			response_guard = 2
+			cyber_stage = maxi(1,cyber_stage-1)
+			for id in infected:
+				if not id in isolated:
+					isolated.append(id)
+			log_event("SOC: containment enabled.")
+		"restore":
+			var online := online_counts()
+			var limit: int = 1 + int(online.backup) + research_level
+			for i in range(mini(limit, infected.size())):
+				var id: String = infected.pop_front()
+				isolated.erase(id)
+			log_event("SOC: recovered affected devices.")
+	return true
+
+func spread_infection(online: Dictionary) -> void:
+	if incident != "Ransomware" or response_guard > 0:
+		return
+	var candidates: Array[String] = []
+	if infected.is_empty():
+		for id in active_network():
+			if layout[id] in ["server","database"]:
+				candidates.append(str(id))
+	else:
+		for id in infected:
+			if id in isolated:
+				continue
+			var adjacent := neighbors(id)
+			for neighbor in neighbors(id):
+				if layout[neighbor] in TRANSIT_KEYS and not neighbor in isolated and not neighbor in infected:
+					for downstream in neighbors(neighbor):
+						if not downstream in adjacent:
+							adjacent.append(downstream)
+			for neighbor in adjacent:
+				if layout[neighbor] in ["server","database","cache"] and not neighbor in infected and not neighbor in isolated and not neighbor in candidates:
+					candidates.append(neighbor)
+	if not candidates.is_empty() and rng.randf() < clampf(0.95 - float(online.ips)*0.22 - research_level*0.12,0.12,0.95):
+		var target: String = candidates[rng.randi_range(0,candidates.size()-1)]
+		infected.append(target)
+		log_event("SOC: compromised device %s. Isolate and restore." % target)
+
 func tick() -> void:
 	day += 1
 	if incident_days == 0 and day > 4 and rng.randf() < minf(0.42, 0.16 + contracts.size() * 0.045):
 		var events := ["DDoS", "Data breach", "Ransomware", "Hardware failure", "Traffic surge", "Power outage"]
 		incident = events[rng.randi_range(0, events.size() - 1)]
-		incident_days = rng.randi_range(1, 3)
+		incident_days = rng.randi_range(3, 5) if incident in CYBER_EVENTS else rng.randi_range(1, 3)
+		cyber_stage = 1 if incident in CYBER_EVENTS else 0
 		log_event("Incident: %s detected!" % incident)
 	traffic = demand() * rng.randf_range(0.85, 1.15)
 	var online := online_counts()
+	if cyber_active():
+		var advance_stage: bool = response_guard == 0 and (detection_score() < 60 or day % 2 == 0)
+		cyber_stage = clampi(cyber_stage+1 if advance_stage else cyber_stage,1,5)
+		spread_infection(online)
+		online = online_counts()
+	var severity: float = 1.0 + maxf(0.0,cyber_stage-1)*0.20
+	var response_factor: float = 0.35 if response_guard > 0 else 1.0
 	var penalty := 0.0
 	var loss := 0
 	if incident_days > 0:
 		match incident:
 			"DDoS":
-				traffic += demand() * 3.5 * maxf(0.05, pow(0.40, online.ddos))
+				traffic += demand() * 3.5 * severity * response_factor * maxf(0.05, pow(0.40, online.ddos) * pow(0.8, online.ips+research_level))
 			"Data breach":
-				penalty = 25.0 * pow(0.55, online.firewall + equipment.security)
-				loss = roundi(1800.0 * pow(0.45, online.firewall + equipment.security))
+				penalty = 25.0 * severity * response_factor * pow(0.55, online.firewall + equipment.security + online.ips + research_level)
+				loss = roundi(1800.0 * severity * response_factor * pow(0.45, online.firewall + equipment.security + online.ips + research_level))
 			"Ransomware":
-				penalty = 70.0 * pow(0.50, online.backup + equipment.security)
-				loss = roundi(2600.0 * pow(0.40, online.backup + equipment.security))
+				penalty = 70.0 * severity * response_factor * pow(0.50, online.backup + equipment.security + research_level)
+				loss = roundi(2600.0 * severity * response_factor * pow(0.40, online.backup + equipment.security + research_level))
 			"Hardware failure":
 				penalty = 22.0 / maxf(1.0, equipment.server)
 			"Traffic surge":
@@ -317,6 +449,7 @@ func tick() -> void:
 		log_event("Overheating: add cooling capacity.")
 	if incident_days > 0:
 		incident_days -= 1
+	response_guard = maxi(0,response_guard-1)
 	daily_profit = roundi(income() * uptime / 100.0) - upkeep() - loss
 	cash += daily_profit
 	reputation = clampf(reputation + (0.65 if uptime >= 98.0 else -(100.0 - uptime) * 0.07) - loss / 1200.0, 0.0, 100.0)
@@ -325,17 +458,19 @@ func tick() -> void:
 	if incident_days == 0 and incident != "None":
 		log_event("Incident resolved: %s." % incident)
 		incident = "None"
+		cyber_stage = 0
+		response_guard = 0
 	if cash < 0:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 3, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
+	return {"version": 4, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
 
 func restore(data: Dictionary) -> bool:
-	if not data.get("version") in [1, 2, 3] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
+	if not data.get("version") in [1, 2, 3, 4] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
 		return false
 	for key in EQUIPMENT:
-		if not data.equipment.has(key) and (int(data.get("version",1)) == 3 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
+		if not data.equipment.has(key) and (int(data.get("version",1)) == 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
 			return false
 	var new_contracts: Array = []
 	for value in data.contracts:
@@ -392,4 +527,20 @@ func restore(data: Dictionary) -> bool:
 					connect_at(parse_cell(edge[0]),parse_cell(edge[1]))
 	else:
 		migrate_links()
+	infected.clear()
+	isolated.clear()
+	if int(data.get("version",1)) == 4 and valid_layout:
+		for state in ["infected","isolated"]:
+			var values = data.get(state,[])
+			if values is Array:
+				for id in values:
+					if id is String and is_network_device(id):
+						if state == "infected" and layout[id] in ["server","database","cache"] and not id in infected:
+							infected.append(id)
+						elif state == "isolated" and not id in isolated:
+							isolated.append(id)
+	cyber_stage = clampi(int(data.get("cyber_stage",0)),0,5) if cyber_active() else 0
+	research_level = clampi(int(data.get("research_level",0)),0,3)
+	last_response_day = int(data.get("last_response_day",-1))
+	response_guard = clampi(int(data.get("response_guard",0)),0,2)
 	return true

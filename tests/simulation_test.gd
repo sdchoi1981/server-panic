@@ -99,6 +99,50 @@ func _initialize() -> void:
 		old.equipment.erase(key)
 	if not check(loaded.restore(old) and loaded.network_capacity() > 0.0 and loaded.equipment.cooler == 0, "v2 save migration"):
 		return
+	var cyber = Simulation.new()
+	cyber.rng.seed = 42
+	cyber.start_cyber("DDoS",4)
+	var balance: int = cyber.cash
+	if not check(cyber.respond("mitigate") and cyber.cash == balance-450 and not cyber.respond("mitigate"), "Emergency response cost and daily limit"):
+		return
+	var baseline = Simulation.new()
+	baseline.rng.seed = 42
+	baseline.start_cyber("DDoS",4)
+	cyber.tick()
+	baseline.tick()
+	if not check(cyber.uptime > baseline.uptime and cyber.cyber_stage < baseline.cyber_stage, "Mitigation slows attack and preserves availability"):
+		return
+	var victim = Simulation.new()
+	victim.rng.seed = 42
+	victim.start_cyber("Ransomware",5)
+	for i in range(3):
+		if victim.infected.is_empty():
+			victim.tick()
+	if not check(not victim.infected.is_empty(), "Ransomware infects a connected device"):
+		return
+	var id: String = victim.infected[0]
+	var cell: Vector2i = victim.parse_cell(id)
+	if not check(victim.toggle_isolation(cell) and not victim.toggle_isolation(cell), "Infected device cannot reconnect"):
+		return
+	var state = Simulation.new()
+	if not check(state.restore(victim.snapshot()) and state.infected == victim.infected and state.isolated == victim.isolated, "Cyber save round trip"):
+		return
+	if not check(state.respond("restore") and not id in state.infected and not id in state.isolated, "Recovery clears infection and isolation"):
+		return
+	var secure = Simulation.new()
+	secure.cash = 50000
+	secure.buy_at("ids",Vector2i(3,0))
+	secure.buy_at("siem",Vector2i(4,0))
+	secure.connect_at(Vector2i(2,0),Vector2i(3,0))
+	secure.connect_at(Vector2i(2,0),Vector2i(4,0))
+	if not check(secure.detection_score() >= 60 and secure.research_defense() and secure.research_level == 1, "Connected SOC sensors and research"):
+		return
+	var previous: Dictionary = infra.snapshot()
+	previous["version"] = 3
+	for key in ["ids","ips","siem"]:
+		previous.equipment.erase(key)
+	if not check(state.restore(previous) and state.links == infra.links and state.equipment.siem == 0 and state.infected.is_empty(), "v3 to v4 migration"):
+		return
 	var sound = CozyAudio.new()
 	var tune: AudioStreamWAV = sound.make_tune([440.0,660.0],0.1,true)
 	var audio_ok: bool = tune.data.size() == 8820 and tune.loop_end == 4410 and tune.loop_mode == AudioStreamWAV.LOOP_FORWARD

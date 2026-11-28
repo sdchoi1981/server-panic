@@ -39,8 +39,8 @@ jobs:
       - name: Export Windows executable
         run: |
           mkdir -p build
-          godot --headless --path . --export-release "Windows Desktop" build/ServerPanic.exe
-          test -s build/ServerPanic.exe
+          godot --headless --path . --export-release "Windows Desktop" build/DataCenterTycoon.exe
+          test -s build/DataCenterTycoon.exe
           cp assets/lucide/LICENSE build/LUCIDE-LICENSE.txt
           cp THIRD_PARTY_ASSETS.md build/THIRD_PARTY_ASSETS.md
       - name: Capture actual game screen
@@ -54,13 +54,15 @@ jobs:
             sudo apt-get install -y xvfb xauth
           fi
           timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-preview
-          test -s build/ServerPanic-Preview.png
+          test -s build/DataCenterTycoon-Preview.png
           timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-showcase
-          test -s build/ServerPanic-Showcase.png
+          test -s build/DataCenterTycoon-Showcase.png
           timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-title
-          test -s build/ServerPanic-Title.png
+          test -s build/DataCenterTycoon-Title.png
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-ransomware
+          test -s build/DataCenterTycoon-Ransomware.png
       - uses: actions/upload-artifact@v4
         with:
-          name: ServerPanic-Windows
+          name: DataCenterTycoon-Windows
           path: build/
           if-no-files-found: error
