@@ -467,7 +467,7 @@ func _initialize() -> void:
 	for key in Simulation.EQUIPMENT:
 		var texture: AtlasTexture = pixel_map_script.equipment_art(key)
 		var illustrated: bool = key in ["server","database","firewall","network","cooler","ups","generator","backup"]
-		art_ok = art_ok and texture.atlas.get_size()==(Vector2(512,512) if illustrated else Vector2(768,768)) and texture.region.size==(Vector2(128,128) if illustrated else Vector2(256,256)) and Rect2(Vector2.ZERO,texture.atlas.get_size()).encloses(texture.region)
+		art_ok = art_ok and texture.atlas.get_size()==Vector2(512,512) and texture.region.size==Vector2(128,128) and Rect2(Vector2.ZERO,texture.atlas.get_size()).encloses(texture.region)
 	if not check(art_ok and preload("res://assets/art/rc10_workers.svg").get_size()==Vector2(384,1152) and preload("res://assets/art/rc10_furniture.svg").get_size()==Vector2(768,512) and preload("res://assets/art/rc8_tools.svg").get_size()==Vector2(384,32) and preload("res://assets/art/premium_tiles.svg").get_size()==Vector2(512,64) and preload("res://assets/art/diorama_stage.svg").get_size()==Vector2(1024,1024) and preload("res://assets/art/rc10_workers_back.svg").get_size()==Vector2(384,1152) and preload("res://assets/art/diorama_details.svg").get_size()==Vector2(192,128) and preload("res://assets/art/premium_architecture.svg").get_size()==Vector2(512,96) and preload("res://assets/art/premium_glow.svg").get_size()==Vector2(128,128),"RC12 complete equipment mapping and atlas bounds"):
 		return
 	var premium_art = preload("res://src/rc12_art.gd")
@@ -476,7 +476,10 @@ func _initialize() -> void:
 		for back in [false,true]:
 			for frame in range(6):
 				premium_ok = premium_ok and Rect2(0,0,768,768).encloses(premium_art.worker_region(role,back,frame))
-	if not check(premium_ok,"RC12 nine devices, 36 directional worker frames and icon atlas"):
+	for world_index in range(16):
+		var world_sprite: AtlasTexture = premium_art.world_sprite(world_index)
+		premium_ok = premium_ok and world_sprite!=null and world_sprite.region.size==Vector2(128,128) and Rect2(Vector2.ZERO,world_sprite.atlas.get_size()).encloses(world_sprite.region)
+	if not check(premium_ok,"RC12 world atlas, nine devices, 36 directional worker frames and icon atlas"):
 		return
 	var sound = CozyAudio.new()
 	var hum: AudioStreamWAV = sound.make_ambience()

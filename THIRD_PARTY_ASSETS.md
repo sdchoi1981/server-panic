@@ -71,3 +71,5 @@ The illustrated atlas is original AI-generated raster art, normalized to bottom-
 
 
 RC12 equipment, staff, tools and brand SVG atlases are original programmatically authored vector artwork for this project; no external art or font files added. Existing RC11 and earlier notices remain applicable.
+
+RC12 World Art raster pass: original AI-generated transparent artwork in assets/art/rc12_world.png, resized and palette-optimized into 16 cells. No external sprite sources. Existing RC11 art and RC12 SVGs remain available.

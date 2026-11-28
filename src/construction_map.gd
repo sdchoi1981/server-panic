@@ -535,7 +535,7 @@ func draw_pixel_wall(a: Vector2,b: Vector2,kind: int) -> void:
 
 func draw_plant(p: Vector2, scale_value: float) -> void:
 	var side := scale_value*1.4
-	draw_texture_rect_region(INTERIOR_ART,Rect2((p-Vector2(side*0.5,side*0.9)).round(),Vector2.ONE*side),Rect2(512,256,256,256))
+	draw_texture_rect(Rc12Art.world_sprite(Rc12Art.WORLD_PLANT),Rect2((p-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side),false)
 
 func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walking: bool = true, direction: Vector2 = Vector2.ZERO) -> void:
 	var role := 0
@@ -637,7 +637,7 @@ func draw_desk(p: Vector2, tile: Vector2) -> void:
 
 func draw_sleeping_cat(p: Vector2,scale_value: float) -> void:
 	var side := maxf(12.0,roundf(scale_value*0.70))
-	draw_texture_rect(CAT_ART,Rect2((p-Vector2(side*0.5,side*0.7)).round(),Vector2.ONE*side),false)
+	draw_texture_rect(Rc12Art.world_sprite(Rc12Art.WORLD_CAT),Rect2((p-Vector2(side*0.5,side*0.93)).round(),Vector2.ONE*side),false)
 	if floori(phase*2.0)%3==1:
 		var font := get_theme_default_font()
 		draw_string(font,p-Vector2(0,side*0.6),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#c4e9e5"))
@@ -831,6 +831,12 @@ func draw_break_corner(p: Vector2, tile: Vector2) -> void:
 
 func draw_zone_detail(p: Vector2, tile: Vector2, art_index: int) -> void:
 	if art_index<0:
+		return
+	if art_index in [0,2]:
+		var world_side := tile.x*1.70
+		var world_index: int = Rc12Art.WORLD_DESK if art_index==0 else Rc12Art.WORLD_SOFA
+		draw_soft_shadow(p,tile.x*0.56,tile.y*0.38)
+		draw_texture_rect(Rc12Art.world_sprite(world_index),Rect2((p-Vector2(world_side*0.5,world_side*0.95)).round(),Vector2.ONE*world_side),false)
 		return
 	if Rc11Art.texture()!=null and art_index<Rc11Art.FURNITURE.size():
 		var side := tile.x*(1.70 if art_index in [0,1,2,5] else 1.15)
@@ -1212,11 +1218,11 @@ func draw_master_facade(n: int,tile: Vector2,h: Vector2) -> void:
 # Illustrated glass panel on the exterior only. The cutaway retains transparent
 # geometry, preserving visibility and exact room/door placement.
 func draw_art_facade_feature(n: int,tile: Vector2) -> void:
-	if Rc11Art.texture()==null or n<5:
+	if n<5:
 		return
 	var p := project_cell(1.1,float(n))
 	var side := tile.x*1.62
-	var sprite := Rc11Art.sprite(15)
+	var sprite := Rc12Art.world_sprite(Rc12Art.WORLD_FACADE)
 	var rect := Rect2((p-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side)
 	draw_set_transform(p,0.0,Vector2(-1,1))
 	draw_texture_rect(sprite,Rect2(rect.position-p,rect.size),false,Color("#fff0d2") if is_night() else Color.WHITE)
@@ -1256,12 +1262,14 @@ func draw_premium_grounds(n: int,tile: Vector2) -> void:
 
 func draw_premium_roof(n: int,tile: Vector2,roof: Vector2) -> void:
 	for i in range(2,n-1,3):
-		master_prism(float(i),float(n)-1.25,0.75,0.65,roof,tile.x*0.20,Color("#b6c6c8"),Color("#617c8d"),Color("#435f70"))
-		var p := project_cell(float(i)+0.38,float(n)-0.92)+roof-Vector2(0,tile.x*0.20)
-		draw_circle(p,tile.x*0.13,Color("#304c5b"))
-		draw_arc(p,tile.x*0.11,phase*2.0,phase*2.0+PI,12,Color("#a3bec4"),2.0,true)
+		var p := project_cell(float(i)+0.38,float(n)-0.92)+roof
+		var side := tile.x*1.46
+		draw_texture_rect(Rc12Art.world_sprite(Rc12Art.WORLD_HVAC),Rect2((p-Vector2(side*0.5,side*0.95)).round(),Vector2.ONE*side),false)
 
 func draw_premium_facade(n: int,tile: Vector2,h: Vector2) -> void:
+	var lobby_p := project_cell(float(n)*0.5,float(n)+0.08)
+	var lobby_side := tile.x*1.60
+	draw_texture_rect(Rc12Art.world_sprite(Rc12Art.WORLD_LOBBY),Rect2((lobby_p-Vector2(lobby_side*0.5,lobby_side*0.95)).round(),Vector2.ONE*lobby_side),false)
 	for i in range(n):
 		var a := project_cell(float(i)+0.08,float(n))
 		var b := project_cell(float(i)+0.92,float(n))

@@ -58,3 +58,7 @@ The isolated RC7 diorama remains. A narrower icon-first construction rail, compa
 - 36 original worker frames (three roles, two views, six frames, mirrored for four directions), revised icon atlas, shop layout, keyboard focus, title branding and palette.
 - Exterior campus apron, parking/vehicles, greenery, service equipment, roof fans and facade trim; SOC display and night light refinements; eased anchored zoom. Visual-only geometry; simulation, save and navigation are unchanged.
 - Existing 36 screenshot scenarios retained; art showroom exercises additional equipment where placement is available. CI and manual Windows playtest must be verified before release.
+
+## RC12 World Art Edition — raster pass
+- Original generated 16-cell transparent PNG atlas (512×512 runtime): nine remaining devices, glass facade, roof HVAC, entrance, sofa, plant, workstation and sleeping mascot. Existing eight RC11 raster devices and SOC live displays are preserved.
+- New atlas used by construction and shop equipment rendering, rooftop, exterior, selected office/break-room furniture and mascot. Existing directional staff SVG, floors, walls, UI skin and lighting remain the Steam Premium baseline for now. Simulation, save and navigation unchanged. CI and visual review pending.
