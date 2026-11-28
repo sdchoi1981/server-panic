@@ -325,15 +325,16 @@ func simulate_rivals(model) -> void:
 	for i in range(rival_firms.size()):
 		var firm: Dictionary = rival_firms[i]
 		var demand: float = 1800.0+rival_share(i)*85.0+minf(12000.0,float(model.day)*5.0)
-		var sold: float = minf(float(firm.capacity),demand/float(firm.price))
+		var reserved: float=model.market_economy.rival_reserved(i)
+		var sold: float = minf(maxf(0.0,float(firm.capacity)-reserved),demand/float(firm.price))
 		firm.profit = roundi(sold*float(firm.price)*0.7-float(firm.capacity)*0.23)
 		firm.cash = clampi(int(firm.cash)+int(firm.profit),0,100000000)
-		if int(firm.cash)>=12000 and sold>float(firm.capacity)*0.85 and int(firm.capacity)<50000:
+		if int(firm.cash)>=12000 and sold+reserved>float(firm.capacity)*0.85 and int(firm.capacity)<50000:
 			firm.cash -= 8000
 			firm.capacity = mini(50000,int(firm.capacity)+1800)
-		elif sold<float(firm.capacity)*0.6:
+		elif sold+reserved<float(firm.capacity)*0.6:
 			firm.price = clampf(float(firm.price)-0.03,0.7,1.4)
-		elif sold>=float(firm.capacity)*0.95:
+		elif sold+reserved>=float(firm.capacity)*0.95:
 			firm.price = clampf(float(firm.price)+0.02,0.7,1.4)
 		if int(firm.cash)>=6000 and float(firm.quality)<98.5:
 			firm.cash -= 2500
