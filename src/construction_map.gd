@@ -864,6 +864,8 @@ func draw_incident_banner(font: Font) -> void:
 	var recovered: bool = phase<recovery_until
 	if model.incident=="None" and not recovered:
 		return
+	if not recovered:
+		draw_disaster_effects()
 	var tint := Color("#76d5ad") if recovered else Color("#f59a80")
 	var caption := L10N.phrase("Service restored" if recovered else model.incident,locale)
 	var w := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
@@ -1326,3 +1328,29 @@ func draw_premium_facade(n: int,tile: Vector2,h: Vector2) -> void:
 # Project a flat raster material onto the existing scalable wall geometry.
 func draw_material_wall(a: Vector2,b: Vector2,up: Vector2,tint: Color) -> void:
 	draw_polygon(PackedVector2Array([a,b,b+up,a+up]),PackedColorArray([tint,tint,tint,tint]),PackedVector2Array([Vector2(0,1),Vector2(1,1),Vector2(1,0),Vector2(0,0)]),Rc13Art.WALL)
+
+func draw_disaster_effects() -> void:
+	var tile: Vector2 = tile_size()
+	if model.incident=="Power outage":
+		draw_rect(Rect2(Vector2.ZERO,size),Color(0.02,0.07,0.15,0.40 if model.power_factor()<0.99 else 0.20))
+		for id in model.layout:
+			if model.layout[id] in ["generator","ups"]:
+				var cell: Vector2i = model.parse_cell(id)
+				var p: Vector2 = project_cell(cell.x+0.5,cell.y+0.5)-Vector2(0,tile.x*0.65)
+				glow_at(p,tile.x*1.4,Color(1.0,0.55,0.10,0.6+0.2*sin(phase*6.0)))
+	elif model.incident in ["Ransomware","Data breach"]:
+		for id in model.infected:
+			var cell: Vector2i = model.parse_cell(id)
+			var p: Vector2 = project_cell(cell.x+0.5,cell.y+0.5)
+			glow_at(p-Vector2(0,tile.x*0.50),tile.x*1.5,Color(1.0,0.08,0.22,0.5))
+			for i in range(5):
+				var age: float = fposmod(phase*0.8+i*0.2,1.0)
+				draw_rect(Rect2(p+Vector2(sin(i*2.3+phase)*tile.x*0.3,-age*tile.x*1.4),Vector2(3,3)),Color(1.0,0.30,0.35,1.0-age))
+	elif model.incident in ["Traffic surge","DDoS"]:
+		for id in model.layout:
+			if model.layout[id]=="network":
+				var cell: Vector2i = model.parse_cell(id)
+				var p: Vector2 = project_cell(cell.x+0.5,cell.y+0.5)
+				for i in range(3):
+					var age: float = fposmod(phase*1.3+i/3.0,1.0)
+					draw_arc(p,tile.x*(0.3+age),0,TAU,32,Color(1.0,0.35,0.13,(1.0-age)*0.85),2.0,true)

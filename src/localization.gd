@@ -1,6 +1,19 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Expand to 6×6, hire operations staff, sign 2 clients and sustain 3 profitable days.": ["6×6 확장, 운영 직원 채용, 고객 2곳, 3일 연속 안정 흑자 달성.","6×6に拡張、運用スタッフ雇用、顧客2社、安定黒字3日。","扩展至6×6、雇用运维员工、2个客户、连续3天稳定盈利。"],
+ "Recover from the surge, reach 3400 RPS, 3 clients and 4 stable days.": ["폭증 복구 후 3400 RPS, 고객 3곳, 안정 운영 4일 달성.","急増から復旧し3400 RPS、顧客3社、安定4日。","恢复流量峰值后达到3400 RPS、3个客户、稳定4天。"],
+ "Install a generator and UPS; survive 2 outage days at 90%, then sustain 3 stable days.": ["발전기와 UPS 설치, 정전 중 90% 이상 2일, 이후 안정 운영 3일.","発電機とUPSを設置、停電中90%以上2日、その後安定3日。","安装发电机和UPS，停电期间90%以上2天，随后稳定3天。"],
+ "Recover all compromised devices, employ security staff and build a SOC; sustain 95% uptime.": ["감염 장비 복구, 보안 직원 채용, 관제실 건설, 가용성 95% 이상.","感染機器を復旧、警備員雇用、SOC建設、稼働率95%。","恢复感染设备、雇用安全员工、建设SOC、可用性95%。"],
+ "Build an office, online GPU and liquid cooling; research compute and cooling L1; deliver AI training for 5 profitable days.": ["사무실·연결된 GPU·수랭 설비, 컴퓨팅·냉각 L1, AI 학습 사업 5일 연속 흑자.","事務室・接続GPU・液冷、計算と冷却L1、AI学習事業5日連続黒字。","办公室、联网GPU、液冷、计算与冷却L1、AI训练业务连续盈利5天。"],
+ "Reach champion status, build a SOC, hire 3 staff, operate 2 equipped regions and earn 7 consecutive profitable cloud days.": ["챔피언 달성, 관제실·직원 3명, 장비 갖춘 해외 시설 2곳, 클라우드 7일 연속 흑자.","チャンピオン達成、SOC・従業員3名、設備のある海外拠点2つ、クラウド7日連続黒字。","达成冠军、SOC与3名员工、2个配备设备的区域、云业务连续盈利7天。"],
+ "%d clients · Ops skill %d · Stable %d/3": ["고객 %d · 운영 능력 %d · 안정 %d/3","顧客 %d・運用技能 %d・安定 %d/3","客户 %d · 运维技能 %d · 稳定 %d/3"],
+ "%d/3400 RPS · Stable %d/4": ["%d/3400 RPS · 안정 %d/4","%d/3400 RPS・安定 %d/4","%d/3400 RPS · 稳定 %d/4"],
+ "Outage %d/2 · Stable %d/3": ["정전 %d/2 · 안정 %d/3","停電 %d/2・安定 %d/3","停电 %d/2 · 稳定 %d/3"],
+ "Infected %d · Security %d · SOC %d/1": ["감염 %d · 보안 %d · 관제실 %d/1","感染 %d・警備 %d・SOC %d/1","感染 %d · 安全 %d · SOC %d/1"],
+ "Compute L%d · Cooling L%d · GPU %d · AI days %d/5": ["컴퓨팅 L%d · 냉각 L%d · GPU %d · AI 흑자 %d/5","計算 L%d・冷却 L%d・GPU %d・AI黒字 %d/5","计算 L%d · 冷却 L%d · GPU %d · AI盈利 %d/5"],
+ "Equipped regions %d/2 · Staff %d/3 · Cloud days %d/7": ["장비 설치 지역 %d/2 · 직원 %d/3 · 클라우드 흑자 %d/7","設備拠点 %d/2・従業員 %d/3・クラウド黒字 %d/7","配备设备的区域 %d/2 · 员工 %d/3 · 云盈利 %d/7"],
+ "Incident active · Backup systems operating": ["장애 진행 중 · 비상 설비 가동","障害発生中・非常設備稼働","事件进行中 · 备用系统运行"],
  "OPERATIONS": ["운영 상태","運用状況","运行状态"],
  "Systems stable · Ready for the next day": ["정상 운영 · 다음 날 진행 가능","正常運用・次の日へ","运行正常 · 可进入下一天"],
  "Company insolvent · Load a save": ["자금 부족 · 저장 불러오기","資金不足・セーブをロード","资金不足 · 读取存档"],

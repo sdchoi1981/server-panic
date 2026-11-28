@@ -15,8 +15,8 @@ const SCENARIOS = [
 		],
 		"devices": {},
 		"days": 20,
-		"min_day": 3,
-		"goal": "Expand to 6×6, sign 2 clients, reach 1000 RPS and 95% uptime.",
+		"min_day": 7,
+		"goal": "Expand to 6×6, hire operations staff, sign 2 clients and sustain 3 profitable days.",
 		"reward": 1800
 	},
 	{
@@ -38,11 +38,11 @@ const SCENARIOS = [
 			"cooler": 2
 		},
 		"days": 20,
-		"min_day": 5,
+		"min_day": 10,
 		"event": "Traffic surge",
 		"event_day": 3,
 		"event_length": 3,
-		"goal": "Reach 1800 RPS, 3 clients and 2 profitable stable days.",
+		"goal": "Recover from the surge, reach 3400 RPS, 3 clients and 4 stable days.",
 		"reward": 2500
 	},
 	{
@@ -64,11 +64,11 @@ const SCENARIOS = [
 			"cooler": 2
 		},
 		"days": 15,
-		"min_day": 6,
+		"min_day": 8,
 		"event": "Power outage",
 		"event_day": 3,
 		"event_length": 3,
-		"goal": "Install a generator and UPS; keep uptime at 90% for 2 outage days.",
+		"goal": "Install a generator and UPS; survive 2 outage days at 90%, then sustain 3 stable days.",
 		"reward": 3000
 	},
 	{
@@ -92,11 +92,11 @@ const SCENARIOS = [
 			"firewall": 1
 		},
 		"days": 22,
-		"min_day": 7,
+		"min_day": 10,
 		"event": "Ransomware",
 		"event_day": 3,
 		"event_length": 4,
-		"goal": "Recover all infected and isolated devices, keep a backup and reach 95% uptime.",
+		"goal": "Recover all compromised devices, employ security staff and build a SOC; sustain 95% uptime.",
 		"reward": 3500
 	},
 	{
@@ -120,8 +120,8 @@ const SCENARIOS = [
 			"generator": 2
 		},
 		"days": 35,
-		"min_day": 5,
-		"goal": "Research compute and cooling to level 1 and reach 2400 RPS.",
+		"min_day": 12,
+		"goal": "Build an office, online GPU and liquid cooling; research compute and cooling L1; deliver AI training for 5 profitable days.",
 		"reward": 4500
 	},
 	{
@@ -145,8 +145,8 @@ const SCENARIOS = [
 			"generator": 4
 		},
 		"days": 55,
-		"min_day": 6,
-		"goal": "Reach 4 clients, 3200 RPS, 80 reputation and 5 profitable stable days.",
+		"min_day": 20,
+		"goal": "Reach champion status, build a SOC, hire 3 staff, operate 2 equipped regions and earn 7 consecutive profitable cloud days.",
 		"reward": 8000
 	},
 	{

@@ -23,7 +23,9 @@ func _initialize() -> void:
 		return
 	var campaign = Simulation.new()
 	campaign.start_scenario("c1")
-	campaign.day = 3
+	campaign.day = 7
+	campaign.stable_days = 3
+	campaign.hire_staff()
 	campaign.grid_size = 6
 	campaign.contracts = [0,1]
 	campaign.equipment.server = 2

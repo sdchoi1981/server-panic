@@ -2,6 +2,7 @@ extends SceneTree
 const Simulation = preload("res://src/simulation.gd")
 const SaveService = preload("res://src/save_service.gd")
 const Map = preload("res://src/construction_map.gd")
+const Routes = preload("res://src/playthrough_routes.gd")
 
 func check(ok: bool, message: String) -> bool:
 	if not ok:
@@ -25,18 +26,13 @@ func route(days: int, difficulty: String, seed_value: int) -> bool:
 	model.configure_difficulty(difficulty)
 	if not check(model.start_scenario("c6"),"start late-game campaign"):
 		return false
-	for key in ["server","database","network","generator","cooler"]:
-		if not check(build(model,key),"initial construction "+key):
-			return false
-	if not check(model.sign_contract(3),"bank customer"):
+	if not check(Routes.prepare(model,"c6"),"initial campaign construction"):
 		return false
-	for i in range(2):
-		if not check(model.hire_staff(),"initial crew"):
-			return false
-	model.assign_staff(2,"Security")
 	model.automation = true
 	var start: int = Time.get_ticks_msec()
 	for i in range(days):
+		if model.scenario_state=="active":
+			Routes.respond_day(model,"c6")
 		if model.wear>25 and model.cash>1000:
 			model.repair_facility()
 		if not model.infected.is_empty():
@@ -77,7 +73,7 @@ func route(days: int, difficulty: String, seed_value: int) -> bool:
 			if not check(restored.restore(data) and restored.rng.state==model.rng.state and restored.cash==model.cash and restored.layout==model.layout and restored.enterprise.sites==model.enterprise.sites,"JSON checkpoint"):
 				return false
 			model = restored
-	if not check(model.victory and model.enterprise.business_days>0 and model.enterprise.lifetime_profit>0,"sustainable late game"):
+	if not check(model.victory and model.scenario_state=="won" and model.enterprise.business_days>0 and model.enterprise.lifetime_profit>0,"sustainable late game"):
 		return false
 	print("LONG RUN %s %d days: cash=%d cloud_profit=%d elapsed_ms=%d" % [difficulty,days,model.cash,model.enterprise.lifetime_profit,Time.get_ticks_msec()-start])
 	return true

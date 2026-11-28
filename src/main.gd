@@ -1080,7 +1080,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC19  /  Fun & Polish", 12, MUTED)
+	var version := label("v1.0 RC19.2  /  Campaign Depth", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1439,7 +1439,7 @@ func refresh_goals() -> void:
 		var progress: String = sim.scenario_progress(locale)
 		var state_text := t("Scenario complete!" if sim.scenario_state=="won" else ("Scenario failed." if sim.scenario_state=="failed" else "In progress"))
 		var limit_text: String = t("Day %d / %d") % [sim.day,int(item.days)] if int(item.days)>0 else t("No deadline")
-		scenario_label.text = "%s\n%s · %s\n%s\n%s" % [t(str(item.title)),state_text,limit_text,t(str(item.goal)),progress]
+		scenario_label.text = "%s\n%s · %s\n%s\n%s" % [t(str(item.title)),state_text,limit_text,t(sim.campaign_goal(item)),progress]
 		if sim.scenario_state=="won":
 			scenario_label.text += "\n"+t("Completed on day %d · Reward $%d") % [sim.scenario_completed_day,int(item.reward)]
 		elif sim.scenario_state=="failed" and not sim.scenario_failure.is_empty():
@@ -2286,6 +2286,9 @@ func refresh_pulse() -> void:
 		tint=AMBER
 	elif sim.capacity()<sim.traffic:
 		text_key="Capacity bottleneck · Add connected racks"
+		tint=AMBER
+	elif sim.incident!="None":
+		text_key="Incident active · Backup systems operating"
 		tint=AMBER
 	elif sim.polish.index>=0:
 		text_key="Customer opportunity · Review in Overview"
