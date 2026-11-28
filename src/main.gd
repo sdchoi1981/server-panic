@@ -53,6 +53,9 @@ var tutorial_banner: Label
 var font_regular: Font
 var game_theme: Theme
 var save_slot: int = 0
+var chosen_slot: int = 0
+var music_enabled: bool = true
+var effects_enabled: bool = true
 var new_difficulty: String = "Standard"
 var fullscreen: bool = false
 var window_choice: int = 0
@@ -86,6 +89,8 @@ const SHOP_GROUPS = {"Core":["server","database","cache","network","router","swi
 func _ready() -> void:
 	migrate_legacy_save()
 	read_settings()
+	chosen_slot = save_slot
+	sim.configure_difficulty(new_difficulty)
 	var theme_data := Theme.new()
 	game_theme = theme_data
 	font_regular = ThemeDB.fallback_font
@@ -94,6 +99,10 @@ func _ready() -> void:
 	apply_font()
 	audio = CozyAudio.new()
 	add_child(audio)
+	if not music_enabled:
+		audio.toggle_music()
+	if not effects_enabled:
+		audio.toggle_effects()
 	var backdrop := ColorRect.new()
 	backdrop.color = Color("#14232f")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -417,7 +426,7 @@ func save_game() -> void:
 func load_game() -> void:
 	load_from(slot_path(false))
 
-func load_from(path: String) -> void:
+func load_from(path: String) -> bool:
 	for data in SaveService.candidates(path):
 		var candidate := Simulation.new()
 		if candidate.restore(data):
@@ -429,11 +438,14 @@ func load_from(path: String) -> void:
 			map_view.reset_camera()
 			sim.log_event("Game loaded.")
 			refresh()
-			return
+			return true
 	sim.log_event("No valid saved game.")
 	refresh()
+	return false
 
 func new_game() -> void:
+	save_slot = chosen_slot
+	write_settings()
 	sim = Simulation.new()
 	sim.configure_difficulty(new_difficulty)
 	map_view.model = sim
@@ -546,6 +558,8 @@ func capture_preview() -> void:
 		open_sidebar("Goals" if goals_capture else "Rooms")
 		refresh()
 	if locale_capture:
+		journal_open = true
+		update_journal()
 		open_sidebar("Goals")
 		refresh()
 	if settings_capture:
@@ -584,6 +598,7 @@ func show_title() -> void:
 	if is_instance_valid(title_layer):
 		return
 	running = false
+	chosen_slot = save_slot
 	refresh()
 	hud.hide()
 	title_layer = Control.new()
@@ -622,6 +637,7 @@ func show_title() -> void:
 		demo.connect_at(Vector2i(2,0),pos)
 	var title_map := ConstructionMap.new()
 	title_map.model = demo
+	title_map.locale = locale
 	title_map.custom_minimum_size = Vector2(400,350)
 	title_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	illustration.add_child(title_map)
@@ -651,20 +667,22 @@ func show_title() -> void:
 	for mode in Simulation.DIFFICULTIES:
 		difficulty_picker.add_item(t(mode))
 	difficulty_picker.select(Simulation.DIFFICULTIES.find(new_difficulty))
+	difficulty_picker.set_meta("options_l10n",Simulation.DIFFICULTIES)
 	difficulty_picker.item_selected.connect(func(index: int): new_difficulty = Simulation.DIFFICULTIES[index]; write_settings())
 	style_option(difficulty_picker)
 	menu.add_child(difficulty_picker)
-	var load_btn := action("Load saved company", func(): load_game(); close_title())
-	load_btn.disabled = not SaveService.has_save(slot_path(false))
+	var load_btn := action("Load saved company", func(): load_selected(false))
+	load_btn.disabled = not SaveService.has_save(slot_path(false,chosen_slot))
 	menu.add_child(load_btn)
-	var auto_load := action("Load autosave",func(): load_from(slot_path(true)); close_title())
-	auto_load.disabled = not SaveService.has_save(slot_path(true))
+	var auto_load := action("Load autosave",func(): load_selected(true))
+	auto_load.disabled = not SaveService.has_save(slot_path(true,chosen_slot))
 	menu.add_child(auto_load)
 	var slots := OptionButton.new()
 	for index in range(3):
 		slots.add_item(t("Save slot %d") % (index+1))
-	slots.select(save_slot)
-	slots.item_selected.connect(func(index: int): save_slot = index; write_settings(); load_btn.disabled = not SaveService.has_save(slot_path(false)); auto_load.disabled = not SaveService.has_save(slot_path(true)))
+	slots.select(chosen_slot)
+	slots.set_meta("slot_options",true)
+	slots.item_selected.connect(func(index: int): chosen_slot = index; load_btn.disabled = not SaveService.has_save(slot_path(false)); auto_load.disabled = not SaveService.has_save(slot_path(true)))
 	style_option(slots)
 	menu.add_child(slots)
 	var languages := OptionButton.new()
@@ -678,10 +696,10 @@ func show_title() -> void:
 	menu.add_child(auto_setting)
 	var toggles := HBoxContainer.new()
 	menu.add_child(toggles)
-	music_button = action("", func(): audio.toggle_music(); write_settings(); refresh_audio_buttons())
+	music_button = action("", func(): audio.toggle_music(); music_enabled = audio.music_enabled; write_settings(); refresh_audio_buttons())
 	music_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toggles.add_child(music_button)
-	effects_button = action("", func(): audio.toggle_effects(); write_settings(); refresh_audio_buttons())
+	effects_button = action("", func(): audio.toggle_effects(); effects_enabled = audio.effects_enabled; write_settings(); refresh_audio_buttons())
 	effects_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toggles.add_child(effects_button)
 	refresh_audio_buttons()
@@ -692,6 +710,8 @@ func show_title() -> void:
 	menu.add_child(version)
 
 func refresh_audio_buttons() -> void:
+	if not is_instance_valid(music_button) or not is_instance_valid(effects_button):
+		return
 	music_button.text = t("Music: ON" if audio.music_enabled else "Music: OFF")
 	effects_button.text = t("Effects: ON" if audio.effects_enabled else "Effects: OFF")
 	if is_instance_valid(auto_setting):
@@ -868,6 +888,8 @@ func read_settings() -> void:
 		new_difficulty = str(config.get_value("game","difficulty","Standard"))
 		fullscreen = bool(config.get_value("game","fullscreen",false))
 		window_choice = clampi(int(config.get_value("game","window",0)),0,2)
+		music_enabled = bool(config.get_value("game","music_enabled",true))
+		effects_enabled = bool(config.get_value("game","effects_enabled",true))
 		music_volume = clampf(float(config.get_value("game","music_volume",0.65)),0.0,1.0)
 		effects_volume = clampf(float(config.get_value("game","effects_volume",0.8)),0.0,1.0)
 	if not new_difficulty in Simulation.DIFFICULTIES:
@@ -886,6 +908,8 @@ func write_settings() -> void:
 	config.set_value("game","difficulty",new_difficulty)
 	config.set_value("game","fullscreen",fullscreen)
 	config.set_value("game","window",window_choice)
+	config.set_value("game","music_enabled",music_enabled)
+	config.set_value("game","effects_enabled",effects_enabled)
 	config.set_value("game","music_volume",music_volume)
 	config.set_value("game","effects_volume",effects_volume)
 	if config.save(SETTINGS_PATH)!=OK:
@@ -905,6 +929,7 @@ func change_locale(value: String) -> void:
 	locale = value
 	map_view.locale = locale
 	apply_font()
+	update_journal()
 	write_settings()
 	retranslate(self)
 	refresh()
@@ -912,6 +937,15 @@ func change_locale(value: String) -> void:
 		refresh_audio_buttons()
 
 func retranslate(node: Node) -> void:
+	if node is ConstructionMap:
+		node.locale = locale
+	if node is OptionButton and node.has_meta("options_l10n"):
+		var options: Array = node.get_meta("options_l10n")
+		for index in range(options.size()):
+			node.set_item_text(index,t(options[index]))
+	if node is OptionButton and node.has_meta("slot_options"):
+		for index in range(3):
+			node.set_item_text(index,t("Save slot %d") % (index+1))
 	if node.has_meta("l10n") and (node is Label or node is Button):
 		node.text = t(str(node.get_meta("l10n")))
 	for child in node.get_children():
@@ -1028,10 +1062,14 @@ func refresh_rooms() -> void:
 		button.modulate = Color("#b7dcef") if map_view.zone_mode==zone else Color.WHITE
 	room_status.text = "%s +%d | %s +%d | %s +%d" % [t("Operations"),sim.zone_bonus("Operations"),t("Security"),sim.zone_bonus("Security"),t("Research"),sim.zone_bonus("Research")]
 
-func slot_path(auto: bool) -> String:
-	if save_slot==0:
-		return AUTO_PATH if auto else SAVE_PATH
-	return "user://slot_%d_%s.json" % [save_slot+1,"auto" if auto else "manual"]
+func slot_path(auto: bool, slot: int = -1) -> String:
+	return SaveService.slot_path(save_slot if slot<0 else slot,auto)
+
+func load_selected(auto: bool) -> void:
+	if load_from(slot_path(auto,chosen_slot)):
+		save_slot = chosen_slot
+		write_settings()
+		close_title()
 
 func update_journal() -> void:
 	log_view.visible = journal_open
@@ -1065,8 +1103,8 @@ func apply_window() -> void:
 		DisplayServer.window_set_size(Vector2i(Vector2(desired)*scale_factor))
 
 func apply_audio() -> void:
-	audio.music.volume_db = linear_to_db(maxf(0.001,music_volume))-18.0
-	audio.effects.volume_db = linear_to_db(maxf(0.001,effects_volume))-10.0
+	audio.music.volume_db = -80.0 if music_volume==0.0 else linear_to_db(music_volume)-18.0
+	audio.effects.volume_db = -80.0 if effects_volume==0.0 else linear_to_db(effects_volume)-10.0
 
 func show_settings() -> void:
 	if is_instance_valid(settings_layer):
