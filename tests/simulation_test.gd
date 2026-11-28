@@ -481,6 +481,23 @@ func _initialize() -> void:
 		premium_ok = premium_ok and world_sprite!=null and world_sprite.region.size==Vector2(128,128) and Rect2(Vector2.ZERO,world_sprite.atlas.get_size()).encloses(world_sprite.region)
 	if not check(premium_ok,"RC12 world atlas, nine devices, 36 directional worker frames and icon atlas"):
 		return
+	var world_art = preload("res://src/rc13_art.gd")
+	var world_ok: bool = world_art.WORLD.get_size()==Vector2(512,512) and world_art.STAFF.get_size()==Vector2(768,768) and world_art.FLOORS.get_size()==Vector2(512,64) and world_art.WALL.get_size()==Vector2(128,128) and world_art.UI.get_size()==Vector2(64,64) and world_art.GLOW.get_size()==Vector2(128,128)
+	for i in range(16):
+		world_ok = world_ok and Rect2(0,0,512,512).encloses(world_art.world_region(i))
+	for i in range(4):
+		world_ok = world_ok and Rect2(0,0,512,64).encloses(world_art.floor_region(i))
+	for role in range(3):
+		for back in [false,true]:
+			for frame in range(6):
+				world_ok = world_ok and Rect2(0,0,768,768).encloses(world_art.worker_region(role,back,frame))
+	for index in range(6):
+		for variant in range(2):
+			world_ok = world_ok and world_art.furniture_index(index,variant) in range(4,12)
+	world_ok = world_ok and world_art.furniture_index(-1,0)==-1 and world_art.cat_frame(0.0)==12 and world_art.cat_frame(14.0)==14 and world_art.cat_frame(18.0)==15 and world_art.cat_frame(22.0)==12
+	world_ok = world_ok and world_art.floor_index("Server")==0 and world_art.floor_index("SOC")==1 and world_art.floor_index("Office")==3 and world_art.floor_index("Break")==2
+	if not check(world_ok,"RC13 raster atlas bounds, furniture variants, floor mapping and mascot poses"):
+		return
 	var sound = CozyAudio.new()
 	var hum: AudioStreamWAV = sound.make_ambience()
 	if not check(hum.data.size()==176400 and hum.loop_end==88200 and hum.loop_mode==AudioStreamWAV.LOOP_FORWARD,"Ambient audio loop format"):

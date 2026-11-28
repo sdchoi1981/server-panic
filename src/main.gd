@@ -2,6 +2,7 @@ extends Control
 
 const CITY_LOGO = preload("res://assets/art/premium_logo.svg")
 const PREMIUM_BRAND = preload("res://assets/art/rc12_brand.svg")
+const Rc13Art = preload("res://src/rc13_art.gd")
 const STUDIO_TOOLS = preload("res://assets/art/rc12_tools.svg")
 const TOOLBAR_ART = preload("res://assets/art/premium_toolbar.svg")
 const HistoryChart = preload("res://src/history_chart.gd")
@@ -449,15 +450,7 @@ func action(value: String, callback: Callable) -> Button:
 		btn.set_meta("l10n",value)
 	btn.custom_minimum_size = Vector2(62, 30)
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		var face := Color("#3a716f") if state=="hover" else Color("#243e4e")
-		if state=="pressed":
-			face = Color("#3c746e")
-		if state=="disabled":
-			face = Color("#1c3039")
-		var style := premium_frame(face,Color("#dfb96d") if state in ["hover","pressed"] else Color("#3e5965"),true)
-		style.content_margin_left = 9
-		style.content_margin_right = 9
-		btn.add_theme_stylebox_override(state, style)
+		btn.add_theme_stylebox_override(state,Rc13Art.button_skin(state))
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		btn.add_theme_color_override(state, INK)
 	btn.add_theme_color_override("font_disabled_color", Color("#8295a1"))
@@ -973,7 +966,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC12  /  Steam Premium Edition", 12, MUTED)
+	var version := label("v1.0 RC13  /  World Art Complete Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 

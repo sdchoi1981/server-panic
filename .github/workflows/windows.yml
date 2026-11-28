@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      package_release:
+        description: 'Create the release package (launch only)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -107,12 +112,13 @@ jobs:
           test -s build/DataCenterTycoon-ArtExterior.png
           test -s build/DataCenterTycoon-ArtOverview.png
       - name: Package release notes and checksum
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release && github.ref == 'refs/heads/main' }}
         run: |
           cp RELEASE_README.md build/README.txt
           cd build
           sha256sum DataCenterTycoon.exe > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: DataCenterTycoon-Windows
+          name: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release && github.ref == 'refs/heads/main' && 'DataCenterTycoon-Windows-Release' || 'DataCenterTycoon-Windows-Dev' }}
           path: build/
           if-no-files-found: error
