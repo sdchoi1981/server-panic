@@ -1,6 +1,7 @@
 extends Control
 
 const WorldExperience = preload("res://src/world_experience.gd")
+const LaunchProfile = preload("res://src/launch_profile.gd")
 const CITY_LOGO = preload("res://assets/art/premium_logo.svg")
 const PREMIUM_BRAND = preload("res://assets/art/rc12_brand.svg")
 const Rc13Art = preload("res://src/rc13_art.gd")
@@ -84,6 +85,10 @@ var scenario_next: Button
 var scenario_retry: Button
 var scenario_best_days: Dictionary = {}
 var scenario_best_medals: Dictionary = {}
+var demo_mode: bool = false
+var qa_mode: bool = false
+var local_achievements: Array[String] = []
+var achievement_summary: Label
 var bid_title: Label
 var bid_details: Label
 var bid_stats: Label
@@ -168,10 +173,23 @@ const SHOP_GROUPS = {"Core":["server","database","cache","network","router","swi
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	migrate_legacy_save()
+	demo_mode = OS.has_feature("demo") or OS.get_cmdline_user_args().has("--demo")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture-"):
+			qa_mode=true
+	if demo_mode:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://demo"))
+	else:
+		if not qa_mode:
+			migrate_legacy_save()
+	if OS.get_cmdline_user_args().has("--capture-store"):
+		get_window().content_scale_size=Vector2i(1920,1080)
+		get_window().size=Vector2i(1920,1080)
 	read_settings()
 	chosen_slot = save_slot
 	sim.configure_difficulty(new_difficulty)
+	if demo_mode:
+		sim.start_scenario("c1")
 	var theme_data := Theme.new()
 	game_theme = theme_data
 	font_regular = ThemeDB.fallback_font
@@ -481,7 +499,9 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-benchmark"):
+	if args.has("--capture-store"):
+		capture_store.call_deferred()
+	elif args.has("--capture-benchmark"):
 		capture_benchmark.call_deferred()
 	elif args.has("--capture-playthrough"):
 		capture_playthrough.call_deferred()
@@ -541,7 +561,7 @@ func _process(delta: float) -> void:
 			advance()
 
 func advance() -> void:
-	if sim.cash < 0 or sim.scenario_state=="failed":
+	if sim.cash < 0 or sim.scenario_state=="failed" or (demo_mode and sim.scenario_state=="won"):
 		return
 	var previous_incident: String = sim.incident
 	var prior_scenario_state: String = sim.scenario_state
@@ -571,7 +591,7 @@ func advance() -> void:
 		audio.play_effect("recovery")
 	elif sim.daily_profit > 0:
 		audio.play_effect("profit")
-	if sim.cash < 0 or sim.scenario_state=="failed":
+	if sim.cash < 0 or sim.scenario_state=="failed" or (demo_mode and sim.scenario_state=="won"):
 		running = false
 	refresh()
 
@@ -619,7 +639,7 @@ func load_game() -> void:
 func load_from(path: String) -> bool:
 	for data in SaveService.candidates(path):
 		var candidate := Simulation.new()
-		if candidate.restore(data):
+		if candidate.restore(data) and LaunchProfile.demo_allowed(candidate.scenario_id,demo_mode):
 			sim = candidate
 			update_campaign_unlock()
 			map_view.model = sim
@@ -635,6 +655,8 @@ func load_from(path: String) -> bool:
 	return false
 
 func new_game(scenario_id: String = "") -> void:
+	if demo_mode and not LaunchProfile.demo_allowed(scenario_id,true):
+		scenario_id="c1"
 	save_slot = chosen_slot
 	write_settings()
 	sim = Simulation.new()
@@ -666,6 +688,7 @@ func refresh() -> void:
 	refresh_world_hud()
 	sim.update_tutorial()
 	refresh_goals()
+	refresh_local_achievements()
 	refresh_rooms()
 	refresh_analytics()
 	refresh_overview()
@@ -688,7 +711,7 @@ func refresh() -> void:
 	pause_button.text = t("PAUSE" if running else "START")
 	speed_button.text = t("%dx SPEED") % int(speed)
 	mascot_tip.text = t("Check power and cooling!" if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else ("Connect devices with CABLE." if sim.network_capacity() <= 0.0 else ("Uh-oh! Check the affected equipment." if sim.incident != "None" else ("Great work! Your clients are happy." if sim.uptime >= 98.0 else "Let’s add more capacity!"))))
-	pause_button.disabled = sim.cash < 0 or sim.scenario_state=="failed"
+	pause_button.disabled = sim.cash < 0 or sim.scenario_state=="failed" or (demo_mode and sim.scenario_state=="won")
 	next_day_button.disabled = pause_button.disabled
 	for key in buy_buttons:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
@@ -1065,7 +1088,7 @@ func show_title() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(sub)
 	menu.add_child(action("Continue current company", close_title))
-	var start_button := action("Sandbox / new company", func(): new_game(); close_title())
+	var start_button := action("Play demo chapter" if demo_mode else "Sandbox / new company", func(): new_game(); close_title())
 	start_button.add_theme_color_override("font_color",Color("#ffdb83"))
 	start_button.custom_minimum_size.y = 44
 	start_button.add_theme_stylebox_override("normal",premium_frame(Color("#426d60"),Color("#f0ce82"),true))
@@ -1074,6 +1097,7 @@ func show_title() -> void:
 	campaign_button.custom_minimum_size.y = 42
 	campaign_button.add_theme_stylebox_override("normal",premium_frame(Color("#284e66"),Color("#78c8dc"),true))
 	menu.add_child(campaign_button)
+	campaign_button.visible=not demo_mode
 	var difficulty_picker := OptionButton.new()
 	for mode in Simulation.DIFFICULTIES:
 		difficulty_picker.add_item(t(mode))
@@ -1116,7 +1140,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC27  /  Immersion & QA", 12, MUTED)
+	var version := label("v1.0 RC28  /  Launch Candidate", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1311,7 +1335,7 @@ func t(value: String) -> String:
 
 func read_settings() -> void:
 	var config := ConfigFile.new()
-	if config.load(SETTINGS_PATH)==OK:
+	if config.load(LaunchProfile.settings_path(demo_mode))==OK:
 		locale = str(config.get_value("game","locale","en"))
 		autosave = bool(config.get_value("game","autosave",true))
 		save_slot = clampi(int(config.get_value("game","slot",0)),0,2)
@@ -1323,6 +1347,7 @@ func read_settings() -> void:
 		var stored_medals = config.get_value("campaign","best_medals",{})
 		if stored_medals is Dictionary:
 			scenario_best_medals = stored_medals.duplicate()
+		local_achievements=LaunchProfile.merge_ids([],config.get_value("profile","achievements",[]))
 		fullscreen = bool(config.get_value("game","fullscreen",false))
 		window_choice = clampi(int(config.get_value("game","window",0)),0,2)
 		graphics_quality = clampi(int(config.get_value("game","graphics_quality",1)),0,2)
@@ -1340,6 +1365,8 @@ func read_settings() -> void:
 			locale = argument.trim_prefix("--locale=")
 
 func write_settings() -> void:
+	if qa_mode:
+		return
 	var config := ConfigFile.new()
 	config.set_value("game","locale",locale)
 	config.set_value("game","autosave",autosave)
@@ -1348,6 +1375,7 @@ func write_settings() -> void:
 	config.set_value("campaign","unlocked",campaign_unlocked)
 	config.set_value("campaign","best_days",scenario_best_days)
 	config.set_value("campaign","best_medals",scenario_best_medals)
+	config.set_value("profile","achievements",local_achievements)
 	config.set_value("game","fullscreen",fullscreen)
 	config.set_value("game","window",window_choice)
 	config.set_value("game","graphics_quality",graphics_quality)
@@ -1356,7 +1384,7 @@ func write_settings() -> void:
 	config.set_value("game","music_volume",music_volume)
 	config.set_value("game","effects_volume",effects_volume)
 	config.set_value("game","ambient_volume",ambient_volume)
-	if config.save(SETTINGS_PATH)!=OK:
+	if config.save(LaunchProfile.settings_path(demo_mode))!=OK:
 		push_warning("Settings save failed.")
 
 func apply_font() -> void:
@@ -1425,6 +1453,9 @@ func setup_goals(parent: VBoxContainer) -> void:
 	victory_label = label("",13,INK)
 	victory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goals_panel.add_child(victory_label)
+	achievement_summary=label("",13,BLUE)
+	achievement_summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	goals_panel.add_child(achievement_summary)
 	goals_panel.add_child(label("Growth missions",20,BLUE))
 	for i in range(Simulation.MISSIONS.size()):
 		var index: int = i
@@ -1483,6 +1514,8 @@ func refresh_goals() -> void:
 		var limit_text: String = t("Day %d / %d") % [sim.day,int(item.days)] if int(item.days)>0 else t("No deadline")
 		scenario_label.text = "%s\n%s · %s\n%s\n%s\n%s" % [t(str(item.title)),state_text,limit_text,t(str(item.brief)),t(sim.campaign_goal(item)),progress]
 		if sim.scenario_state=="won":
+			if demo_mode:
+				scenario_label.text += "\n"+t("Demo complete. Thank you for playing!")
 			scenario_label.text += "\n"+t("Completed on day %d · Reward $%d") % [sim.scenario_completed_day,int(item.reward)]
 			if sim.campaign_medal>0:
 				scenario_label.text += "\n"+t("Completion medal: %s") % t(["","Bronze","Silver","Gold"][sim.campaign_medal])
@@ -1552,7 +1585,7 @@ func refresh_rooms() -> void:
 	room_status.text = t("Rooms: %d") % sim.rooms.size() + "\n" + "%s +%d | %s +%d | %s +%d" % [t("Operations"),sim.zone_bonus("Operations"),t("Security"),sim.zone_bonus("Security"),t("Research"),sim.zone_bonus("Research")]
 
 func slot_path(auto: bool, slot: int = -1) -> String:
-	return SaveService.slot_path(save_slot if slot<0 else slot,auto)
+	return LaunchProfile.slot_path(save_slot if slot<0 else slot,auto,demo_mode)
 
 func load_selected(auto: bool) -> void:
 	if load_from(slot_path(auto,chosen_slot)):
@@ -2017,7 +2050,7 @@ func populate_premium_showroom(model: Simulation) -> void:
 			model.buy(keys[i])
 
 func update_campaign_unlock() -> void:
-	if sim.scenario_state!="won":
+	if sim.scenario_state!="won" or demo_mode or qa_mode:
 		return
 	var index: int = ScenarioCatalog.CAMPAIGN.find(sim.scenario_id)
 	var dirty := false
@@ -2702,4 +2735,56 @@ func capture_benchmark() -> void:
 	report.store_string(JSON.stringify(rows,"  "))
 	report.close()
 	print("BENCHMARK "+JSON.stringify(rows))
+	get_tree().quit(0)
+
+func refresh_local_achievements() -> void:
+	if not is_instance_valid(achievement_summary):
+		return
+	if demo_mode:
+		achievement_summary.hide()
+		return
+	var updated: Array[String]=LaunchProfile.merge_ids(local_achievements,LaunchProfile.earned(sim))
+	if updated!=local_achievements:
+		local_achievements=updated
+		write_settings()
+	achievement_summary.text=t("Local achievements: %d/%d") % [local_achievements.size(),LaunchProfile.ids().size()]
+
+func store_shot(name: String, panel: String, outside: bool = false) -> bool:
+	open_sidebar(panel)
+	map_view.exterior=outside
+	map_view.cancel_selection()
+	map_view.reset_camera()
+	refresh()
+	await get_tree().create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	var img:=get_viewport().get_texture().get_image()
+	if not hud_fits() or img==null or img.is_empty() or img.get_size()!=Vector2i(1920,1080):
+		push_error("Store capture must be actual 1920x1080 gameplay: "+name)
+		return false
+	return img.save_png("res://build/store-screenshots/"+name+".png")==OK
+
+func capture_store() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/store-screenshots"))
+	for id in ["c1","c3","c4","c5","c6"]:
+		if not reset_playthrough(id):
+			get_tree().quit(1)
+			return
+		if not PlaythroughRoutes.prepare(sim,id):
+			get_tree().quit(1)
+			return
+		var item: Dictionary=ScenarioCatalog.find(id)
+		while sim.scenario_state=="active" and sim.day<int(item.days):
+			if not PlaythroughRoutes.respond_day(sim,id):
+				get_tree().quit(1)
+				return
+			sim.tick()
+			if id in ["c3","c4"] and sim.incident!="None":
+				break
+		var panel: String="SOC" if id=="c4" else ("Enterprise" if id in ["c5","c6"] else "Overview")
+		if not await store_shot(id,panel):
+			get_tree().quit(1)
+			return
+		if id=="c6" and not await store_shot("c6-campus","Overview",true):
+			get_tree().quit(1)
+			return
 	get_tree().quit(0)
