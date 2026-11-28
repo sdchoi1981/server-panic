@@ -169,7 +169,7 @@ const SCENARIOS = [
 	{
 		"id": "sla",
 		"mode": "Challenge",
-		"title": "Five nines sprint",
+		"title": "High availability sprint",
 		"brief": "Keep clients happy under a time limit.",
 		"cash": 21000,
 		"grid": 7,

@@ -1106,11 +1106,12 @@ func update_scenario() -> void:
 		scenario_state = "failed"
 		log_event("Scenario failed.")
 
-func scenario_progress() -> String:
+func scenario_progress(locale: String = "en") -> String:
+	var language = preload("res://src/localization.gd")
 	match scenario_id:
-		"c1","budget": return "%d/2 · %d RPS · %.1f%%" % [contracts.size(),roundi(network_capacity()),uptime]
-		"c2","sla","c6": return "%d clients · %d RPS · %d stable days" % [contracts.size(),roundi(network_capacity()),stable_days]
-		"c3","power","ddos": return "%d/2 successful incident days" % scenario_event_days_ok
-		"c4","ransom": return "%d infected · %d isolated · %.1f%%" % [infected.size(),isolated.size(),uptime]
-		"c5": return "Compute L%d · Cooling L%d · %d RPS" % [int(tech.compute),int(tech.cooling),roundi(network_capacity())]
+		"c1","budget": return language.phrase("%d/2 · %d RPS · %.1f%%",locale) % [contracts.size(),roundi(network_capacity()),uptime]
+		"c2","sla","c6": return language.phrase("%d clients · %d RPS · %d stable days",locale) % [contracts.size(),roundi(network_capacity()),stable_days]
+		"c3","power","ddos": return language.phrase("%d/2 successful incident days",locale) % scenario_event_days_ok
+		"c4","ransom": return language.phrase("%d infected · %d isolated · %.1f%%",locale) % [infected.size(),isolated.size(),uptime]
+		"c5": return language.phrase("Compute L%d · Cooling L%d · %d RPS",locale) % [int(tech.compute),int(tech.cooling),roundi(network_capacity())]
 	return ""

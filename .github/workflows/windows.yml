@@ -111,6 +111,12 @@ jobs:
           test -s build/DataCenterTycoon-ArtNight.png
           test -s build/DataCenterTycoon-ArtExterior.png
           test -s build/DataCenterTycoon-ArtOverview.png
+          for scenario in scenario-menu scenario-play; do
+            timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-$scenario 2>&1 | tee /tmp/$scenario.log
+            if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/$scenario.log; then exit 1; fi
+          done
+          test -s build/DataCenterTycoon-ScenarioMenu.png
+          test -s build/DataCenterTycoon-ScenarioPlay.png
       - name: Package release notes and checksum
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release && github.ref == 'refs/heads/main' }}
         run: |

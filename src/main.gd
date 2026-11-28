@@ -419,7 +419,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -478,8 +478,12 @@ func advance() -> void:
 	if sim.cash < 0 or sim.scenario_state=="failed":
 		return
 	var previous_incident: String = sim.incident
+	var prior_scenario_state: String = sim.scenario_state
 	sim.tick()
 	update_campaign_unlock()
+	if sim.scenario_state!=prior_scenario_state:
+		running = false
+		open_sidebar("Goals")
 	sim.update_tutorial()
 	if autosave and sim.day%3==0:
 		if not SaveService.write_save(slot_path(true),sim.snapshot()):
@@ -637,9 +641,18 @@ func refresh() -> void:
 	map_view.queue_redraw()
 
 func capture_preview() -> void:
-	var title_capture := OS.get_cmdline_user_args().has("--capture-title")
+	var scenario_menu_capture := OS.get_cmdline_user_args().has("--capture-scenario-menu")
+	var scenario_play_capture := OS.get_cmdline_user_args().has("--capture-scenario-play")
+	var title_capture := OS.get_cmdline_user_args().has("--capture-title") or scenario_menu_capture
 	if title_capture:
 		show_title()
+	if scenario_menu_capture:
+		show_scenarios()
+	if scenario_play_capture:
+		sim.start_scenario("power")
+		sim.tick()
+		open_sidebar("Goals")
+		refresh()
 	var ransomware := OS.get_cmdline_user_args().has("--capture-ransomware")
 	var showcase := OS.get_cmdline_user_args().has("--capture-showcase") or ransomware
 	var team_capture := OS.get_cmdline_user_args().has("--capture-team")
@@ -848,6 +861,10 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-ArtExterior.png"
 	elif art_overview:
 		filename = "DataCenterTycoon-ArtOverview.png"
+	if scenario_menu_capture:
+		filename = "DataCenterTycoon-ScenarioMenu.png"
+	elif scenario_play_capture:
+		filename = "DataCenterTycoon-ScenarioPlay.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -928,7 +945,7 @@ func show_title() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(sub)
 	menu.add_child(action("Continue current company", close_title))
-	var start_button := action("New company", func(): new_game(); close_title())
+	var start_button := action("Sandbox / new company", func(): new_game(); close_title())
 	start_button.add_theme_color_override("font_color",Color("#ffdb83"))
 	start_button.custom_minimum_size.y = 44
 	start_button.add_theme_stylebox_override("normal",premium_frame(Color("#426d60"),Color("#f0ce82"),true))
@@ -1314,9 +1331,9 @@ func refresh_goals() -> void:
 	scenario_label.visible = not item.is_empty()
 	scenario_next.visible = not item.is_empty() and sim.scenario_state!="active"
 	if not item.is_empty():
-		var progress: String = sim.scenario_progress()
+		var progress: String = sim.scenario_progress(locale)
 		var state_text := t("Scenario complete!" if sim.scenario_state=="won" else ("Scenario failed." if sim.scenario_state=="failed" else "In progress"))
-		var limit_text := t("Day %d / %d") % [sim.day,int(item.days)] if int(item.days)>0 else t("No deadline")
+		var limit_text: String = t("Day %d / %d") % [sim.day,int(item.days)] if int(item.days)>0 else t("No deadline")
 		scenario_label.text = "%s\n%s · %s\n%s\n%s" % [t(str(item.title)),state_text,limit_text,t(str(item.goal)),progress]
 		scenario_label.add_theme_color_override("font_color",GREEN if sim.scenario_state=="won" else (RED if sim.scenario_state=="failed" else INK))
 	var done: bool = sim.tutorial_step>=Simulation.TUTORIAL.size()
@@ -1326,6 +1343,9 @@ func refresh_goals() -> void:
 	tutorial_button.disabled = done and not sim.tutorial_skipped
 	tutorial_banner.visible = not done and not sim.tutorial_skipped
 	tutorial_banner.text = t("Tutorial") + "  " + message
+	if not item.is_empty():
+		tutorial_banner.visible = true
+		tutorial_banner.text = t(str(item.title)) + "  ·  " + t("Scenario complete!" if sim.scenario_state=="won" else ("Scenario failed." if sim.scenario_state=="failed" else "In progress"))
 	for index in mission_buttons:
 		var button: Button = mission_buttons[index]
 		var claimed: bool = index in sim.claimed_missions
@@ -1820,7 +1840,6 @@ func show_scenarios() -> void:
 	dialog.title = t("Campaign and scenarios")
 	dialog.ok_button_text = t("Start scenario")
 	dialog.cancel_button_text = t("Cancel")
-	dialog.initial_position = Window.WINDOW_INITIAL_POSITION_CENTER_MAIN_WINDOW_SCREEN
 	dialog.min_size = Vector2i(520,340)
 	title_layer.add_child(dialog)
 	var content := VBoxContainer.new()

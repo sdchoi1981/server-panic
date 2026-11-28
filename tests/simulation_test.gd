@@ -18,6 +18,9 @@ func _initialize() -> void:
 	outage.tick()
 	if not check(outage.scenario_event_started and outage.incident=="Power outage","Scripted blackout starts on day 2"):
 		return
+	var outage_copy = Simulation.new()
+	if not check(outage_copy.restore(outage.snapshot()) and outage_copy.scenario_event_started and outage_copy.incident_days==outage.incident_days,"Scenario incident persists across save"):
+		return
 	var campaign = Simulation.new()
 	campaign.start_scenario("c1")
 	campaign.day = 3
