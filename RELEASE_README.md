@@ -1,4 +1,4 @@
-# Data Center Tycoon — 1.0 RC4 / City Campus
+# Data Center Tycoon — 1.0 RC5 / Pixel Edition
 
 Windows x64 release candidate, built using Godot 4.3. Extract the entire ZIP before launching DataCenterTycoon.exe. Verify SHA256SUMS.txt if desired. No installer required.
 
@@ -6,7 +6,7 @@ Windows x64 release candidate, built using Godot 4.3. Extract the entire ZIP bef
 - Start a new company with Relaxed, Standard or Expert difficulty. Select a save slot in the menu.
 - Advance days, purchase equipment, connect network devices, sign clients and manage power/cooling.
 - Hire staff, build rectangular rooms or designate open floor zones, research upgrades, respond to simulated security incidents.
-- Click an installed device with no active build tool to open the Device panel. Sell requires confirmation and returns 60% of purchase price; infected devices cannot be sold. Switch Exterior/Interior and Auto light/Daylight/Night in the view toolbar. Exterior view is inspection-only. Use Turn to switch the visible front face of installed equipment without changing network connections. Use Rooms to select two opposite corners, minimum 2x2; toggle walls or demolish a room. Use Stats for daily operating charts (7/30/90 days). Complete missions and the Cloud Champion objective. You can keep playing after victory.
+- Click an installed device with no active build tool to open the Device panel. Sell requires confirmation and returns 60% of purchase price; infected devices cannot be sold. Switch Exterior/Interior and Auto light/Daylight/Night in the view toolbar. Exterior view is inspection-only. Use the equipment shop collapse button to enlarge the map. RC5 uses native pixel artwork, nearest-neighbor filtering, and a 2:1 isometric grid; prior saves retain their equipment and rooms. Use Turn to switch the visible front face of installed equipment without changing network connections. Use Rooms to select two opposite corners, minimum 2x2; toggle walls or demolish a room. Use Stats for daily operating charts (7/30/90 days). Complete missions and the Cloud Champion objective. You can keep playing after victory.
 - Mouse wheel zoom; middle drag pan; right-click cancel. Settings offers window sizes, fullscreen and separate music, effects and fan ambience volume sliders.
 - Three independent save slots, with separate autosaves and previous-save backups. Slot 1 preserves old files. Do not delete original saves before testing migration.
 - English, Korean, Japanese and Simplified Chinese interface; system fonts required. Some strings may fall back to English.
@@ -20,3 +20,6 @@ Windows x64 release candidate, built using Godot 4.3. Extract the entire ZIP bef
 
 ## Package
 Executable, screenshots, asset notices, README and executable SHA-256 checksum. This is a test release candidate, not a final commercial build.
+
+## Pixel Edition art
+Regenerate original art using `node tools/generate_pixel_assets.js` from the repository root. The concept images are not playable screenshots; the actual game is rendered from separate assets and simulation state. No gameplay model or save schema changes. The 20 actual capture scenarios include expanded campus and night exterior views. CI and manual playtest are release gates.
