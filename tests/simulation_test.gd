@@ -417,8 +417,8 @@ func _initialize() -> void:
 	var art_ok := true
 	for key in Simulation.EQUIPMENT:
 		var texture: AtlasTexture = pixel_map_script.equipment_art(key)
-		art_ok = art_ok and texture.atlas.get_size()==Vector2(320,256) and texture.region.size==Vector2(64,64) and Rect2(Vector2.ZERO,texture.atlas.get_size()).encloses(texture.region)
-	if not check(art_ok and preload("res://assets/art/pixel_workers.svg").get_size()==Vector2(144,384) and preload("res://assets/art/pixel_furniture.svg").get_size()==Vector2(192,128) and preload("res://assets/art/pixel_tiles.svg").get_size()==Vector2(256,32) and preload("res://assets/art/pixel_city.svg").get_size()==Vector2(384,320) and preload("res://assets/art/pixel_architecture.svg").get_size()==Vector2(256,48),"Native pixel atlas dimensions and complete equipment mapping"):
+		art_ok = art_ok and texture.atlas.get_size()==Vector2(640,512) and texture.region.size==Vector2(128,128) and Rect2(Vector2.ZERO,texture.atlas.get_size()).encloses(texture.region)
+	if not check(art_ok and preload("res://assets/art/premium_workers.svg").get_size()==Vector2(192,576) and preload("res://assets/art/premium_furniture.svg").get_size()==Vector2(384,256) and preload("res://assets/art/premium_tiles.svg").get_size()==Vector2(512,64) and preload("res://assets/art/premium_city.svg").get_size()==Vector2(640,640) and preload("res://assets/art/premium_architecture.svg").get_size()==Vector2(512,96) and preload("res://assets/art/premium_glow.svg").get_size()==Vector2(128,128),"Premium pixel atlas dimensions and complete equipment mapping"):
 		return
 	var sound = CozyAudio.new()
 	var hum: AudioStreamWAV = sound.make_ambience()
