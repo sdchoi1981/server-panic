@@ -1,4 +1,4 @@
-# Data Center Tycoon — 1.0 RC6 / Premium Pixel Edition
+# Data Center Tycoon — 1.0 RC28 / Launch Candidate
 
 Windows x64 release candidate, built using Godot 4.3. Extract the entire ZIP before launching DataCenterTycoon.exe. Verify SHA256SUMS.txt if desired. No installer required.
 
@@ -62,3 +62,6 @@ The isolated RC7 diorama remains. A narrower icon-first construction rail, compa
 ## RC12 World Art Edition — raster pass
 - Original generated 16-cell transparent PNG atlas (512×512 runtime): nine remaining devices, glass facade, roof HVAC, entrance, sofa, plant, workstation and sleeping mascot. Existing eight RC11 raster devices and SOC live displays are preserved.
 - New atlas used by construction and shop equipment rendering, rooftop, exterior, selected office/break-room furniture and mascot. Existing directional staff SVG, floors, walls, UI skin and lighting remain the Steam Premium baseline for now. Simulation, save and navigation unchanged. CI and visual review pending.
+
+## RC28 status
+Development only. RC28 local achievements and demo mode are not Steam integration. Do not publish or package until the owner approves release gates in STEAM_LAUNCH.md. Historic sections above describe prior iterations, not current release readiness.
