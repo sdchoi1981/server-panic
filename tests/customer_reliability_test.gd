@@ -14,7 +14,7 @@ func _initialize() -> void:
 	m.strategy.enable_customer_growth(m)
 	m.customer_market.activate(m)
 	m.market_economy.activate(m)
-	if not check(Routes.build_to(m,{"server":2,"database":2,"network":2,"cooler":2,"generator":1}) and m.customer_market.bid(m,0) and m.customer_market.leases.size()==1,"prepare real customer"):
+	if not check(Routes.build_to(m,{"server":2,"database":2,"network":2,"cooler":2,"ups":1}) and m.customer_market.bid(m,0) and m.customer_market.leases.size()==1,"prepare real customer"):
 		return
 	var market=m.customer_market
 	var lease: Dictionary=market.leases[0]
@@ -29,6 +29,9 @@ func _initialize() -> void:
 	market.standby=true
 	m.tick()
 	unprotected.tick()
+	# UPS alone provides 2.5 kW, versus 8.5 kW with standby; unlike a
+	# generator-backed fixture this cannot saturate uptime in both arms.
+	print("RC40 standby comparison "+JSON.stringify({"protected_uptime":m.uptime,"unprotected_uptime":unprotected.uptime,"protected_supply":m.power_supply(),"unprotected_supply":unprotected.power_supply(),"protected_expenses":m.history.back().expenses,"unprotected_expenses":unprotected.history.back().expenses,"standby_cost":market.standby_cost}))
 	if not check(market.standby_cost==540 and m.uptime>unprotected.uptime and m.uptime>=95.0 and unprotected.uptime<95.0 and m.history.back().expenses==unprotected.history.back().expenses+540-roundi(float(lease.fee)*0.40),"real paid standby improves outage performance"):
 		return
 	# Controlled SLA fixture: a credit resets the streak, not the missed-day record.
