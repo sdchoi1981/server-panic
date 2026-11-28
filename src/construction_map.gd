@@ -10,10 +10,14 @@ var zoom: float = 1.0
 var pan := Vector2.ZERO
 var selected: String = ""
 var moving := false
+var wiring := false
+var heat_view := false
 var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
 var message: String = "Select equipment, then click an empty tile."
 const ART = preload("res://assets/art/equipment.svg")
+const EXTRA_ART = preload("res://assets/art/infrastructure.svg")
+const EXTRA_KEYS = ["router","switch","balancer","ups","generator","cooler"]
 const ART_KEYS = ["server", "database", "cache", "network", "firewall", "ddos", "backup", "security"]
 var floating_effects: Array = []
 const COLORS = {"server": Color("#4ca7d8"), "database": Color("#a48ee3"), "network": Color("#4ad9bc"), "cache": Color("#e9bd73"), "firewall": Color("#ff8b79"), "ddos": Color("#ee687c"), "backup": Color("#8bb5d1"), "security": Color("#85cf93")}
@@ -40,9 +44,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 static func equipment_art(key: String) -> AtlasTexture:
-	var idx: int = maxi(0, ART_KEYS.find(key))
+	var idx: int = EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key))
 	var texture := AtlasTexture.new()
-	texture.atlas = ART
+	texture.atlas = EXTRA_ART if key in EXTRA_KEYS else ART
 	texture.region = Rect2((idx % 4) * 128, floori(idx / 4.0) * 128, 128, 128)
 	return texture
 
@@ -60,6 +64,7 @@ func reset_camera() -> void:
 
 func select_build(key: String) -> void:
 	selected = key
+	wiring = false
 	moving = false
 	source = Vector2i(-1, -1)
 	message = "Place " + str(model.EQUIPMENT[key].name) + " on a free tile."
@@ -67,13 +72,23 @@ func select_build(key: String) -> void:
 
 func select_move() -> void:
 	selected = ""
+	wiring = false
 	moving = true
 	source = Vector2i(-1, -1)
 	message = "Click equipment, then an empty tile to relocate it."
 	changed.emit()
 
+func select_wire() -> void:
+	selected = ""
+	moving = false
+	wiring = true
+	source = Vector2i(-1,-1)
+	message = "Cable mode: click two network devices. Click an existing pair to remove."
+	changed.emit()
+
 func cancel_selection() -> void:
 	selected = ""
+	wiring = false
 	moving = false
 	source = Vector2i(-1, -1)
 	message = "Select equipment, then click an empty tile."
@@ -117,7 +132,18 @@ func _gui_input(event: InputEvent) -> void:
 			var cell := cell_at(event.position)
 			if model.valid_cell(cell):
 				var occupied: bool = model.layout.has(model.cell_id(cell))
-				if moving:
+				if wiring:
+					if model.is_network_device(model.cell_id(cell)):
+						if not model.valid_cell(source):
+							source = cell
+							message = "Choose the second device."
+						elif source != cell:
+							if model.toggle_link(source,cell):
+								message = "Cable updated. Select another pair."
+							source = Vector2i(-1,-1)
+					else:
+						message = "Select a network device, not an empty tile or utility."
+				elif moving:
 					if occupied:
 						source = cell
 						message = "Choose the destination tile."
@@ -159,6 +185,9 @@ func _draw() -> void:
 			var points := tile_points(i,j)
 			var color := Color("#fff9eb") if (i+j)%2 == 0 else Color("#e6edf0")
 			draw_colored_polygon(points, color)
+			if heat_view:
+				var heat: float = clampf((model.temperature()-24.0)/16.0,0.0,1.0)
+				draw_colored_polygon(points,Color(0.98,0.36,0.20,heat*0.55) if heat>0.0 else Color("#64dcce35"))
 			var outline := points.duplicate()
 			outline.append(points[0])
 			draw_polyline(outline, Color("#bdced1"), 1.0, true)
@@ -167,31 +196,30 @@ func _draw() -> void:
 			var cell := Vector2i(i,j)
 			if cell == hover or cell == source:
 				var available: bool = not model.layout.has(model.cell_id(cell))
-				var tint := Color("#52e5af55") if available or moving else Color("#ff687c55")
+				var tint := Color("#52e5af55") if available or moving or wiring else Color("#ff687c55")
 				draw_colored_polygon(points, tint)
 				draw_polyline(outline, Color("#73d8c3"), 2.0, true)
-	# Traffic preview connects installed uplinks to compute equipment.
-	var uplinks: Array[Vector2] = []
-	var computes: Array[Vector2] = []
-	for id in model.layout:
-		var parts := str(id).split(",")
-		var p := project_cell(float(parts[0])+0.5,float(parts[1])+0.5)
-		if model.layout[id] == "network":
-			uplinks.append(p)
-		elif model.layout[id] == "server":
-			computes.append(p)
-	if not uplinks.is_empty():
-		for p in computes:
-			var a: Vector2 = uplinks[0]
-			var mid := Vector2(a.x, p.y)
-			var route := PackedVector2Array([a,mid,p])
-			draw_polyline(route, Color("#ffffff"), 5.0, true)
-			draw_polyline(route, Color("#54bac4"), 2.5, true)
-			var t := fposmod(phase*0.7,1.0)
-			var packet := a.lerp(mid,t*2.0) if t < 0.5 else mid.lerp(p,(t-0.5)*2.0)
-			var packet_color := Color("#ef687e") if model.incident == "DDoS" else Color("#12c3bb")
-			draw_circle(packet, 6.0, Color("#ffffffb0"))
-			draw_circle(packet, 3.5, packet_color)
+	var active: Dictionary = model.active_network()
+	for edge in model.links:
+		var from_cell: Vector2i = model.parse_cell(edge[0])
+		var to_cell: Vector2i = model.parse_cell(edge[1])
+		var start := project_cell(from_cell.x+0.5,from_cell.y+0.5)
+		var finish := project_cell(to_cell.x+0.5,to_cell.y+0.5)
+		var mid := project_cell(to_cell.x+0.5,from_cell.y+0.5)
+		var route := PackedVector2Array([start,mid,finish])
+		var live: bool = active.has(edge[0]) and active.has(edge[1]) and model.power_factor()>0.0
+		var cable_color := Color("#2da9b1") if live else Color("#94a5ae")
+		draw_polyline(route,Color("#ffffff"),5.0,true)
+		draw_polyline(route,cable_color,2.5,true)
+		if live:
+			var t := fposmod(phase*0.7+float(from_cell.x)*0.1,1.0)
+			var packet := start.lerp(mid,t*2.0) if t<0.5 else mid.lerp(finish,(t-0.5)*2.0)
+			draw_circle(packet,5.0,Color("#ffffffb0"))
+			draw_circle(packet,3.0,Color("#ef687e") if model.incident=="DDoS" else Color("#12c3bb"))
+	if wiring and model.valid_cell(source) and model.valid_cell(hover):
+		var start := project_cell(source.x+0.5,source.y+0.5)
+		var finish := project_cell(hover.x+0.5,hover.y+0.5)
+		draw_dashed_line(start,finish,Color("#eb9a31"),3.0,6.0,true)
 	update_staff_routes(n)
 	for depth in range(n*2-1):
 		for x in range(n):
@@ -201,6 +229,10 @@ func _draw() -> void:
 			var id: String = model.cell_id(Vector2i(x,y))
 			if model.layout.has(id):
 				draw_rack(project_cell(x+0.5,y+0.5), str(model.layout[id]), tile, x+y)
+				if model.is_network_device(id) and not active.has(id):
+					var p := project_cell(x+0.5,y+0.5)
+					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),5.5,Color("#f7bd54"))
+					draw_circle(p+Vector2(tile.x*0.52,-tile.y*0.45),2.5,Color("#875724"))
 		for route_index in range(staff_routes.size()):
 			var route: Array = staff_routes[route_index]
 			var t: float = fposmod(phase * 0.35 + route_index * 1.7, float(route.size() * 2 - 2)) if route.size() > 1 else 0.0
@@ -236,13 +268,15 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 		return
 	var side := tile.x*1.95
 	var target := Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side)
-	var idx: int = maxi(0, ART_KEYS.find(key))
+	var idx: int = EXTRA_KEYS.find(key) if key in EXTRA_KEYS else maxi(0, ART_KEYS.find(key))
 	var region := Rect2((idx % 4)*128,floori(idx/4.0)*128,128,128)
-	draw_texture_rect_region(ART,target,region)
+	draw_texture_rect_region(EXTRA_ART if key in EXTRA_KEYS else ART,target,region)
 	if key == "server" and fposmod(phase+index*0.17,1.0)<0.65:
 		var led := target.position+Vector2(side*35.0/128.0,side*52.0/128.0)
 		draw_circle(led,maxf(1.6,side*0.022),Color("#ff7581") if model.uptime<85.0 else Color("#b9ffe5"))
 	var alert: bool = (model.incident == "DDoS" and key == "network") or (model.incident in ["Ransomware","Data breach"] and key == "database") or (model.uptime < 85.0 and key == "server")
+	if (model.power_factor()<0.99 or model.thermal_factor()<0.99) and key in ["server","database"]:
+		alert = true
 	if alert:
 		draw_warning(p-Vector2(0,side*0.84),tile.x)
 

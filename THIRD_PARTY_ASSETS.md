@@ -23,3 +23,6 @@ Original procedural room walls, windows, plants, miniature equipment, chibi staf
 
 ## v0.5 living facility
 Original procedural door, wall cooler, monitor, lights, desk and sleeping cat decorations are drawn outside or along the build grid. They are decorative, not functional cooling or management equipment. The music loop and four game sound effects are original synthesized PCM generated in `src/cozy_audio.gd`, without samples or third-party compositions. Existing Lucide notices remain included. No paid assets, third-party font or external 3D model is introduced in this iteration.
+
+## v0.6 infrastructure
+The six original SVG illustrations in assets/art/infrastructure.svg depict router, switch, load balancer, UPS, generator and cooler. No purchased or additional external assets. Use CABLE to select two network devices, and repeat the same pair to remove a link. MOVE preserves attached cables. The HEAT view displays the facility-wide thermal state, not individual rack temperatures. Core / Security / Utilities tabs organize the build shop. Legacy saves are automatically wired on first load. Router, switch and load balancer currently act as forwarding nodes; detailed per-port limits and load-balancing algorithms are future work. UPS contributes a simplified outage power budget, not a battery discharge simulation.

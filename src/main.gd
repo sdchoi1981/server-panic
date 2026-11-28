@@ -33,6 +33,9 @@ var hud: VBoxContainer
 var log_panel: Control
 var music_button: Button
 var effects_button: Button
+var utility_status: Label
+var shop_category: String = "Core"
+const SHOP_GROUPS = {"Core":["server","database","cache","network","router","switch","balancer"],"Security":["firewall","ddos","backup","security"],"Utilities":["ups","generator","cooler"]}
 
 func _ready() -> void:
 	var theme_data := Theme.new()
@@ -100,11 +103,12 @@ func _ready() -> void:
 	room_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tools.add_child(room_title)
 	tools.add_child(action("MOVE", func(): map_view.select_move()))
+	tools.add_child(action("CABLE", func(): map_view.select_wire()))
+	tools.add_child(action("HEAT", func(): map_view.heat_view = not map_view.heat_view))
 	expand_button = action("EXPAND $3500", expand_room)
 	tools.add_child(expand_button)
 	tools.add_child(action("RESET VIEW", func(): map_view.reset_camera()))
-	tools.add_child(action("ZOOM +", func(): map_view.zoom = minf(2.5, map_view.zoom * 1.15)))
-	tools.add_child(action("ZOOM -", func(): map_view.zoom = maxf(0.65, map_view.zoom / 1.15)))
+	
 	map_view = ConstructionMap.new()
 	map_view.changed.connect(refresh)
 	map_view.built.connect(func(): audio.play_effect("build"))
@@ -123,6 +127,9 @@ func _ready() -> void:
 	status = label("", 15, INK)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(status)
+	utility_status = label("", 14, INK)
+	utility_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	middle.add_child(utility_status)
 	var side_scroll := ScrollContainer.new()
 	side_scroll.custom_minimum_size.x = 275
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -150,7 +157,14 @@ func _ready() -> void:
 	mascot_tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	advice.add_child(mascot_tip)
 	var build_panel := panel_box(root)
-	build_panel.add_child(label("Build shop   •   Pick a device, then click a tile", 17, BLUE))
+	var shop_header := HBoxContainer.new()
+	build_panel.add_child(shop_header)
+	var shop_title := label("Build shop", 17, BLUE)
+	shop_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_header.add_child(shop_title)
+	for category in SHOP_GROUPS:
+		var name_key: String = category
+		shop_header.add_child(action(name_key,func(): select_shop(name_key)))
 	var shop := HBoxContainer.new()
 	shop.add_theme_constant_override("separation", 7)
 	build_panel.add_child(shop)
@@ -166,9 +180,10 @@ func _ready() -> void:
 		btn.expand_icon = true
 		btn.add_theme_constant_override("icon_max_width", 44)
 		btn.add_theme_font_size_override("font_size", 13)
-		btn.tooltip_text = "%s  /  Daily upkeep: $%d" % [item.name, item.upkeep]
+		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
 		shop.add_child(btn)
 		buy_buttons[k] = btn
+		btn.visible = k in SHOP_GROUPS[shop_category]
 	var bottom := panel_box(root)
 	log_panel = bottom.get_parent() as Control
 	bottom.add_child(label("Company news  •  Operations log", 16, BLUE))
@@ -269,6 +284,12 @@ func toggle_speed() -> void:
 	sim.log_event("Simulation speed: %dx." % int(speed))
 	refresh()
 
+func select_shop(category: String) -> void:
+	shop_category = category
+	map_view.cancel_selection()
+	for key in buy_buttons:
+		buy_buttons[key].visible = key in SHOP_GROUPS[category]
+
 func purchase(key: String) -> void:
 	map_view.select_build(key)
 
@@ -330,12 +351,12 @@ func refresh() -> void:
 	stats["AVAILABILITY"].add_theme_color_override("font_color", GREEN if sim.uptime >= 98 else RED)
 	pause_button.text = "PAUSE" if running else "START"
 	speed_button.text = "%dx SPEED" % int(speed)
-	mascot_tip.text = "Uh-oh! Check the affected equipment." if sim.incident != "None" else ("Great work! Your clients are happy." if sim.uptime >= 98.0 else "Let’s add more capacity!")
+	mascot_tip.text = "Check power and cooling!" if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else ("Connect devices with CABLE." if sim.network_capacity() <= 0.0 else ("Uh-oh! Check the affected equipment." if sim.incident != "None" else ("Great work! Your clients are happy." if sim.uptime >= 98.0 else "Let’s add more capacity!")))
 	pause_button.disabled = sim.cash < 0
 	for key in buy_buttons:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var btn: Button = buy_buttons[key]
-		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer"}
+		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer","router":"Router","switch":"Switch","balancer":"Balancer","ups":"UPS","generator":"Generator","cooler":"Cooler"}
 		btn.text = "%s ×%d\n$%d" % [short_names[key], sim.equipment[key], item.cost]
 		btn.disabled = not sim.can_buy(key) or not sim.valid_cell(sim.first_free())
 		btn.modulate = Color("#a5f5cc") if map_view.selected == key else Color.WHITE
@@ -346,6 +367,8 @@ func refresh() -> void:
 		btn.text = "%s  %s\n%d RPS  /  $%d daily" % [contract.name, "[ACTIVE]" if active else ("[REP %d]" % contract.rep if sim.reputation < contract.rep else "[SIGN]"), contract.demand, contract.income]
 		btn.disabled = i == 0 or (not active and sim.reputation < float(contract.rep))
 		btn.modulate = Color("#bcf5d5") if active else Color.WHITE
+	utility_status.text = "Power %.1f / %.1f kW  |  Cooling %.1f / %.1f kW  |  %.1f °C  |  %d cables" % [sim.power_draw()/1000.0,sim.power_supply()/1000.0,sim.heat_output()/1000.0,sim.cooling_supply()/1000.0,sim.temperature(),sim.links.size()]
+	utility_status.add_theme_color_override("font_color", RED if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else GREEN)
 	load_bar.value = minf(100.0, sim.traffic / maxf(1.0, sim.capacity()) * 100.0)
 	status.text = "Capacity %d RPS  |  Upkeep $%d/day  |  Incident: %s" % [roundi(sim.capacity()), sim.upkeep(), sim.incident]
 	if sim.cash < 0:
@@ -366,7 +389,12 @@ func capture_preview() -> void:
 		sim.buy_at("server", Vector2i(1,2))
 		sim.buy_at("firewall", Vector2i(0,2))
 		sim.buy_at("cache", Vector2i(3,1))
-		sim.buy_at("backup", Vector2i(3,3))
+		sim.buy_at("cooler", Vector2i(3,3))
+		sim.buy_at("switch", Vector2i(2,2))
+		sim.connect_at(Vector2i(2,0),Vector2i(2,2))
+		sim.connect_at(Vector2i(2,2),Vector2i(1,2))
+		sim.connect_at(Vector2i(2,2),Vector2i(0,2))
+		sim.connect_at(Vector2i(2,2),Vector2i(3,1))
 		sim.sign_contract(1)
 		sim.incident = "DDoS"
 		sim.incident_days = 2
@@ -436,7 +464,7 @@ func show_title() -> void:
 	toggles.add_child(effects_button)
 	refresh_audio_buttons()
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v0.5  /  Living Facility", 12, MUTED)
+	var version := label("v0.6  /  Infrastructure", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 

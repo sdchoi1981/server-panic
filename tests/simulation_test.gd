@@ -18,6 +18,8 @@ func _initialize() -> void:
 	var protected = Simulation.new()
 	protected.buy("ddos")
 	protected.buy("ddos")
+	protected.connect_at(Vector2i(2,0),Vector2i(3,0))
+	protected.connect_at(Vector2i(2,0),Vector2i(4,0))
 	for model in [exposed, protected]:
 		model.rng.seed = 77
 		model.incident = "DDoS"
@@ -49,6 +51,53 @@ func _initialize() -> void:
 	legacy.erase("layout")
 	legacy.erase("grid_size")
 	if not check(restored.restore(legacy) and restored.layout.size() == builder.layout.size(), "Legacy save migration"):
+		return
+	var infra = Simulation.new()
+	if not check(infra.links.size() == 2 and infra.network_capacity() == 850.0, "Starter topology is connected"):
+		return
+	infra.toggle_link(Vector2i(2,0),Vector2i(0,0))
+	if not check(infra.capacity() == 0.0, "Disconnect stops service"):
+		return
+	if not check(infra.connect_at(Vector2i(2,0),Vector2i(0,0)) and not infra.connect_at(Vector2i(0,0),Vector2i(2,0)), "Connect and reject duplicate"):
+		return
+	infra.move_at(Vector2i(0,0),Vector2i(4,4))
+	if not check(infra.link_index("2,0","4,4") >= 0 and infra.network_capacity() == 850.0, "Move retains cable"):
+		return
+	infra.cash = 100000
+	infra.buy_at("server",Vector2i(0,0))
+	if not check(infra.network_capacity() == 850.0, "Unwired equipment adds no throughput"):
+		return
+	infra.buy_at("database",Vector2i(0,1))
+	infra.buy_at("network",Vector2i(1,1))
+	infra.connect_at(Vector2i(2,0),Vector2i(0,0))
+	infra.connect_at(Vector2i(2,0),Vector2i(0,1))
+	infra.connect_at(Vector2i(2,0),Vector2i(1,1))
+	infra.buy_at("server",Vector2i(2,2))
+	if not check(infra.power_factor() < 1.0 and infra.temperature() > 27.0, "Power and heat bottlenecks"):
+		return
+	var before: float = infra.capacity()
+	infra.buy_at("generator",Vector2i(3,3))
+	infra.buy_at("cooler",Vector2i(3,4))
+	infra.buy_at("cooler",Vector2i(4,3))
+	if not check(infra.power_factor() == 1.0 and infra.temperature() == 24.0 and infra.capacity() > before, "Utilities restore capacity"):
+		return
+	infra.incident = "Power outage"
+	infra.incident_days = 2
+	var supply: float = infra.power_supply()
+	infra.buy_at("ups",Vector2i(4,2))
+	if not check(infra.power_supply() == supply + 2500.0, "UPS supplies outage power"):
+		return
+	if not check(not infra.connect_at(Vector2i(3,3),Vector2i(2,0)), "Utility cable rejected"):
+		return
+	var loaded = Simulation.new()
+	if not check(loaded.restore(infra.snapshot()) and loaded.links == infra.links and loaded.power_supply() == infra.power_supply(), "v3 persistence"):
+		return
+	var old: Dictionary = builder.snapshot()
+	old["version"] = 2
+	old.erase("links")
+	for key in ["router","switch","balancer","ups","generator","cooler"]:
+		old.equipment.erase(key)
+	if not check(loaded.restore(old) and loaded.network_capacity() > 0.0 and loaded.equipment.cooler == 0, "v2 save migration"):
 		return
 	var sound = CozyAudio.new()
 	var tune: AudioStreamWAV = sound.make_tune([440.0,660.0],0.1,true)
