@@ -1403,8 +1403,37 @@ func draw_world_district(n: int,tile: Vector2) -> void:
 		if tier>=2 and i%3==1:
 			var q := project_cell(float(i)+0.5,float(n)+0.55)
 			draw_line(q-Vector2(tile.x*0.25,0),q+Vector2(tile.x*0.25,0),accent,maxf(1.0,tile.x*0.045),true)
-	# Distinct color-coded campus paving and service apron.
+	# Architecture motifs are scenery, not additional equipment or spendable facilities.
 	var id: String = WorldExperience.profile_id(model.scenario_id)
+	var base_color := ground.lightened(0.12)
+	match id:
+		"c1":
+			for i in range(2):
+				master_prism(-0.83,0.45+float(i)*0.58,0.40,0.49,Vector2.ZERO,tile.x*0.20,accent,base_color,ground.darkened(0.15))
+		"c2":
+			for i in range(3):
+				master_prism(float(i)*0.72+0.15,-0.84,0.60,0.42,Vector2.ZERO,tile.x*(0.43+float(i)*0.15),accent.darkened(0.20),base_color,ground.darkened(0.20))
+		"c3":
+			for i in range(3):
+				var p := project_cell(-0.64,0.65+float(i)*0.75)
+				draw_line(p,p-Vector2(0,tile.x*0.64),accent.darkened(0.20),maxf(2.0,tile.x*0.08),true)
+				draw_arc(p-Vector2(0,tile.x*0.64),tile.x*0.13,0,TAU,16,accent,2.0,true)
+		"c4":
+			for i in range(n):
+				var a := project_cell(float(i),-0.86)
+				var b := project_cell(float(i)+0.8,-0.86)
+				var h := Vector2(0,-tile.x*0.22)
+				draw_line(a,a+h,accent,2.0,true)
+				draw_line(a+h,b+h,accent.darkened(0.10),1.5,true)
+		"c5":
+			for i in range(3):
+				var p := project_cell(float(i)+0.45,-0.66)
+				poly([p+Vector2(-tile.x*0.18,0),p+Vector2(0,-tile.y*0.20),p+Vector2(tile.x*0.18,-tile.x*0.25),p+Vector2(0,-tile.x*0.25+tile.y*0.20)],Color("#438f9a"))
+				draw_line(p+Vector2(-tile.x*0.18,0),p+Vector2(tile.x*0.18,-tile.x*0.25),accent,1.5,true)
+		"c6":
+			for i in range(3):
+				master_prism(float(i)*0.72+0.20,-0.84,0.56,0.42,Vector2.ZERO,tile.x*0.70,accent.darkened(0.35),base_color,ground.darkened(0.18))
+	# Distinct color-coded campus paving and service apron.
 	if id in ["c3","c5","c6"]:
 		for i in range(mini(n,4)):
 			var p := project_cell(float(n)+0.55,float(i)+0.5)
