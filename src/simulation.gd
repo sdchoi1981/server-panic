@@ -3,6 +3,9 @@ extends RefCounted
 const ScenarioCatalog = preload("res://src/scenario_catalog.gd")
 const Enterprise = preload("res://src/enterprise.gd")
 var enterprise = Enterprise.new()
+const BusinessDepth = preload("res://src/business_depth.gd")
+var business_depth = BusinessDepth.new()
+var campaign_medal: int = 0
 const Polish = preload("res://src/polish.gd")
 var polish = Polish.new()
 var scenario_id: String = ""
@@ -488,7 +491,7 @@ func demand() -> float:
 	var total := 0.0
 	for index in contracts:
 		total += float(CONTRACTS[index].demand)
-	return total
+	return total + business_depth.extra_demand()
 
 func upkeep() -> int:
 	var total := 110 + roundi(power_draw()/1000.0*6.0) + payroll()
@@ -917,11 +920,12 @@ func tick() -> void:
 	update_campaign_business()
 	update_scenario()
 	polish.tick(self)
+	business_depth.settle(self)
 	if cash < 0:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(), "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
+	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
 
 func restore(data: Dictionary) -> bool:
 	if not int(data.get("version",0)) in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
@@ -1108,6 +1112,9 @@ func restore(data: Dictionary) -> bool:
 	enterprise.restore(data.get("enterprise",{}))
 	polish=Polish.new()
 	polish.restore(data.get("polish",{}))
+	business_depth=BusinessDepth.new()
+	business_depth.restore(data.get("business_depth",{}))
+	campaign_medal=clampi(int(data.get("campaign_medal",0)),0,3) if scenario_state=="won" else 0
 	if valid_rng_parts(data.get("rng_seed_parts")) and valid_rng_parts(data.get("rng_state_parts")):
 		rng.seed = rng_from_parts(data.rng_seed_parts)
 		rng.state = rng_from_parts(data.rng_state_parts)
@@ -1178,6 +1185,7 @@ func update_scenario() -> void:
 	if scenario_ready() and day<=int(item.days):
 		scenario_state = "won"
 		scenario_completed_day = day
+		campaign_medal = BusinessDepth.campaign_medal(day,int(item.days),uptime,daily_profit)
 		cash += int(item.reward)
 		log_event("Scenario complete!")
 	elif cash<0 or day>=int(item.days) or incident_goal_impossible():
