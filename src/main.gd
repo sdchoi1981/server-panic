@@ -5,12 +5,12 @@ const ConstructionMap = preload("res://src/construction_map.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
 const MASCOT = preload("res://assets/art/mascot.svg")
 const SAVE_PATH = "user://server_panic_v1.json"
-const INK = Color("#24445f")
+const INK = Color("#233f50")
 const MUTED = Color("#58788e")
 const GREEN = Color("#168362")
 const RED = Color("#c13e52")
 const AMBER = Color("#e6aa38")
-const BLUE = Color("#1768a0")
+const BLUE = Color("#206b76")
 var sim = Simulation.new()
 var running := false
 var speed := 1.0
@@ -52,7 +52,7 @@ func _ready() -> void:
 	audio = CozyAudio.new()
 	add_child(audio)
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("#bce7ed")
+	backdrop.color = Color("#dcebe8")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
@@ -81,7 +81,7 @@ func _ready() -> void:
 	brand.add_theme_color_override("font_outline_color", Color.WHITE)
 	brand.add_theme_constant_override("outline_size", 5)
 	brand_box.add_child(brand)
-	brand_box.add_child(label("A little data center tycoon", 13, MUTED))
+	brand_box.add_child(label("BUILD  /  CONNECT  /  PROTECT", 12, MUTED))
 	pause_button = action("START", toggle_running)
 	header.add_child(pause_button)
 	header.add_child(action("NEXT DAY", advance))
@@ -96,7 +96,7 @@ func _ready() -> void:
 	for key in ["DAY", "CASH", "DAILY PROFIT", "TRAFFIC", "AVAILABILITY", "REPUTATION"]:
 		var panel := panel_box(metrics)
 		panel.add_child(label(key, 12, MUTED))
-		var value := label("--", 21, INK)
+		var value := label("--", 25, INK)
 		panel.add_child(value)
 		stats[key] = value
 	var body := HBoxContainer.new()
@@ -192,13 +192,13 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(105, 76)
+		btn.custom_minimum_size = Vector2(105, 86)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 44)
+		btn.add_theme_constant_override("icon_max_width", 58)
 		btn.add_theme_font_size_override("font_size", 13)
 		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
 		shop.add_child(btn)
@@ -231,12 +231,12 @@ func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#f8fcff")
-	style.border_color = Color("#9ccbdc")
-	style.set_border_width_all(2)
+	style.bg_color = Color("#f9fcfa")
+	style.border_color = Color("#b6cfce")
+	style.set_border_width_all(1)
 	style.set_corner_radius_all(16)
-	style.shadow_color = Color("#416a8225")
-	style.shadow_size = 5
+	style.shadow_color = Color("#42666d1c")
+	style.shadow_size = 7
 	style.shadow_offset = Vector2(0, 3)
 	style.content_margin_left = 14
 	style.content_margin_right = 14
@@ -255,12 +255,12 @@ func action(value: String, callback: Callable) -> Button:
 	btn.custom_minimum_size = Vector2(76, 34)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#d1f0fe") if state == "hover" else Color("#e6f4fa")
+		style.bg_color = Color("#d0eee6") if state == "hover" else Color("#eaf4f0")
 		if state == "pressed":
-			style.bg_color = Color("#b7e6e6")
+			style.bg_color = Color("#b4ded3")
 		if state == "disabled":
 			style.bg_color = Color("#e5ebef")
-		style.border_color = Color("#a3c8d8")
+		style.border_color = Color("#bbd3cd")
 		style.set_border_width_all(1)
 		style.set_corner_radius_all(12)
 		style.content_margin_left = 9
@@ -462,14 +462,43 @@ func show_title() -> void:
 	add_child(title_layer)
 	title_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
-	shade.color = Color("#d4f0eef5")
+	shade.color = Color("#e0efea")
 	title_layer.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var title_margin := MarginContainer.new()
+	title_layer.add_child(title_margin)
+	title_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left","right","top","bottom"]:
+		title_margin.add_theme_constant_override("margin_"+side,36)
+	var split := HBoxContainer.new()
+	split.add_theme_constant_override("separation",24)
+	title_margin.add_child(split)
+	var illustration := panel_box(split)
+	(illustration.get_parent() as Control).size_flags_stretch_ratio = 1.45
+	var banner := label("YOUR CLOUD. YOUR COMPANY.",22,BLUE)
+	illustration.add_child(banner)
+	illustration.add_child(label("From one rack to a thriving digital empire.",15,MUTED))
+	var demo := Simulation.new()
+	demo.cash = 100000
+	demo.buy_at("server",Vector2i(1,2))
+	demo.buy_at("firewall",Vector2i(0,2))
+	demo.buy_at("switch",Vector2i(2,2))
+	demo.buy_at("cooler",Vector2i(3,3))
+	demo.buy_at("siem",Vector2i(4,1))
+	for pos in [Vector2i(1,2),Vector2i(0,2),Vector2i(2,2),Vector2i(4,1)]:
+		demo.connect_at(Vector2i(2,0),pos)
+	var title_map := ConstructionMap.new()
+	title_map.model = demo
+	title_map.custom_minimum_size = Vector2(400,350)
+	title_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	illustration.add_child(title_map)
+	title_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	illustration.add_child(label("DESIGN  •  OPERATE  •  DEFEND  •  EXPAND",16,BLUE))
 	var center := CenterContainer.new()
-	title_layer.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(center)
 	var menu := panel_box(center)
-	menu.custom_minimum_size = Vector2(540, 0)
+	menu.custom_minimum_size = Vector2(470, 0)
 	menu.add_theme_constant_override("separation", 12)
 	var art := TextureRect.new()
 	art.texture = MASCOT
@@ -477,7 +506,7 @@ func show_title() -> void:
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.custom_minimum_size = Vector2(250, 185)
 	menu.add_child(art)
-	var heading := label("DATA CENTER TYCOON", 40, BLUE)
+	var heading := label("DATA CENTER TYCOON", 36, BLUE)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(heading)
 	var sub := label("Build a tiny data center. Grow a big dream.", 17, MUTED)
