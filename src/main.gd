@@ -2022,6 +2022,7 @@ func setup_enterprise(parent: VBoxContainer) -> void:
 		var row := HBoxContainer.new()
 		card.add_child(row)
 		var name_label := label(str(Enterprise.SERVICES[key].name),13,INK)
+		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
 		var picker := OptionButton.new()

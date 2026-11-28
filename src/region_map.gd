@@ -22,13 +22,13 @@ func rows() -> int:
 	return maxi(2,ceili(slots/4.0))
 
 func tile_width() -> float:
-	return minf(112.0,minf((size.x-44.0)*2.0/float(4+rows()),(size.y-90.0)*4.0/float(4+rows())))
+	return minf(112.0,minf((size.x-44.0)*2.0/float(4+rows()),(size.y-40.0)/(0.94+float(4+rows()-1)*0.25)))
 
 func center_of(cell: int) -> Vector2:
 	var w: float = tile_width()
 	var x: int = cell%4
 	var y: int = floori(cell/4.0)
-	var origin := Vector2(size.x*0.5+(rows()-4)*w*0.25,70.0)
+	var origin := Vector2(size.x*0.5+(rows()-4)*w*0.25,16.0+w*0.94)
 	return origin+Vector2((x-y)*w*0.5,(x+y)*w*0.25)
 
 func diamond(center: Vector2, w: float) -> PackedVector2Array:

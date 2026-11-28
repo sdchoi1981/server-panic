@@ -95,7 +95,7 @@ func _initialize() -> void:
 	region_map.size = Vector2(600,400)
 	region_map.slots = 24
 	for i in range(24):
-		if not check(region_map.hit_cell(region_map.center_of(i))==i,"isometric cell picking"):
+		if not check(region_map.hit_cell(region_map.center_of(i))==i and Rect2(Vector2.ZERO,region_map.size).has_point(region_map.center_of(i)),"isometric cell picking and viewport bounds"):
 			region_map.free()
 			return
 	region_map.free()
