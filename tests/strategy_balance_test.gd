@@ -14,6 +14,7 @@ func _initialize() -> void:
 			m.strategy.activate(m)
 			m.market_economy.activate(m)
 			m.customer_market.activate(m)
+			m.strategy.enable_customer_growth(m)
 			if not m.strategy.choose_profile(m,profile):
 				push_error("RC37 balance: profile unavailable")
 				quit(1)
@@ -21,38 +22,85 @@ func _initialize() -> void:
 			for i in range(99):
 				if m.cash<0:
 					break
-				Routes.grow_endless(m)
+				# Spend on actual bottlenecks rather than growing regardless of demand.
+				if m.wear>20.0 and m.cash>1000:
+					m.repair_facility()
+				if m.cyber_active():
+					if not m.infected.is_empty():
+						m.respond("restore")
+					elif m.incident=="DDoS":
+						m.respond("mitigate")
+					else:
+						m.respond("contain")
+				if m.staff.size()<2 and m.cash>8000:
+					m.hire_staff()
+					if m.staff.size()==2:
+						m.assign_staff(int(m.staff.back().id),"Security")
 				if m.strategy.pending:
 					m.strategy.choose_story(m,0 if m.cash>18000 else 1)
-				if m.cash>15000 and m.strategy.training.is_empty():
+				if m.cash>12000 and m.strategy.training.is_empty():
 					for worker in m.staff:
 						if m.strategy.certification(worker)==0 and m.strategy.train(m,int(worker.id)):
 							break
-				if m.cash>20000 and m.customer_market.leases.size()<2 and not m.customer_market.current(m).is_empty():
-					var item: Dictionary=m.customer_market.current(m)
-					if m.capacity()>=(m.demand()+float(item.load))*1.25:
-						var accepted:=false
-						for tier in [2,1,0]:
-							if m.customer_market.quote(m,tier).get("wins",false):
-								accepted=m.customer_market.bid(m,tier)
-								break
-						if not accepted:
-							m.customer_market.skip(m)
-					else:
+				var item: Dictionary=m.customer_market.current(m)
+				var peak: float=m.demand()*1.15
+				if not item.is_empty() and m.customer_market.leases.size()<3:
+					peak=(m.demand()+float(item.load))*1.15
+					if int(item.gpu)>0 and m.cash>25000 and profile==3:
+						Routes.build_to(m,{"gpu":2,"liquid":2})
+					if int(item.security)>0 and m.cash>14000 and profile==2:
+						Routes.build_to(m,{"firewall":2})
+				prepare_capacity(m,peak)
+				if not item.is_empty() and m.customer_market.leases.size()<3:
+					var accepted:=false
+					for tier in [2,1,0]:
+						if m.customer_market.quote(m,tier).get("wins",false):
+							accepted=m.customer_market.bid(m,tier)
+							break
+					if not accepted and m.day>=m.customer_market.next_day+2:
 						m.customer_market.skip(m)
-				if profile==3 and m.cash>35000:
-					Routes.build_to(m,{"gpu":2,"liquid":2})
-					m.enterprise.set_plan("inference",2)
-				if profile==2 and m.cash>25000:
-					Routes.build_to(m,{"firewall":2})
-					m.enterprise.set_plan("db",2)
-				if profile==1 and m.cash>25000:
-					m.enterprise.set_plan("vm",2)
+				if m.cash>22000:
+					Routes.build_to(m,{"ddos":1,"backup":1})
+				if m.customer_market.expired>=1 and m.cash>18000:
+					match profile:
+						1: m.enterprise.set_plan("vm",2)
+						2: m.enterprise.set_plan("db",2)
+						3:
+							if m.cash>26000:
+								Routes.build_to(m,{"gpu":2,"liquid":2})
+								m.enterprise.set_plan("inference",2)
+				if m.customer_market.expired>=3 and m.cash>55000 and m.enterprise.sites.size()<2:
+					var region: String="Asia Pacific" if not m.enterprise.sites.has("Asia Pacific") else "North America"
+					if m.buy_region(region):
+						m.build_region_module(region,0,"server")
 				m.tick()
 				if not is_finite(m.capacity()) or not is_finite(m.uptime) or m.customer_market.leases.size()>3:
-					push_error("RC37 balance: invalid simulation state")
+					push_error("RC39 balance: invalid simulation state")
 					quit(1)
 					return
-			outcomes.append({"profile":profile,"seed":seed,"day":m.day,"cash":m.cash,"profit":m.daily_profit,"uptime":m.uptime,"wins":m.customer_market.won,"sector_wins":m.customer_market.sector_wins.duplicate(),"missed_tenders":m.customer_market.missed_tenders,"market_net":m.customer_market.total_net,"overhead":m.strategy.facility_overhead(m),"churn":m.customer_market.churn,"stable_days":m.strategy.total_stable,"milestones":m.strategy.milestones.duplicate(),"story_wins":m.strategy.story_success})
+			outcomes.append({"profile":profile,"seed":seed,"day":m.day,"cash":m.cash,"profit":m.daily_profit,"uptime":m.uptime,"wins":m.customer_market.won,"completed_leases":m.customer_market.expired,"starter_rewarded":m.strategy.starter_rewarded,"customer_driven":m.strategy.customer_driven,"sector_wins":m.customer_market.sector_wins.duplicate(),"missed_tenders":m.customer_market.missed_tenders,"market_net":m.customer_market.total_net,"overhead":m.strategy.facility_overhead(m),"churn":m.customer_market.churn,"stable_days":m.strategy.total_stable,"milestones":m.strategy.milestones.duplicate(),"story_wins":m.strategy.story_success})
 	print("STRATEGY_BALANCE "+JSON.stringify(outcomes))
 	quit(0)
+
+func prepare_capacity(m,peak: float) -> void:
+	for i in range(6):
+		if m.cash<7000 or m.capacity()>=peak:
+			break
+		var key: String=""
+		if m.power_factor()<0.99:
+			key="generator"
+		elif m.thermal_factor()<0.99:
+			key="cooler"
+		else:
+			var online: Dictionary=m.online_counts()
+			var compute: float=float(online.server)*850.0*(1.0+int(m.tech.compute)*0.20)
+			var db: float=float(online.database)*900.0*(1.0+int(online.cache)*0.22)
+			var network: float=float(online.network)*1200.0
+			key="network" if network<=minf(compute,db) else ("server" if compute<=db else "database")
+		if not m.can_buy(key):
+			break
+		if not m.valid_cell(Routes.free_equipment_cell(m)):
+			if not m.expand():
+				break
+		if not Routes.build_to(m,{key:int(m.equipment[key])+1}):
+			break
