@@ -416,7 +416,7 @@ func _initialize() -> void:
 	var frame_tile: Vector2 = pixel_map.tile_size()
 	var lower_corner: Vector2 = pixel_map.project_cell(city_copy.grid_size+0.27,city_copy.grid_size+0.27)+Vector2(0,frame_tile.y*0.92)
 	var upper_corner: Vector2 = pixel_map.project_cell(0,0)-Vector2(0,frame_tile.x)
-	var frame_ok := upper_corner.y>=0.0 and lower_corner.y<=pixel_map.size.y
+	var frame_ok: bool = upper_corner.y>=0.0 and lower_corner.y<=pixel_map.size.y
 	pixel_map.free()
 	if not check(frame_ok,"Diorama cutaway base and rear wall fit the default viewport"):
 		return
