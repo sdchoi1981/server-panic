@@ -1,5 +1,6 @@
 extends Control
 
+const HistoryChart = preload("res://src/history_chart.gd")
 const Simulation = preload("res://src/simulation.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
@@ -48,6 +49,10 @@ var mission_buttons: Dictionary = {}
 var tutorial_label: Label
 var tutorial_button: Button
 var room_status: Label
+var analytics_panel: VBoxContainer
+var analytics_summary: Label
+var history_chart: HistoryChart
+var room_build_buttons: Dictionary = {}
 var zone_buttons: Dictionary = {}
 var tutorial_banner: Label
 var font_regular: Font
@@ -152,13 +157,13 @@ func _ready() -> void:
 	root.add_child(metrics)
 	for key in ["DAY", "CASH", "DAILY PROFIT", "TRAFFIC", "AVAILABILITY", "REPUTATION"]:
 		var panel := panel_box(metrics)
-		var metric_title := label(key, 12, MUTED)
+		var metric_title := label(key, 13, MUTED)
 		panel.add_child(metric_title)
 		var accent := ColorRect.new()
 		accent.color = Color("#91c8bb") if key in ["CASH","DAILY PROFIT"] else Color("#9aafd9")
 		accent.custom_minimum_size.y = 2
 		panel.add_child(accent)
-		var value := label("--", 23, INK)
+		var value := label("--", 25, INK)
 		panel.add_child(value)
 		stats[key] = value
 	var body := HBoxContainer.new()
@@ -180,6 +185,8 @@ func _ready() -> void:
 	expand_button = action("EXPAND $3500", expand_room)
 	tools.add_child(expand_button)
 	tools.add_child(action("RESET VIEW", func(): map_view.reset_camera()))
+	tools.add_child(action("+",func(): map_view.zoom = minf(2.5,map_view.zoom*1.12)))
+	tools.add_child(action("−",func(): map_view.zoom = maxf(0.65,map_view.zoom/1.12)))
 	
 	map_view = ConstructionMap.new()
 	map_view.changed.connect(refresh)
@@ -217,13 +224,13 @@ func _ready() -> void:
 	right.add_child(side_tabs)
 	var second_tabs := HBoxContainer.new()
 	right.add_child(second_tabs)
-	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms"]:
+	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms","Stats"]:
 		var key: String = tab
 		var button := action(key,func(): open_sidebar(key))
 		button.add_theme_font_size_override("font_size",14)
 		button.custom_minimum_size.x = 54
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		(second_tabs if key in ["Goals","Rooms"] else side_tabs).add_child(button)
+		(second_tabs if key in ["Goals","Rooms","Stats"] else side_tabs).add_child(button)
 		sidebar_tabs[key] = button
 	soc_tab = sidebar_tabs["SOC"]
 	clients_panel = VBoxContainer.new()
@@ -253,6 +260,7 @@ func _ready() -> void:
 	setup_tech(right)
 	setup_goals(right)
 	setup_rooms(right)
+	setup_analytics(right)
 	open_sidebar("Clients")
 	var build_panel := panel_box(root)
 	var shop_header := HBoxContainer.new()
@@ -270,13 +278,13 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(105, 84)
+		btn.custom_minimum_size = Vector2(105, 94)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 70)
+		btn.add_theme_constant_override("icon_max_width", 88)
 		btn.add_theme_font_size_override("font_size", 13)
 		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
 		shop.add_child(btn)
@@ -297,7 +305,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -315,8 +323,8 @@ func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#213747")
-	style.border_color = Color("#456477")
+	style.bg_color = Color("#203443")
+	style.border_color = Color("#3d5b6b")
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(9)
 	style.shadow_color = Color("#0a162580")
@@ -341,7 +349,7 @@ func action(value: String, callback: Callable) -> Button:
 	btn.custom_minimum_size = Vector2(64, 34)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#416578") if state == "hover" else Color("#2b485a")
+		style.bg_color = Color("#3c6878") if state == "hover" else Color("#2b485a")
 		if state == "pressed":
 			style.bg_color = Color("#397f83")
 		if state == "disabled":
@@ -460,6 +468,7 @@ func refresh() -> void:
 	sim.update_tutorial()
 	refresh_goals()
 	refresh_rooms()
+	refresh_analytics()
 	refresh_soc()
 	refresh_staff()
 	refresh_tech()
@@ -518,6 +527,8 @@ func capture_preview() -> void:
 	var goals_capture := OS.get_cmdline_user_args().has("--capture-goals")
 	var locale_capture := OS.get_cmdline_user_args().has("--capture-locale")
 	var settings_capture := OS.get_cmdline_user_args().has("--capture-settings")
+	var rooms_capture := OS.get_cmdline_user_args().has("--capture-rooms")
+	var stats_capture := OS.get_cmdline_user_args().has("--capture-stats")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -562,6 +573,14 @@ func capture_preview() -> void:
 		update_journal()
 		open_sidebar("Goals")
 		refresh()
+	if rooms_capture or stats_capture:
+		populate_campus(sim)
+		build_demo_rooms(sim)
+		if stats_capture:
+			for i in range(18):
+				sim.tick()
+		open_sidebar("Stats" if stats_capture else "Rooms")
+		refresh()
 	if settings_capture:
 		show_settings()
 	await get_tree().create_timer(1.0).timeout
@@ -587,6 +606,10 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-" + locale + ".png"
 	elif settings_capture:
 		filename = "DataCenterTycoon-Settings.png"
+	elif rooms_capture:
+		filename = "DataCenterTycoon-Rooms.png"
+	elif stats_capture:
+		filename = "DataCenterTycoon-Stats.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -633,6 +656,7 @@ func show_title() -> void:
 	demo.assign_staff(2,"Security")
 	demo.assign_staff(3,"Research")
 	populate_campus(demo)
+	build_demo_rooms(demo)
 	for pos in [Vector2i(1,2),Vector2i(0,2),Vector2i(2,2),Vector2i(4,1)]:
 		demo.connect_at(Vector2i(2,0),pos)
 	var title_map := ConstructionMap.new()
@@ -705,7 +729,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC  /  Cloud Empire", 12, MUTED)
+	var version := label("v1.0 RC2  /  Studio Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -786,6 +810,7 @@ func open_sidebar(key: String) -> void:
 	tech_panel.visible = key == "Lab"
 	goals_panel.visible = key == "Goals"
 	rooms_panel.visible = key == "Rooms"
+	analytics_panel.visible = key == "Stats"
 	for tab in sidebar_tabs:
 		sidebar_tabs[tab].modulate = Color("#b8d8ff") if tab==key else Color.WHITE
 	if sim.cyber_active():
@@ -1036,9 +1061,17 @@ func setup_rooms(parent: VBoxContainer) -> void:
 	rooms_panel = VBoxContainer.new()
 	parent.add_child(rooms_panel)
 	rooms_panel.add_child(label("Room planning",20,BLUE))
-	var note := label("Three empty tiles in a zone grant a staff bonus. Click a room type, then paint tiles.",13,MUTED)
+	var note := label("Build a room by selecting two opposite corners. Minimum 2x2.",13,MUTED)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rooms_panel.add_child(note)
+	for zone in Simulation.ZONES:
+		var key: String = zone
+		var button := action("",func(): map_view.select_room(key); refresh())
+		rooms_panel.add_child(button)
+		room_build_buttons[key] = button
+	rooms_panel.add_child(action("Demolish room",func(): map_view.select_room("Demolish")))
+	rooms_panel.add_child(action("Toggle walls",func(): map_view.walls_visible = not map_view.walls_visible))
+	rooms_panel.add_child(label("Open floor zones",15,MUTED))
 	for zone in Simulation.ZONES:
 		var key: String = zone
 		var button := action("",func(): map_view.select_zone(key); refresh())
@@ -1052,6 +1085,10 @@ func setup_rooms(parent: VBoxContainer) -> void:
 func refresh_rooms() -> void:
 	if not is_instance_valid(room_status):
 		return
+	for zone in room_build_buttons:
+		var button: Button = room_build_buttons[zone]
+		button.text = t("Build") + " " + t(zone) + "  $610+"
+		button.modulate = Color("#b7dcef") if map_view.room_mode==zone else Color.WHITE
 	for zone in zone_buttons:
 		var count := 0
 		for id in sim.zones:
@@ -1060,7 +1097,7 @@ func refresh_rooms() -> void:
 		var button: Button = zone_buttons[zone]
 		button.text = t(zone) + ("  %d" % count if zone!="Server" else "")
 		button.modulate = Color("#b7dcef") if map_view.zone_mode==zone else Color.WHITE
-	room_status.text = "%s +%d | %s +%d | %s +%d" % [t("Operations"),sim.zone_bonus("Operations"),t("Security"),sim.zone_bonus("Security"),t("Research"),sim.zone_bonus("Research")]
+	room_status.text = t("Rooms: %d") % sim.rooms.size() + "\n" + "%s +%d | %s +%d | %s +%d" % [t("Operations"),sim.zone_bonus("Operations"),t("Security"),sim.zone_bonus("Security"),t("Research"),sim.zone_bonus("Research")]
 
 func slot_path(auto: bool, slot: int = -1) -> String:
 	return SaveService.slot_path(save_slot if slot<0 else slot,auto)
@@ -1155,3 +1192,56 @@ func show_settings() -> void:
 			write_settings())
 		menu.add_child(slider)
 	menu.add_child(action("Close",func(): settings_layer.hide(); settings_layer.queue_free(); settings_layer = null))
+
+func build_demo_rooms(model: Simulation) -> void:
+	model.construct_room(Vector2i(4,0),Vector2i(6,2),"SOC")
+	model.construct_room(Vector2i(4,3),Vector2i(6,5),"Office")
+	model.construct_room(Vector2i(0,4),Vector2i(2,6),"Break")
+
+func setup_analytics(parent: VBoxContainer) -> void:
+	analytics_panel = VBoxContainer.new()
+	parent.add_child(analytics_panel)
+	analytics_panel.add_child(label("Company analytics",20,BLUE))
+	analytics_summary = label("",13,INK)
+	analytics_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	analytics_panel.add_child(analytics_summary)
+	var select_metric := OptionButton.new()
+	var fields := ["profit","revenue","expenses","cash","traffic","uptime"]
+	var names := ["DAILY PROFIT","Revenue","Expenses","CASH","TRAFFIC","AVAILABILITY"]
+	for name_text in names:
+		select_metric.add_item(t(name_text))
+	select_metric.set_meta("options_l10n",names)
+	style_option(select_metric)
+	select_metric.item_selected.connect(func(index: int): history_chart.field = fields[index]; history_chart.queue_redraw())
+	analytics_panel.add_child(select_metric)
+	var periods := HBoxContainer.new()
+	for value in [7,30,90]:
+		var days: int = value
+		var button := action("%dd" % days,func(): history_chart.period = days; history_chart.queue_redraw())
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		periods.add_child(button)
+	analytics_panel.add_child(periods)
+	history_chart = HistoryChart.new()
+	history_chart.model = sim
+	analytics_panel.add_child(history_chart)
+	var note := label("Daily operating results. Construction and mission rewards are reflected in cash, not operating profit.",12,MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	analytics_panel.add_child(note)
+	analytics_panel.hide()
+
+func refresh_analytics() -> void:
+	if not is_instance_valid(history_chart):
+		return
+	history_chart.model = sim
+	history_chart.queue_redraw()
+	if sim.history.is_empty():
+		analytics_summary.text = t("Advance a day to collect statistics.")
+		return
+	var latest: Dictionary = sim.history[-1]
+	var total: int = 0
+	var mean: float = 0.0
+	var rows: Array = sim.history.slice(maxi(0,sim.history.size()-30))
+	for row in rows:
+		total += int(row.profit)
+		mean += float(row.uptime)
+	analytics_summary.text = t("Revenue") + " $%d\n" % int(latest.revenue) + t("Expenses") + " $%d\n" % int(latest.expenses) + t("Period profit") + " $%d\n" % total + t("Average uptime") + " %.1f%% (%dd)" % [mean/rows.size(),rows.size()]
