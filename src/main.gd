@@ -1,7 +1,8 @@
 extends Control
 
 const CITY_LOGO = preload("res://assets/art/premium_logo.svg")
-const STUDIO_TOOLS = preload("res://assets/art/rc8_tools.svg")
+const PREMIUM_BRAND = preload("res://assets/art/rc12_brand.svg")
+const STUDIO_TOOLS = preload("res://assets/art/rc12_tools.svg")
 const TOOLBAR_ART = preload("res://assets/art/premium_toolbar.svg")
 const HistoryChart = preload("res://src/history_chart.gd")
 const Simulation = preload("res://src/simulation.gd")
@@ -127,7 +128,7 @@ func _ready() -> void:
 	var theme_data := Theme.new()
 	game_theme = theme_data
 	font_regular = ThemeDB.fallback_font
-	theme_data.default_font_size = 16
+	theme_data.default_font_size = 15
 	theme = theme_data
 	apply_font()
 	audio = CozyAudio.new()
@@ -268,8 +269,8 @@ func _ready() -> void:
 	reset_button.set_meta("l10n","")
 	reset_button.tooltip_text = t("RESET VIEW")
 	view_bar.add_child(reset_button)
-	view_bar.add_child(studio_tool("+",10,func(): map_view.zoom_at(1.12,map_view.size*0.5)))
-	view_bar.add_child(studio_tool("−",11,func(): map_view.zoom_at(1.0/1.12,map_view.size*0.5)))
+	view_bar.add_child(studio_tool("+",10,func(): map_view.queue_zoom(1.12,map_view.size*0.5)))
+	view_bar.add_child(studio_tool("−",11,func(): map_view.queue_zoom(1.0/1.12,map_view.size*0.5)))
 	
 	map_view = ConstructionMap.new()
 	map_view.changed.connect(refresh)
@@ -386,11 +387,11 @@ func _ready() -> void:
 		btn.custom_minimum_size = Vector2(86, 68)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
-		btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 55)
-		btn.add_theme_font_size_override("font_size", 13)
+		btn.add_theme_constant_override("icon_max_width", 42)
+		btn.add_theme_font_size_override("font_size", 12)
 		btn.add_theme_stylebox_override("normal",premium_frame(Color("#233b47"),Color("#3e5965"),true))
 		btn.add_theme_stylebox_override("hover",premium_frame(Color("#38575b"),Color("#e4bc73"),true))
 		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
@@ -429,7 +430,7 @@ func label(value: String, font_size: int, color: Color) -> Label:
 func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := premium_frame(Color("#152a3b"),Color("#3d6676"),false)
+	var style := premium_frame(Color("#172c3a"),Color("#365363"),false)
 	style.content_margin_left = 9
 	style.content_margin_right = 9
 	style.content_margin_top = 5
@@ -448,7 +449,7 @@ func action(value: String, callback: Callable) -> Button:
 		btn.set_meta("l10n",value)
 	btn.custom_minimum_size = Vector2(62, 30)
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		var face := Color("#38676d") if state=="hover" else Color("#20394b")
+		var face := Color("#3a716f") if state=="hover" else Color("#243e4e")
 		if state=="pressed":
 			face = Color("#3c746e")
 		if state=="disabled":
@@ -460,6 +461,10 @@ func action(value: String, callback: Callable) -> Button:
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		btn.add_theme_color_override(state, INK)
 	btn.add_theme_color_override("font_disabled_color", Color("#8295a1"))
+	var focus_style := premium_frame(Color(0,0,0,0),Color("#a4e5d5"),true)
+	focus_style.set_border_width_all(2)
+	focus_style.shadow_size = 0
+	btn.add_theme_stylebox_override("focus",focus_style)
 	btn.pressed.connect(func(): audio.play_effect("click"))
 	btn.pressed.connect(callback)
 	return btn
@@ -759,6 +764,9 @@ func capture_preview() -> void:
 		else:
 			toggle_focus()
 		refresh()
+	if art_day or art_night or art_overview:
+		populate_premium_showroom(sim)
+		refresh()
 	if master_detail:
 		await get_tree().process_frame
 		map_view.zoom_at(1.12,map_view.size*0.5)
@@ -905,7 +913,7 @@ func show_title() -> void:
 	(menu.get_parent() as PanelContainer).add_theme_stylebox_override("panel",menu_frame)
 	menu.add_theme_constant_override("separation", 5)
 	var art := TextureRect.new()
-	art.texture = CITY_LOGO
+	art.texture = PREMIUM_BRAND
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.custom_minimum_size = Vector2(320, 110)
@@ -965,7 +973,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC11  /  Art Director Edition", 12, MUTED)
+	var version := label("v1.0 RC12  /  Steam Premium Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1608,10 +1616,10 @@ func premium_frame(fill: Color,edge: Color,button: bool) -> StyleBoxFlat:
 	style.border_color = edge
 	style.set_border_width_all(1)
 	style.border_width_bottom = 2 if button else 1
-	style.set_corner_radius_all(6 if button else 8)
+	style.set_corner_radius_all(8 if button else 10)
 	style.anti_aliasing = true
 	style.shadow_color = Color("#081b2680")
-	style.shadow_size = 2 if not button else 1
+	style.shadow_size = 4 if not button else 1
 	style.shadow_offset = Vector2(0,2)
 	style.content_margin_left = 7
 	style.content_margin_right = 7
@@ -1768,3 +1776,11 @@ func refresh_overview() -> void:
 	overview_values["Incident"].add_theme_color_override("font_color",RED if sim.incident!="None" else GREEN)
 	overview_chart.model = sim
 	overview_chart.queue_redraw()
+
+# Exercise every new device in the visual QA showroom only.
+func populate_premium_showroom(model: Simulation) -> void:
+	var keys := ["cache","ddos","security","router","switch","balancer","ids","ips","siem"]
+	var cells := [Vector2i(0,1),Vector2i(1,1),Vector2i(2,1),Vector2i(3,1),Vector2i(0,3),Vector2i(1,3),Vector2i(2,3),Vector2i(3,3),Vector2i(4,4)]
+	for i in range(keys.size()):
+		if not model.buy_at(keys[i],cells[i]):
+			model.buy(keys[i])

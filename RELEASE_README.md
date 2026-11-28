@@ -52,3 +52,13 @@ The isolated RC7 diorama remains. A narrower icon-first construction rail, compa
 - 16 original image-generated transparent raster sprites embedded as a cached PNG in src/rc11_art.gd: eight equipment categories, four furniture items, three SD staff roles and one illustrated glass facade panel. 512×512 runtime atlas, 128×128 cells. Other nine equipment types retain RC10 visuals; all simulation and save data retained. Staff uses single illustrated poses with mirrored facing, movement bob and work pulses, not new directional walk-cycle frames. RC10 directional frames remain a fallback.
 - Illustrated furniture and SOC consoles retain live wall displays and status indicators. Cutaway walls remain geometry, with an image panel on the exterior. No changes to occupancy, room placement or navigation.
 - Brighter title live diorama, reduced night tint, stronger local lights, rounded UI and gold title accent. Four added real runtime captures: ArtDay, ArtNight, ArtExterior, ArtOverview (36 total). CI and manual quality review pending.
+
+## RC12 Steam Premium Edition
+- Nine additional original equipment illustrations; all 17 device types have dedicated sprites. RC11 raster artwork remains for eight devices and furniture.
+- 36 original worker frames (three roles, two views, six frames, mirrored for four directions), revised icon atlas, shop layout, keyboard focus, title branding and palette.
+- Exterior campus apron, parking/vehicles, greenery, service equipment, roof fans and facade trim; SOC display and night light refinements; eased anchored zoom. Visual-only geometry; simulation, save and navigation are unchanged.
+- Existing 36 screenshot scenarios retained; art showroom exercises additional equipment where placement is available. CI and manual Windows playtest must be verified before release.
+
+## RC12 World Art Edition — raster pass
+- Original generated 16-cell transparent PNG atlas (512×512 runtime): nine remaining devices, glass facade, roof HVAC, entrance, sofa, plant, workstation and sleeping mascot. Existing eight RC11 raster devices and SOC live displays are preserved.
+- New atlas used by construction and shop equipment rendering, rooftop, exterior, selected office/break-room furniture and mascot. Existing directional staff SVG, floors, walls, UI skin and lighting remain the Steam Premium baseline for now. Simulation, save and navigation unchanged. CI and visual review pending.

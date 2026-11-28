@@ -68,3 +68,8 @@ The four new rc10_*.svg atlases are original procedural pixel-style drawings, re
 
 ## v1.0 RC11 Art Director Edition
 The illustrated atlas is original AI-generated raster art, normalized to bottom-centered cells and palette-optimized for runtime, embedded as Base64 PNG data in src/rc11_art.gd. No external or purchased sprites. Runtime PNG SHA-256: 153b2fcc0c11d5703ace43ea3ad286282caf1452b3580244bc461d473aa412de. Existing procedural assets remain for unmapped items, dynamic architecture, and fallback animation. Illustrated characters are not full animation sheets.
+
+
+RC12 equipment, staff, tools and brand SVG atlases are original programmatically authored vector artwork for this project; no external art or font files added. Existing RC11 and earlier notices remain applicable.
+
+RC12 World Art raster pass: original AI-generated transparent artwork in assets/art/rc12_world.png, resized and palette-optimized into 16 cells. No external sprite sources. Existing RC11 art and RC12 SVGs remain available.
