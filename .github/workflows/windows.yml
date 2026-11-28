@@ -65,6 +65,8 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/strategy_balance_regression_test.gd
       - name: Customer driven growth tests
         run: timeout 60 godot --headless --path . --script res://tests/customer_growth_test.gd
+      - name: Customer reliability and renewals tests
+        run: timeout 60 godot --headless --path . --script res://tests/customer_reliability_test.gd
       - name: Six strategy balance routes
         run: timeout 120 godot --headless --path . --script res://tests/strategy_balance_test.gd
       - name: Scene smoke test
