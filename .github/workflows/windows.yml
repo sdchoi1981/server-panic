@@ -41,6 +41,8 @@ jobs:
           mkdir -p build
           godot --headless --path . --export-release "Windows Desktop" build/ServerPanic.exe
           test -s build/ServerPanic.exe
+          cp assets/lucide/LICENSE build/LUCIDE-LICENSE.txt
+          cp THIRD_PARTY_ASSETS.md build/THIRD_PARTY_ASSETS.md
       - uses: actions/upload-artifact@v4
         with:
           name: ServerPanic-Windows
