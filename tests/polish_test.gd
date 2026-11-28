@@ -45,5 +45,42 @@ func _initialize() -> void:
 	campaign.polish.tick(campaign)
 	if not check(campaign.polish.index==-1,"campaign unaffected"):
 		return
-	print("RC19 opportunity reward, failure, persistence and campaign isolation passed.")
+	var ai = Simulation.new()
+	ai.start_scenario("c5")
+	ai.day=12
+	ai.tech.compute=1
+	ai.tech.cooling=1
+	if not check(not ai.scenario_ready(),"AI cannot win without online GPU and paid workloads"):
+		return
+	var cloud = Simulation.new()
+	cloud.start_scenario("c6")
+	cloud.day=20
+	cloud.contracts=[0,1,2,3]
+	cloud.stable_days=7
+	if not check(cloud.victory_ready() and not cloud.scenario_ready(),"global campaign needs actual regional investment"):
+		return
+	var legacy: Dictionary=cloud.snapshot()
+	legacy.erase("campaign_revision")
+	var legacy_copy=Simulation.new()
+	if not check(legacy_copy.restore(legacy) and legacy_copy.campaign_revision==1 and legacy_copy.scenario_ready(),"old active campaign keeps original goals"):
+		return
+	var growth = Simulation.new()
+	growth.cash=100000
+	while growth.grid_size<10:
+		growth.expand()
+	for i in range(4):
+		growth.hire_staff()
+	growth.construct_room(Vector2i(6,6),Vector2i(7,7),"Office")
+	growth.construct_room(Vector2i(8,8),Vector2i(9,9),"SOC")
+	var old_cash: int=growth.cash
+	growth.polish.tick(growth)
+	if not check(growth.cash==old_cash+6000 and "campus" in growth.polish.growth_claimed,"earned campus reward"):
+		return
+	var restored_growth=Simulation.new()
+	if not check(restored_growth.restore(growth.snapshot()),"growth save"):
+		return
+	restored_growth.polish.tick(restored_growth)
+	if not check(restored_growth.cash==old_cash+6000,"no duplicated growth reward"):
+		return
+	print("RC19 opportunity and campaign depth regression checks passed.")
 	quit(0)

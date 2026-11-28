@@ -1440,7 +1440,7 @@ func refresh_goals() -> void:
 		var progress: String = sim.scenario_progress(locale)
 		var state_text := t("Scenario complete!" if sim.scenario_state=="won" else ("Scenario failed." if sim.scenario_state=="failed" else "In progress"))
 		var limit_text: String = t("Day %d / %d") % [sim.day,int(item.days)] if int(item.days)>0 else t("No deadline")
-		scenario_label.text = "%s\n%s · %s\n%s\n%s" % [t(str(item.title)),state_text,limit_text,t(sim.campaign_goal(item)),progress]
+		scenario_label.text = "%s\n%s · %s\n%s\n%s\n%s" % [t(str(item.title)),state_text,limit_text,t(str(item.brief)),t(sim.campaign_goal(item)),progress]
 		if sim.scenario_state=="won":
 			scenario_label.text += "\n"+t("Completed on day %d · Reward $%d") % [sim.scenario_completed_day,int(item.reward)]
 		elif sim.scenario_state=="failed" and not sim.scenario_failure.is_empty():
