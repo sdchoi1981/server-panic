@@ -1,7 +1,7 @@
 extends Control
 
-const CITY_LOGO = preload("res://assets/art/pixel_logo.svg")
-const TOOLBAR_ART = preload("res://assets/art/pixel_toolbar.svg")
+const CITY_LOGO = preload("res://assets/art/premium_logo.svg")
+const TOOLBAR_ART = preload("res://assets/art/premium_toolbar.svg")
 const HistoryChart = preload("res://src/history_chart.gd")
 const Simulation = preload("res://src/simulation.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
@@ -1408,7 +1408,7 @@ func refresh_analytics() -> void:
 func toolbar_icon(index: int) -> AtlasTexture:
 	var texture := AtlasTexture.new()
 	texture.atlas = TOOLBAR_ART
-	texture.region = Rect2(index*16,0,16,16)
+	texture.region = Rect2(index*24,0,24,24)
 	texture.filter_clip = true
 	return texture
 
