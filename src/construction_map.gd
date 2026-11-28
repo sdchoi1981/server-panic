@@ -507,7 +507,7 @@ func draw_pixel_wall(a: Vector2,b: Vector2,kind: int) -> void:
 
 func draw_plant(p: Vector2, scale_value: float) -> void:
 	var side := scale_value*1.4
-	draw_texture_rect_region(INTERIOR_ART,Rect2((p-Vector2(side*0.5,side*0.9)).round(),Vector2.ONE*side),Rect2(256,128,128,128))
+	draw_texture_rect_region(INTERIOR_ART,Rect2((p-Vector2(side*0.5,side*0.9)).round(),Vector2.ONE*side),Rect2(512,256,256,256))
 
 func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walking: bool = true, direction: Vector2 = Vector2.ZERO) -> void:
 	var role := 0
