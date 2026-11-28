@@ -1,6 +1,10 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Graphics quality": ["그래픽 품질","グラフィック品質","画质"],
+ "Low": ["낮음","低","低"],
+ "Balanced": ["균형","標準","均衡"],
+ "High": ["높음","高","高"],
  "Premium contracts": ["프리미엄 계약","プレミアム契約","高级合同"],
  "Accept bid": ["계약 수락","入札を受諾","接受合同"],
  "Skip bid": ["건너뛰기","見送る","跳过合同"],
