@@ -53,6 +53,8 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/immersion_test.gd
       - name: Launch profile and demo isolation tests
         run: timeout 60 godot --headless --path . --script res://tests/launch_profile_test.gd
+      - name: Commercial quality atlas and decisions tests
+        run: timeout 60 godot --headless --path . --script res://tests/commercial_quality_test.gd
       - name: Scene smoke test
         shell: bash
         run: |
@@ -176,6 +178,12 @@ jobs:
           assert bids["03-result"]["bid_active"] == -1
           assert bids["03-result"]["bid_completed"] + bids["03-result"]["bid_failed"] == 1
           assert all(1 <= x["medal"] <= 3 for x in rows if x["stage"] == "05-complete")
+          decisions = {x["stage"]: x for x in rows if x["scenario"] == "management-decision"}
+          assert set(decisions) == {"01-offer","02-active","03-result"}
+          assert decisions["02-active"]["decision_active"]
+          assert not decisions["03-result"]["decision_active"]
+          assert decisions["03-result"]["decision_successes"] + decisions["03-result"]["decision_failures"] == 1
+          assert any(x["scenario"] == "c1" and x["stage"] == "05-debrief" for x in rows)
           for row in rows:
               assert row["campus_tier"] == (0 if row["grid"] < 7 else (1 if row["grid"] < 10 else 2))
               assert (folder / row["file"]).stat().st_size > 1000, row
