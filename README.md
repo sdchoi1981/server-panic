@@ -49,3 +49,6 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 - Optional short customer opportunities in sandbox/endless; accept, maintain capacity and uptime for several days, collect a one-time bonus. Campaign routes remain unaffected. Four-language UI. RNG save precision fix uses exact 32-bit words; legacy string fallback retained. Runtime visual and human playtest verification pending.
 
 - Adds optional-opportunity integration tests and 42nd actual runtime capture. New visual feedback is drawn in-engine; not a full art replacement.
+
+## RC19.1 Gameplay Experience QA
+`--capture-playthrough` records the actual game viewport at deterministic scenario checkpoints, sharing the existing successful campaign action routes. Includes every campaign, challenge and disaster scenario, an unprepared blackout failure, endless days 30/100/365 and a separate sandbox build. Each PNG is paired with live model values in `build/playthrough/manifest.json`. Existing showroom screenshots are retained but distinguished from gameplay evidence. No release packaging or fabricated outcome.

@@ -459,7 +459,9 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play") or args.has("--capture-enterprise") or args.has("--capture-regional-builder") or args.has("--capture-enterprise-market") or args.has("--capture-polish"):
+	if args.has("--capture-playthrough"):
+		capture_playthrough.call_deferred()
+	elif args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play") or args.has("--capture-enterprise") or args.has("--capture-regional-builder") or args.has("--capture-enterprise-market") or args.has("--capture-polish"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -2313,3 +2315,142 @@ func device_hint(key: String) -> String:
 		"generator","ups": return "Supports service during power failures."
 		"firewall","ddos","ids","ips","siem","backup","security": return "Improves security or incident recovery."
 	return "Connect to the network to support service delivery."
+
+# Render real scenario states with the normal HUD and model. No showroom population.
+const PlaythroughRoutes = preload("res://src/playthrough_routes.gd")
+var playthrough_manifest: Array = []
+var playthrough_id: String = ""
+
+func capture_checkpoint(stage: String, panel: String) -> bool:
+	open_sidebar(panel)
+	map_view.floating_effects.clear()
+	map_view.cancel_selection()
+	map_view.reset_camera()
+	refresh()
+	await get_tree().create_timer(0.18).timeout
+	await RenderingServer.frame_post_draw
+	if not hud_fits():
+		push_error("Playthrough HUD outside viewport: "+playthrough_id+" "+stage)
+		return false
+	var img := get_viewport().get_texture().get_image()
+	var filename: String = "%s-%s-D%03d.png" % [playthrough_id,stage,sim.day]
+	if img==null or img.is_empty() or img.save_png("res://build/playthrough/"+filename)!=OK:
+		return false
+	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42})
+	print("PLAYTHROUGH %s %s day=%d state=%s cash=%d" % [playthrough_id,stage,sim.day,sim.scenario_state,sim.cash])
+	return true
+
+func reset_playthrough(id: String, difficulty: String = "Standard") -> bool:
+	sim = Simulation.new()
+	sim.rng.seed=42
+	sim.configure_difficulty(difficulty)
+	if not id.is_empty() and not sim.start_scenario(id):
+		return false
+	map_view.model=sim
+	map_view.floating_effects.clear()
+	map_view.construction_pulses.clear()
+	map_view.exterior=false
+	map_view.lighting_mode=1
+	map_view.cancel_selection()
+	map_view.reset_camera()
+	running=false
+	elapsed=0.0
+	select_shop("Compute")
+	return true
+
+func capture_playthrough() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/playthrough"))
+	for item in ScenarioCatalog.SCENARIOS:
+		var id: String = str(item.id)
+		if id=="endless":
+			continue
+		playthrough_id=id
+		if not reset_playthrough(id) or not await capture_checkpoint("01-start","Goals"):
+			get_tree().quit(1)
+			return
+		if not PlaythroughRoutes.prepare(sim,id):
+			push_error("Playthrough preparation failed: "+id)
+			get_tree().quit(1)
+			return
+		var prep_panel: String = "Lab" if id=="c5" else ("SOC" if id in ["c4","ransom","ddos"] else "Overview")
+		if not await capture_checkpoint("02-prepared",prep_panel):
+			get_tree().quit(1)
+			return
+		var event_seen: bool = false
+		var response_seen: bool = false
+		while sim.scenario_state=="active" and sim.day<int(item.days):
+			var was_event: bool = sim.scenario_event_started
+			var previous_incident: String = sim.incident
+			if not PlaythroughRoutes.respond_day(sim,id):
+				get_tree().quit(1)
+				return
+			sim.tick()
+			if not event_seen and not was_event and sim.scenario_event_started:
+				event_seen=true
+				if not await capture_checkpoint("03-incident","SOC" if sim.cyber_active() else "Overview"):
+					get_tree().quit(1)
+					return
+			elif event_seen and not response_seen and previous_incident!="None" and sim.incident=="None":
+				response_seen=true
+				if not await capture_checkpoint("04-recovered","Goals"):
+					get_tree().quit(1)
+					return
+			elif not event_seen and not response_seen and sim.day>=3 and sim.scenario_state=="active":
+				response_seen=true
+				if not await capture_checkpoint("03-progress","Lab" if id=="c5" else "Overview"):
+					get_tree().quit(1)
+					return
+		if sim.scenario_state!="won":
+			push_error("Scenario recorder failed to complete "+id)
+			get_tree().quit(1)
+			return
+		if not await capture_checkpoint("05-complete","Goals"):
+			get_tree().quit(1)
+			return
+	# A real failure route, without preparation: no forced result.
+	playthrough_id="power-failed"
+	if not reset_playthrough("power") or not await capture_checkpoint("01-start","Goals"):
+		get_tree().quit(1)
+		return
+	while sim.scenario_state=="active" and sim.day<12:
+		sim.tick()
+	if sim.scenario_state!="failed" or not await capture_checkpoint("02-failed","Goals"):
+		get_tree().quit(1)
+		return
+	# Long-term open-ended mode, funded by actual operations.
+	playthrough_id="endless"
+	if not reset_playthrough("endless","Relaxed") or not await capture_checkpoint("01-start","Goals"):
+		get_tree().quit(1)
+		return
+	while sim.day<365 and sim.cash>=0:
+		PlaythroughRoutes.grow_endless(sim)
+		sim.tick()
+		if sim.day in [30,100,365]:
+			if not await capture_checkpoint("growth","Overview" if sim.day==30 else "Enterprise"):
+				get_tree().quit(1)
+				return
+	if sim.day<365:
+		push_error("Endless growth route insolvent on day "+str(sim.day))
+		get_tree().quit(1)
+		return
+	# A separate sandbox, initial state and actual purchased equipment.
+	playthrough_id="sandbox"
+	if not reset_playthrough("","Relaxed") or not await capture_checkpoint("01-start","Overview"):
+		get_tree().quit(1)
+		return
+	if not PlaythroughRoutes.build_to(sim,{"server":2,"database":2,"network":2,"cooler":2}) or not sim.sign_contract(1):
+		get_tree().quit(1)
+		return
+	for i in range(3):
+		sim.tick()
+	if not await capture_checkpoint("02-built","Overview"):
+		get_tree().quit(1)
+		return
+	var manifest := FileAccess.open("res://build/playthrough/manifest.json",FileAccess.WRITE)
+	if manifest==null:
+		get_tree().quit(1)
+		return
+	manifest.store_string(JSON.stringify(playthrough_manifest,"  "))
+	manifest.close()
+	print("PLAYTHROUGH complete: %d actual runtime images" % playthrough_manifest.size())
+	get_tree().quit(0)
