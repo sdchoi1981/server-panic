@@ -7,6 +7,7 @@ const STUDIO_TOOLS = preload("res://assets/art/rc12_tools.svg")
 const TOOLBAR_ART = preload("res://assets/art/premium_toolbar.svg")
 const HistoryChart = preload("res://src/history_chart.gd")
 const Simulation = preload("res://src/simulation.gd")
+const ScenarioCatalog = preload("res://src/scenario_catalog.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
 const MASCOT = preload("res://assets/art/pixel_cat.svg")
@@ -72,6 +73,10 @@ var window_choice: int = 0
 var journal_toggle: Button
 var journal_open: bool = false
 var victory_label: Label
+var scenario_label: Label
+var scenario_header: Label
+var campaign_unlocked: int = 0
+var scenario_next: Button
 var settings_layer: Control
 var music_volume: float = 0.65
 var effects_volume: float = 0.8
@@ -414,7 +419,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -470,10 +475,15 @@ func _process(delta: float) -> void:
 			advance()
 
 func advance() -> void:
-	if sim.cash < 0:
+	if sim.cash < 0 or sim.scenario_state=="failed":
 		return
 	var previous_incident: String = sim.incident
+	var prior_scenario_state: String = sim.scenario_state
 	sim.tick()
+	update_campaign_unlock()
+	if sim.scenario_state!=prior_scenario_state:
+		running = false
+		open_sidebar("Goals")
 	sim.update_tutorial()
 	if autosave and sim.day%3==0:
 		if not SaveService.write_save(slot_path(true),sim.snapshot()):
@@ -486,12 +496,12 @@ func advance() -> void:
 			select_sidebar(true)
 	elif sim.daily_profit > 0:
 		audio.play_effect("profit")
-	if sim.cash < 0:
+	if sim.cash < 0 or sim.scenario_state=="failed":
 		running = false
 	refresh()
 
 func toggle_running() -> void:
-	if sim.cash >= 0:
+	if sim.cash >= 0 and sim.scenario_state!="failed":
 		running = not running
 	refresh()
 
@@ -534,6 +544,7 @@ func load_from(path: String) -> bool:
 		var candidate := Simulation.new()
 		if candidate.restore(data):
 			sim = candidate
+			update_campaign_unlock()
 			map_view.model = sim
 			running = false
 			elapsed = 0.0
@@ -546,11 +557,13 @@ func load_from(path: String) -> bool:
 	refresh()
 	return false
 
-func new_game() -> void:
+func new_game(scenario_id: String = "") -> void:
 	save_slot = chosen_slot
 	write_settings()
 	sim = Simulation.new()
 	sim.configure_difficulty(new_difficulty)
+	if not scenario_id.is_empty():
+		sim.start_scenario(scenario_id)
 	map_view.model = sim
 	map_view.floating_effects.clear()
 	map_view.cancel_selection()
@@ -594,7 +607,7 @@ func refresh() -> void:
 	pause_button.text = t("PAUSE" if running else "START")
 	speed_button.text = t("%dx SPEED") % int(speed)
 	mascot_tip.text = t("Check power and cooling!" if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else ("Connect devices with CABLE." if sim.network_capacity() <= 0.0 else ("Uh-oh! Check the affected equipment." if sim.incident != "None" else ("Great work! Your clients are happy." if sim.uptime >= 98.0 else "Let’s add more capacity!"))))
-	pause_button.disabled = sim.cash < 0
+	pause_button.disabled = sim.cash < 0 or sim.scenario_state=="failed"
 	for key in buy_buttons:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var btn: Button = buy_buttons[key]
@@ -628,9 +641,18 @@ func refresh() -> void:
 	map_view.queue_redraw()
 
 func capture_preview() -> void:
-	var title_capture := OS.get_cmdline_user_args().has("--capture-title")
+	var scenario_menu_capture := OS.get_cmdline_user_args().has("--capture-scenario-menu")
+	var scenario_play_capture := OS.get_cmdline_user_args().has("--capture-scenario-play")
+	var title_capture := OS.get_cmdline_user_args().has("--capture-title") or scenario_menu_capture
 	if title_capture:
 		show_title()
+	if scenario_menu_capture:
+		show_scenarios()
+	if scenario_play_capture:
+		sim.start_scenario("power")
+		sim.tick()
+		open_sidebar("Goals")
+		refresh()
 	var ransomware := OS.get_cmdline_user_args().has("--capture-ransomware")
 	var showcase := OS.get_cmdline_user_args().has("--capture-showcase") or ransomware
 	var team_capture := OS.get_cmdline_user_args().has("--capture-team")
@@ -839,6 +861,10 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-ArtExterior.png"
 	elif art_overview:
 		filename = "DataCenterTycoon-ArtOverview.png"
+	if scenario_menu_capture:
+		filename = "DataCenterTycoon-ScenarioMenu.png"
+	elif scenario_play_capture:
+		filename = "DataCenterTycoon-ScenarioPlay.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -919,11 +945,12 @@ func show_title() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(sub)
 	menu.add_child(action("Continue current company", close_title))
-	var start_button := action("New company", func(): new_game(); close_title())
+	var start_button := action("Sandbox / new company", func(): new_game(); close_title())
 	start_button.add_theme_color_override("font_color",Color("#ffdb83"))
 	start_button.custom_minimum_size.y = 44
 	start_button.add_theme_stylebox_override("normal",premium_frame(Color("#426d60"),Color("#f0ce82"),true))
 	menu.add_child(start_button)
+	menu.add_child(action("Campaign and scenarios",show_scenarios))
 	var difficulty_picker := OptionButton.new()
 	for mode in Simulation.DIFFICULTIES:
 		difficulty_picker.add_item(t(mode))
@@ -966,7 +993,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC13  /  World Art Complete Edition", 12, MUTED)
+	var version := label("v1.0 RC14  /  Campaign Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1155,6 +1182,7 @@ func read_settings() -> void:
 		autosave = bool(config.get_value("game","autosave",true))
 		save_slot = clampi(int(config.get_value("game","slot",0)),0,2)
 		new_difficulty = str(config.get_value("game","difficulty","Standard"))
+		campaign_unlocked = clampi(int(config.get_value("campaign","unlocked",0)),0,5)
 		fullscreen = bool(config.get_value("game","fullscreen",false))
 		window_choice = clampi(int(config.get_value("game","window",0)),0,2)
 		music_enabled = bool(config.get_value("game","music_enabled",true))
@@ -1176,6 +1204,7 @@ func write_settings() -> void:
 	config.set_value("game","autosave",autosave)
 	config.set_value("game","slot",save_slot)
 	config.set_value("game","difficulty",new_difficulty)
+	config.set_value("campaign","unlocked",campaign_unlocked)
 	config.set_value("game","fullscreen",fullscreen)
 	config.set_value("game","window",window_choice)
 	config.set_value("game","music_enabled",music_enabled)
@@ -1227,6 +1256,13 @@ func retranslate(node: Node) -> void:
 func setup_goals(parent: VBoxContainer) -> void:
 	goals_panel = VBoxContainer.new()
 	parent.add_child(goals_panel)
+	scenario_header = label("Scenario objectives",20,BLUE)
+	goals_panel.add_child(scenario_header)
+	scenario_label = label("",13,INK)
+	scenario_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goals_panel.add_child(scenario_label)
+	scenario_next = action("Choose another scenario",show_title)
+	goals_panel.add_child(scenario_next)
 	goals_panel.add_child(label("Tutorial",20,BLUE))
 	tutorial_label = label("",14,INK)
 	tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1290,6 +1326,16 @@ func refresh_goals() -> void:
 	if not is_instance_valid(tutorial_label):
 		return
 	victory_label.text = t("Champion achieved!") if sim.victory else t("9x9 facility · 4 clients · 3200 RPS · 80 reputation · 5 profitable days at 99% uptime") + "\n" + t("Stable days: %d/5") % mini(sim.stable_days,5)
+	var item: Dictionary = ScenarioCatalog.find(sim.scenario_id)
+	scenario_header.visible = not item.is_empty()
+	scenario_label.visible = not item.is_empty()
+	scenario_next.visible = not item.is_empty() and sim.scenario_state!="active"
+	if not item.is_empty():
+		var progress: String = sim.scenario_progress(locale)
+		var state_text := t("Scenario complete!" if sim.scenario_state=="won" else ("Scenario failed." if sim.scenario_state=="failed" else "In progress"))
+		var limit_text: String = t("Day %d / %d") % [sim.day,int(item.days)] if int(item.days)>0 else t("No deadline")
+		scenario_label.text = "%s\n%s · %s\n%s\n%s" % [t(str(item.title)),state_text,limit_text,t(str(item.goal)),progress]
+		scenario_label.add_theme_color_override("font_color",GREEN if sim.scenario_state=="won" else (RED if sim.scenario_state=="failed" else INK))
 	var done: bool = sim.tutorial_step>=Simulation.TUTORIAL.size()
 	var message: String = t("Tutorial complete!") if done else "%d/%d · %s" % [sim.tutorial_step+1,Simulation.TUTORIAL.size(),t(Simulation.TUTORIAL[sim.tutorial_step])]
 	tutorial_label.text = message
@@ -1297,6 +1343,9 @@ func refresh_goals() -> void:
 	tutorial_button.disabled = done and not sim.tutorial_skipped
 	tutorial_banner.visible = not done and not sim.tutorial_skipped
 	tutorial_banner.text = t("Tutorial") + "  " + message
+	if not item.is_empty():
+		tutorial_banner.visible = true
+		tutorial_banner.text = t(str(item.title)) + "  ·  " + t("Scenario complete!" if sim.scenario_state=="won" else ("Scenario failed." if sim.scenario_state=="failed" else "In progress"))
 	for index in mission_buttons:
 		var button: Button = mission_buttons[index]
 		var claimed: bool = index in sim.claimed_missions
@@ -1777,3 +1826,51 @@ func populate_premium_showroom(model: Simulation) -> void:
 	for i in range(keys.size()):
 		if not model.buy_at(keys[i],cells[i]):
 			model.buy(keys[i])
+
+func update_campaign_unlock() -> void:
+	if sim.scenario_state!="won":
+		return
+	var index: int = ScenarioCatalog.CAMPAIGN.find(sim.scenario_id)
+	if index>=0 and mini(index+1,5)>campaign_unlocked:
+		campaign_unlocked = mini(index+1,5)
+		write_settings()
+
+func show_scenarios() -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = t("Campaign and scenarios")
+	dialog.ok_button_text = t("Start scenario")
+	dialog.cancel_button_text = t("Cancel")
+	dialog.min_size = Vector2i(520,340)
+	title_layer.add_child(dialog)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation",12)
+	dialog.add_child(content)
+	var picker := OptionButton.new()
+	var options: Array = ScenarioCatalog.SCENARIOS
+	for item in options:
+		picker.add_item("%s / %s" % [t(str(item.mode)),t(str(item.title))])
+	style_option(picker)
+	content.add_child(picker)
+	var detail := label("",16,INK)
+	detail.custom_minimum_size = Vector2(480,190)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(detail)
+	var update := func(index: int):
+		var item: Dictionary = options[index]
+		var chapter: int = ScenarioCatalog.CAMPAIGN.find(str(item.id))
+		var locked: bool = chapter>campaign_unlocked
+		var deadline: String = t("Day %d / %d") % [1,int(item.days)] if int(item.days)>0 else t("No deadline")
+		detail.text = "%s\n\n%s\n\n%s\n$%d · %s%s" % [t(str(item.brief)),t(str(item.goal)),t("Start a new company in the selected save slot."),int(item.cash),deadline,("\n"+t("Complete the previous chapter to unlock.")) if locked else ""]
+		dialog.get_ok_button().disabled = locked
+	picker.item_selected.connect(update)
+	picker.select(0)
+	update.call(0)
+	dialog.confirmed.connect(func():
+		var item: Dictionary = options[picker.selected]
+		var chapter: int = ScenarioCatalog.CAMPAIGN.find(str(item.id))
+		if chapter<=campaign_unlocked:
+			dialog.queue_free()
+			new_game(str(item.id))
+			close_title())
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(560,400))

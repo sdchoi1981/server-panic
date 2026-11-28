@@ -5,6 +5,52 @@ const SaveService = preload("res://src/save_service.gd")
 const L10N = preload("res://src/localization.gd")
 
 func _initialize() -> void:
+	var catalog = preload("res://src/scenario_catalog.gd")
+	for item in catalog.SCENARIOS:
+		var scenario = Simulation.new()
+		if not check(scenario.start_scenario(str(item.id)) and scenario.scenario_id==item.id and scenario.cash==int(item.cash),"Scenario preset: "+str(item.id)):
+			return
+		var loaded = Simulation.new()
+		if not check(loaded.restore(scenario.snapshot()) and loaded.scenario_id==item.id and loaded.scenario_state=="active","Scenario save: "+str(item.id)):
+			return
+	var outage = Simulation.new()
+	outage.start_scenario("power")
+	outage.tick()
+	if not check(outage.scenario_event_started and outage.incident=="Power outage","Scripted blackout starts on day 2"):
+		return
+	var outage_copy = Simulation.new()
+	if not check(outage_copy.restore(outage.snapshot()) and outage_copy.scenario_event_started and outage_copy.incident_days==outage.incident_days,"Scenario incident persists across save"):
+		return
+	var campaign = Simulation.new()
+	campaign.start_scenario("c1")
+	campaign.day = 3
+	campaign.grid_size = 6
+	campaign.contracts = [0,1]
+	campaign.equipment.server = 2
+	campaign.equipment.database = 2
+	campaign.equipment.network = 2
+	campaign.rebuild_layout()
+	campaign.migrate_links()
+	var before_reward: int = campaign.cash
+	campaign.update_scenario()
+	campaign.update_scenario()
+	if not check(campaign.scenario_state=="won" and campaign.cash==before_reward+1800,"Scenario reward awarded once"):
+		return
+	var expired = Simulation.new()
+	expired.start_scenario("budget")
+	expired.day = 18
+	expired.update_scenario()
+	var expired_day: int = expired.day
+	expired.tick()
+	if not check(expired.scenario_state=="failed" and expired.day==expired_day,"Scenario deadline freezes failed run"):
+		return
+	var old_save = Simulation.new().snapshot()
+	old_save["version"] = 9
+	for key in ["scenario_id","scenario_state","scenario_event_started","scenario_event_days_ok"]:
+		old_save.erase(key)
+	var legacy_scenario = Simulation.new()
+	if not check(legacy_scenario.restore(old_save) and legacy_scenario.scenario_id=="","Legacy save remains sandbox"):
+		return
 	var sim = Simulation.new()
 	sim.rng.seed = 42
 	var initial: int = sim.cash
