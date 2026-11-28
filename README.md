@@ -21,3 +21,20 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 - Lean startup starts with $8,500 at Standard, preserving the difficulty scaling. Old saves remain readable. Release packaging stays opt-in.
 
 - CI exercises all 11 finite scenarios at each of the three difficulties with two fixed seeds (66 routes), including public gameplay actions and save/load during the run. It also checks impossible incident failure and endless mode.
+
+## RC16 Enterprise Edition
+- Three buildable equipment types (GPU rack, liquid cooling, storage array), seven optional cloud/AI products with price tiers and shared capacity/SLA penalties, and three abstract regional facilities with capacity upgrades, active-active/DR routing and regional incidents.
+- Opt-in workforce policies affect fatigue, morale and costs. Market share uses service volume, reputation and availability; three rival shares are a simplified distribution, not independently simulated companies. Legacy campaign goals and local capacity remain unchanged. Save v11 accepts older saves. Regions are capacity investments, not separate editable construction maps.
+
+- RC16 CI adds enterprise-specific tests and one additional runtime screenshot (39 capture cases total). Rival weights evolve with simulated market changes; the competitors remain aggregate market actors rather than fully modeled companies.
+
+### RC16 expanded enterprise systems
+- Every purchased region has a separate 8/16/24-slot modular construction floor plan with local power/cooling constraints, equipment sales, and compute/GPU/storage/database capacity. Base facility capacity remains compatible with older saves. Regional grids are simplified modular layouts, not copies of the main isometric campus.
+- Rival firms maintain cash, capacity, price, quality and profit and independently invest or change prices. Employees can be promoted individually at skill levels 2 and 3, increasing payroll and role effectiveness. Regional fire and insider breach may impose losses; Fire suppression/firewall modules reduce duration and expense. Save compatibility retained with optional v11 fields.
+
+- Regional floor-plan dialog adds a 40th runtime screenshot. Fire suppression currently uses the cooling-equipment icon as a placeholder.
+
+## RC17 Premium UI & Visual
+- Enterprise navigation splits business, regions, market and people; dashboard shows cloud net profit, SLA, share and regional capacity, with per-product daily delivery results and rival market meters.
+- Regional construction uses an interactive depth-sorted isometric tile view, equipment preview, hover states, buy/sell interactions and dedicated suppression art. It remains a regional module grid rather than the full local campus editor (no regional manual cabling).
+- Four-language labels and 41 runtime capture cases. Existing campaign and save version maintained; per-product results are optional fields. Release packaging stays opt-in.
