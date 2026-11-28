@@ -439,8 +439,13 @@ func _initialize() -> void:
 			architecture_fit = architecture_fit and pixel_map.cell_at(pixel_map.project_cell(2.5,2.5))==Vector2i(2,2)
 	var before_overlay: Dictionary = architecture_model.snapshot()
 	pixel_map.overhead_visible = false
+	var hidden: bool = not pixel_map.tray_view_active()
 	pixel_map.overhead_visible = true
-	var overlay_safe: bool = architecture_model.snapshot()==before_overlay
+	var shown: bool = pixel_map.tray_view_active()
+	pixel_map.wiring = true
+	var edit_hidden: bool = not pixel_map.tray_view_active()
+	pixel_map.wiring = false
+	var overlay_safe: bool = architecture_model.snapshot()==before_overlay and hidden and shown and edit_hidden
 	pixel_map.free()
 	if not check(architecture_fit,"Tall architectural walls and base fit three viewports at grid sizes 5 to 12"):
 		return
@@ -455,8 +460,8 @@ func _initialize() -> void:
 	var art_ok := true
 	for key in Simulation.EQUIPMENT:
 		var texture: AtlasTexture = pixel_map_script.equipment_art(key)
-		art_ok = art_ok and texture.atlas.get_size()==Vector2(640,512) and texture.region.size==Vector2(128,128) and Rect2(Vector2.ZERO,texture.atlas.get_size()).encloses(texture.region)
-	if not check(art_ok and preload("res://assets/art/premium_workers.svg").get_size()==Vector2(192,576) and preload("res://assets/art/rc8_furniture.svg").get_size()==Vector2(384,256) and preload("res://assets/art/rc8_tools.svg").get_size()==Vector2(384,32) and preload("res://assets/art/premium_tiles.svg").get_size()==Vector2(512,64) and preload("res://assets/art/diorama_stage.svg").get_size()==Vector2(1024,1024) and preload("res://assets/art/diorama_workers_back.svg").get_size()==Vector2(192,576) and preload("res://assets/art/diorama_details.svg").get_size()==Vector2(192,128) and preload("res://assets/art/premium_architecture.svg").get_size()==Vector2(512,96) and preload("res://assets/art/premium_glow.svg").get_size()==Vector2(128,128),"Studio atlas dimensions and complete equipment mapping"):
+		art_ok = art_ok and texture.atlas.get_size()==Vector2(1280,1024) and texture.region.size==Vector2(256,256) and Rect2(Vector2.ZERO,texture.atlas.get_size()).encloses(texture.region)
+	if not check(art_ok and preload("res://assets/art/rc10_workers.svg").get_size()==Vector2(384,1152) and preload("res://assets/art/rc10_furniture.svg").get_size()==Vector2(768,512) and preload("res://assets/art/rc8_tools.svg").get_size()==Vector2(384,32) and preload("res://assets/art/premium_tiles.svg").get_size()==Vector2(512,64) and preload("res://assets/art/diorama_stage.svg").get_size()==Vector2(1024,1024) and preload("res://assets/art/rc10_workers_back.svg").get_size()==Vector2(384,1152) and preload("res://assets/art/diorama_details.svg").get_size()==Vector2(192,128) and preload("res://assets/art/premium_architecture.svg").get_size()==Vector2(512,96) and preload("res://assets/art/premium_glow.svg").get_size()==Vector2(128,128),"Visual Master atlas dimensions and complete equipment mapping"):
 		return
 	var sound = CozyAudio.new()
 	var hum: AudioStreamWAV = sound.make_ambience()

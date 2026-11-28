@@ -62,3 +62,6 @@ The original RC6/RC7 art is retained as a base. The deterministic `tools/generat
 
 ## v1.0 RC9 — Architecture Edition
 RC8 pixel equipment, furniture, toolbar and worker atlases remain in use. Original in-engine polygons, lines, rack identifiers, aisle marks, overhead trays, wall thickness, live SOC displays and work gestures extend the existing graphics. No new external assets, static concept composites or paid art. Lighting and aisle coloring remain visual approximations; the existing simulation is authoritative. No changes to the underlying save schema, worker pathfinding, economy or audio.
+
+## v1.0 RC10 Visual Master Edition
+The four new rc10_*.svg atlases are original procedural pixel-style drawings, reproducible with tools/generate_rc10_assets.js. 256×256 equipment/furniture cells and 64×96 worker frames. No externally sourced or purchased sprites. In-engine roof sections, structural supports, lighting and shadows are visual approximations, not physically based rendering.
