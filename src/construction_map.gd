@@ -1018,7 +1018,7 @@ func work_direction(cell: Vector2i,idx: int) -> Vector2:
 		return Vector2.ZERO
 	var role: String = model.staff[idx].role
 	for step in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]:
-		var neighbor := cell+step
+		var neighbor: Vector2i = cell+Vector2i(step)
 		if not model.valid_cell(neighbor):
 			continue
 		if role=="Operations" and model.layout.has(model.cell_id(neighbor)):
