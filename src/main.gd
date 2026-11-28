@@ -423,8 +423,14 @@ func capture_preview() -> void:
 		sim.sign_contract(1)
 		sim.start_cyber("Ransomware" if ransomware else "DDoS",4)
 		sim.tick()
-		if ransomware and sim.infected.is_empty():
-			sim.infected.append("1,0")
+		if ransomware:
+			for attempt in range(2):
+				if sim.infected.is_empty():
+					sim.tick()
+			if sim.infected.is_empty():
+				push_error("Ransomware capture requires a simulated infection")
+				get_tree().quit(1)
+				return
 		select_sidebar(true)
 		select_shop("Security")
 		refresh()
