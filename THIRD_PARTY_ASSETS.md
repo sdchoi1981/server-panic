@@ -59,3 +59,6 @@ Original assets in tools/generate_diorama_assets.js: studio stage (two 1024×512
 
 ## v1.0 RC8 — Studio Edition
 The original RC6/RC7 art is retained as a base. The deterministic `tools/generate_rc8_assets.js` adds original detail overlays for all 17 equipment sprites and six furniture sprites (128×128 cells), including rack face variants, individual ports, panoramic SOC dashboards and desk accessories. Twelve new 32×32 tool icons are drawn as original SVG paths. No third-party art or concept mockups are embedded. The stage remains an isolated diorama with no city, roads or cars. The decorative roof service block, vertical facade supports and canopy posts are rendered in-engine; they are not independently purchasable equipment. Lighting is composited, not physically based. Original employee art and simulation remain unchanged.
+
+## v1.0 RC9 — Architecture Edition
+RC8 pixel equipment, furniture, toolbar and worker atlases remain in use. Original in-engine polygons, lines, rack identifiers, aisle marks, overhead trays, wall thickness, live SOC displays and work gestures extend the existing graphics. No new external assets, static concept composites or paid art. Lighting and aisle coloring remain visual approximations; the existing simulation is authoritative. No changes to the underlying save schema, worker pathfinding, economy or audio.
