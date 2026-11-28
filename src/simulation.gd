@@ -166,8 +166,8 @@ func can_walk(a: Vector2i,b: Vector2i) -> bool:
 		return false
 	return true
 
-func walking_path(start: Vector2i,goal: Vector2i) -> Array:
-	if not walkable(start) or not walkable(goal):
+func walking_path(start: Vector2i,goal: Vector2i,blocked: Dictionary = {}) -> Array:
+	if not walkable(start) or not walkable(goal) or (goal!=start and blocked.has(goal)):
 		return []
 	var queue: Array[Vector2i] = [start]
 	var previous: Dictionary = {}
@@ -184,7 +184,7 @@ func walking_path(start: Vector2i,goal: Vector2i) -> Array:
 			return path
 		for delta in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]:
 			var next: Vector2i = cell+delta
-			if not previous.has(next) and can_walk(cell,next):
+			if not previous.has(next) and not blocked.has(next) and can_walk(cell,next):
 				previous[next] = cell
 				queue.append(next)
 	return []
