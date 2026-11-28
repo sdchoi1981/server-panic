@@ -36,10 +36,8 @@ func _draw() -> void:
 		points.append(Vector2(plot.position.x+fraction*plot.size.x,plot.position.y+(hi-v)/maxf(1.0,hi-lo)*plot.size.y))
 	var color := Color("#79e1b8") if field=="profit" else (Color("#8ebcf2") if field=="traffic" else Color("#e6bc73"))
 	if points.size()>1:
-		var area := points.duplicate()
-		area.append(Vector2(points[-1].x,plot.end.y))
-		area.append(Vector2(points[0].x,plot.end.y))
-		draw_colored_polygon(area,Color(color.r,color.g,color.b,0.12))
+		for p in points:
+			draw_line(p,Vector2(p.x,plot.end.y),Color(color.r,color.g,color.b,0.13),2.0)
 		draw_polyline(points,color,2.5,true)
 	for p in points:
 		draw_circle(p,2.5,color)
