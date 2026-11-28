@@ -687,12 +687,12 @@ func show_title() -> void:
 	demo.buy_at("firewall",Vector2i(0,2))
 	demo.buy_at("switch",Vector2i(2,2))
 	demo.buy_at("cooler",Vector2i(3,3))
-	demo.buy_at("siem",Vector2i(3,6))
 	for i in range(3):
 		demo.hire_staff()
 	demo.assign_staff(2,"Security")
 	demo.assign_staff(3,"Research")
 	populate_campus(demo)
+	demo.buy_at("siem",Vector2i(3,6))
 	build_demo_rooms(demo)
 	for pos in [Vector2i(1,2),Vector2i(0,2),Vector2i(2,2),Vector2i(3,6)]:
 		demo.connect_at(Vector2i(2,0),pos)
