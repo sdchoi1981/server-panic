@@ -438,6 +438,12 @@ func _initialize() -> void:
 			architecture_fit = architecture_fit and top.y>=0.0 and bottom.y<=viewport.y
 			architecture_fit = architecture_fit and pixel_map.cell_at(pixel_map.project_cell(2.5,2.5))==Vector2i(2,2)
 	var before_overlay: Dictionary = architecture_model.snapshot()
+	pixel_map.queue_zoom(1.12,Vector2(200,200))
+	var zoom_queued: bool = is_equal_approx(pixel_map.zoom_goal,1.12) and is_equal_approx(pixel_map.zoom,1.0)
+	pixel_map.reset_camera()
+	if not check(zoom_queued and pixel_map.zoom_goal<0.0 and architecture_model.snapshot()==before_overlay,"RC12 queued zoom and reset do not mutate simulation"):
+		pixel_map.free()
+		return
 	pixel_map.overhead_visible = false
 	var hidden: bool = not pixel_map.tray_view_active()
 	pixel_map.overhead_visible = true

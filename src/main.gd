@@ -1782,5 +1782,5 @@ func populate_premium_showroom(model: Simulation) -> void:
 	var keys := ["cache","ddos","security","router","switch","balancer","ids","ips","siem"]
 	var cells := [Vector2i(0,1),Vector2i(1,1),Vector2i(2,1),Vector2i(3,1),Vector2i(0,3),Vector2i(1,3),Vector2i(2,3),Vector2i(3,3),Vector2i(4,4)]
 	for i in range(keys.size()):
-		if not model.layout.has(model.cell_id(cells[i])):
-			model.buy_at(keys[i],cells[i])
+		if not model.buy_at(keys[i],cells[i]):
+			model.buy(keys[i])
