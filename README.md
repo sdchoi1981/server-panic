@@ -47,3 +47,5 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 ## RC19 Fun & Polish
 - Contextual operations status strip, actionable panel shortcuts, equipment guidance, animated build rings and rack activity, rank marks, recovery and achievement sound cues.
 - Optional short customer opportunities in sandbox/endless; accept, maintain capacity and uptime for several days, collect a one-time bonus. Campaign routes remain unaffected. Four-language UI. RNG save precision fix uses exact 32-bit words; legacy string fallback retained. Runtime visual and human playtest verification pending.
+
+- Adds optional-opportunity integration tests and 42nd actual runtime capture. New visual feedback is drawn in-engine; not a full art replacement.

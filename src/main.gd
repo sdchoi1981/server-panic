@@ -253,6 +253,7 @@ func _ready() -> void:
 	pulse_row.add_child(label("OPERATIONS",12,BLUE))
 	pulse_status = label("",14,INK)
 	pulse_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pulse_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	pulse_row.add_child(pulse_status)
 	pulse_action = action("Inspect",func(): open_sidebar(pulse_target))
 	pulse_row.add_child(pulse_action)
@@ -458,7 +459,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play") or args.has("--capture-enterprise") or args.has("--capture-regional-builder") or args.has("--capture-enterprise-market"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night") or args.has("--capture-architecture") or args.has("--capture-architecture-exterior") or args.has("--capture-overview") or args.has("--capture-master-day") or args.has("--capture-master-night") or args.has("--capture-master-clean") or args.has("--capture-master-detail") or args.has("--capture-art-day") or args.has("--capture-art-night") or args.has("--capture-art-exterior") or args.has("--capture-art-overview") or args.has("--capture-scenario-menu") or args.has("--capture-scenario-play") or args.has("--capture-enterprise") or args.has("--capture-regional-builder") or args.has("--capture-enterprise-market") or args.has("--capture-polish"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -689,6 +690,13 @@ func refresh() -> void:
 	map_view.queue_redraw()
 
 func capture_preview() -> void:
+	var polish_capture := OS.get_cmdline_user_args().has("--capture-polish")
+	if polish_capture:
+		populate_architecture_showroom(sim)
+		sim.polish.index=1
+		sim.polish.remaining=3
+		open_sidebar("Overview")
+		refresh()
 	var regional_capture := OS.get_cmdline_user_args().has("--capture-regional-builder")
 	var enterprise_market_capture := OS.get_cmdline_user_args().has("--capture-enterprise-market")
 	var enterprise_capture := OS.get_cmdline_user_args().has("--capture-enterprise") or regional_capture or enterprise_market_capture
@@ -940,6 +948,8 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-ScenarioPlay.png"
 	if enterprise_capture:
 		filename = "DataCenterTycoon-RegionalBuilder.png" if regional_capture else ("DataCenterTycoon-EnterpriseMarket.png" if enterprise_market_capture else "DataCenterTycoon-Enterprise.png")
+	if polish_capture:
+		filename = "DataCenterTycoon-Polish.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
