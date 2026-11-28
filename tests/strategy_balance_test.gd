@@ -15,6 +15,7 @@ func _initialize() -> void:
 			m.market_economy.activate(m)
 			m.customer_market.activate(m)
 			m.strategy.enable_customer_growth(m)
+			m.customer_market.standby=true
 			if not m.strategy.choose_profile(m,profile):
 				push_error("RC37 balance: profile unavailable")
 				quit(1)
@@ -36,6 +37,13 @@ func _initialize() -> void:
 					m.hire_staff()
 					if m.staff.size()==2:
 						m.assign_staff(int(m.staff.back().id),"Security")
+				if m.staff_skill("Security")>0:
+					m.automation=true
+				for lease in m.customer_market.leases:
+					if m.cash>5000 and m.customer_market.can_credit(m,lease):
+						m.customer_market.credit(m,int(lease.id))
+					if m.customer_market.can_renew(m,lease) and int(lease.sector)==[0,0,2,3][profile]:
+						m.customer_market.request_renewal(m,int(lease.id))
 				if m.strategy.pending:
 					m.strategy.choose_story(m,0 if m.cash>18000 else 1)
 				if m.cash>12000 and m.strategy.training.is_empty():
@@ -60,7 +68,9 @@ func _initialize() -> void:
 					if not accepted and m.day>=m.customer_market.next_day+2:
 						m.customer_market.skip(m)
 				if m.cash>22000:
-					Routes.build_to(m,{"ddos":1,"backup":1})
+					Routes.build_to(m,{"ddos":2,"backup":1,"ups":1})
+				if m.cash>30000 and m.power_supply()-8000.0+float(m.equipment.ups)*2500.0+6000.0<m.power_draw():
+					Routes.build_to(m,{"generator":mini(6,int(m.equipment.generator)+1)})
 				if m.customer_market.expired>=1 and m.cash>18000:
 					match profile:
 						1: m.enterprise.set_plan("vm",2)
@@ -78,7 +88,7 @@ func _initialize() -> void:
 					push_error("RC39 balance: invalid simulation state")
 					quit(1)
 					return
-			outcomes.append({"profile":profile,"seed":seed,"day":m.day,"cash":m.cash,"profit":m.daily_profit,"uptime":m.uptime,"wins":m.customer_market.won,"completed_leases":m.customer_market.expired,"starter_rewarded":m.strategy.starter_rewarded,"customer_driven":m.strategy.customer_driven,"sector_wins":m.customer_market.sector_wins.duplicate(),"missed_tenders":m.customer_market.missed_tenders,"market_net":m.customer_market.total_net,"overhead":m.strategy.facility_overhead(m),"churn":m.customer_market.churn,"stable_days":m.strategy.total_stable,"milestones":m.strategy.milestones.duplicate(),"story_wins":m.strategy.story_success})
+			outcomes.append({"profile":profile,"seed":seed,"day":m.day,"cash":m.cash,"profit":m.daily_profit,"uptime":m.uptime,"wins":m.customer_market.won,"completed_leases":m.customer_market.expired,"renewals":m.customer_market.renewed,"recovery_credits":m.customer_market.saved_accounts,"starter_rewarded":m.strategy.starter_rewarded,"customer_driven":m.strategy.customer_driven,"sector_wins":m.customer_market.sector_wins.duplicate(),"missed_tenders":m.customer_market.missed_tenders,"market_net":m.customer_market.total_net,"overhead":m.strategy.facility_overhead(m),"churn":m.customer_market.churn,"stable_days":m.strategy.total_stable,"milestones":m.strategy.milestones.duplicate(),"story_wins":m.strategy.story_success})
 	print("STRATEGY_BALANCE "+JSON.stringify(outcomes))
 	quit(0)
 
