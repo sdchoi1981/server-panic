@@ -153,7 +153,7 @@ func tick(model, online: Dictionary, local_outage: bool = false) -> Dictionary:
 		var price_factor: float = [0.0,0.8,1.0,1.35][tier]
 		var demand_factor: float = [0.0,1.25,1.0,0.70][tier]
 		var price_pressure: float = clampf(1.0+(average_rival_price()-1.0)*0.35,0.8,1.15)
-		var requested: float = float(item.units)*demand_factor*(0.7+model.reputation/150.0)*price_pressure
+		var requested: float = float(item.units)*demand_factor*(0.7+model.reputation/150.0)*price_pressure*model.strategy.cloud_access_factor(model)
 		var available: float = minf(shared,shared*workload_factor)
 		if key in ["training","inference","rental"]:
 			available = minf(available,gpu_free)
