@@ -72,6 +72,7 @@ var settings_layer: Control
 var music_volume: float = 0.65
 var effects_volume: float = 0.8
 var ambient_volume: float = 0.45
+var mode_buttons: Dictionary = {}
 var staff_panel: VBoxContainer
 var staff_list: VBoxContainer
 var staff_summary: Label
@@ -180,19 +181,30 @@ func _ready() -> void:
 	var room_title := label("Facility", 17, BLUE)
 	room_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tools.add_child(room_title)
-	tools.add_child(tool_action("MOVE",0,func(): map_view.select_move()))
+	var move_tool := tool_action("MOVE",0,func(): map_view.select_move())
+	tools.add_child(move_tool)
+	mode_buttons["move"] = move_tool
 	var rotate_button := action("Turn",func(): map_view.select_rotate())
 	rotate_button.icon = toolbar_icon(5)
-	rotate_button.add_theme_constant_override("icon_max_width",16)
+	rotate_button.expand_icon = true
+	rotate_button.add_theme_constant_override("icon_max_width",20)
 	rotate_button.add_theme_font_size_override("font_size",13)
 	tools.add_child(rotate_button)
-	tools.add_child(tool_action("CABLE",1,func(): map_view.select_wire()))
-	tools.add_child(tool_action("HEAT",2,func(): map_view.heat_view = not map_view.heat_view))
-	tools.add_child(tool_action("ISOLATE",3,func(): map_view.select_isolate()))
+	mode_buttons["rotate"] = rotate_button
+	var cable_tool := tool_action("CABLE",1,func(): map_view.select_wire())
+	tools.add_child(cable_tool)
+	mode_buttons["wire"] = cable_tool
+	var heat_tool := tool_action("HEAT",2,func(): map_view.heat_view = not map_view.heat_view; refresh())
+	tools.add_child(heat_tool)
+	mode_buttons["heat"] = heat_tool
+	var isolate_tool := tool_action("ISOLATE",3,func(): map_view.select_isolate())
+	tools.add_child(isolate_tool)
+	mode_buttons["isolate"] = isolate_tool
 	expand_button = tool_action("EXPAND $3500",4,expand_room)
 	tools.add_child(expand_button)
 	var reset_button := tool_action("RESET VIEW",5,func(): map_view.reset_camera())
 	reset_button.text = ""
+	reset_button.custom_minimum_size.x = 36
 	reset_button.set_meta("l10n","")
 	reset_button.tooltip_text = t("RESET VIEW")
 	tools.add_child(reset_button)
@@ -479,6 +491,7 @@ func new_game() -> void:
 
 func refresh() -> void:
 	apply_audio()
+	refresh_mode_buttons()
 	sim.update_tutorial()
 	refresh_goals()
 	refresh_rooms()
@@ -649,6 +662,7 @@ func show_title() -> void:
 	hud.hide()
 	title_layer = Control.new()
 	add_child(title_layer)
+	apply_audio()
 	title_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
 	shade.color = Color("#142b3a")
@@ -770,6 +784,7 @@ func close_title() -> void:
 		title_layer.queue_free()
 		title_layer = null
 		hud.show()
+		apply_audio()
 
 func migrate_legacy_save() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
@@ -1284,6 +1299,16 @@ func tool_action(value: String,index: int,callback: Callable) -> Button:
 	var button := action(value,callback)
 	button.icon = toolbar_icon(index)
 	button.expand_icon = true
+	button.custom_minimum_size.y = 36
 	button.add_theme_constant_override("icon_max_width",20)
 	button.add_theme_font_size_override("font_size",13)
 	return button
+
+func refresh_mode_buttons() -> void:
+	if not is_instance_valid(map_view):
+		return
+	var modes := {"move":map_view.moving,"rotate":map_view.rotating,"wire":map_view.wiring,"heat":map_view.heat_view,"isolate":map_view.isolating}
+	for key in mode_buttons:
+		var btn: Button = mode_buttons[key]
+		btn.modulate = Color("#88efcd") if modes.get(key,false) else Color.WHITE
+		btn.tooltip_text = t(str(btn.get_meta("l10n",btn.text)))
