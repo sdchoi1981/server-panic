@@ -81,6 +81,30 @@ func metrics(model) -> Dictionary:
 	var heat: float=heat_sum/maxf(1.0,float(racks)) if racks>0 else 1.0
 	_layout_result={"heat":heat,"power":clampf(1.0+(heat-1.0)*0.35,0.88,1.16),"hotspots":hotspots,"cooled":cooled,"racks":racks,"cells":cells}
 	return _layout_result
+func bid_bonus(sector: int) -> int:
+	if not enabled or profile==0:
+		return 0
+	if profile==1:
+		return 14 if sector==0 else (6 if sector==1 else -4)
+	if profile==2:
+		return 14 if sector==2 else (6 if sector==1 else -4)
+	return 14 if sector==3 else (-4 if sector==0 else 0)
+
+func facility_overhead(model) -> int:
+	if not enabled:
+		return 0
+	# Larger facilities have higher rent, network transit and infrastructure service costs.
+	return maxi(0,model.grid_size*model.grid_size-25)*9+maxi(0,model.day-30)*4
+
+func service_margin(key: String) -> float:
+	if not enabled:
+		return 1.0
+	match profile:
+		1: return 1.18 if key in ["vm","object"] else 0.90
+		2: return 1.18 if key in ["db","kube"] else 0.90
+		3: return 1.22 if key in ["training","inference","rental"] else 0.88
+	return 1.0
+
 func power_multiplier(model) -> float:
 	return float(metrics(model).power)*float(PROFILES[profile].power) if enabled else 1.0
 func compute_multiplier() -> float:
