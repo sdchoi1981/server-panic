@@ -47,6 +47,8 @@ jobs:
         run: timeout 120 godot --headless --path . --script res://tests/long_run_test.gd
       - name: Polish opportunity tests
         run: timeout 60 godot --headless --path . --script res://tests/polish_test.gd
+      - name: Premium contract and campaign replay tests
+        run: timeout 60 godot --headless --path . --script res://tests/business_depth_test.gd
       - name: Scene smoke test
         shell: bash
         run: |
@@ -164,6 +166,12 @@ jobs:
           assert {x["scenario"] for x in exteriors} == {"c1","c2","c3","c4","c5","c6"}
           assert len({x["district"] for x in exteriors}) == 6 and all(x["exterior"] for x in exteriors)
           assert {x["day"] for x in rows if x["scenario"] == "endless" and x["stage"] == "growth-exterior" and x["exterior"]} == {30,100,365}
+          bids = {x["stage"]: x for x in rows if x["scenario"] == "premium-bid"}
+          assert set(bids) == {"01-offer","02-active","03-result"}
+          assert bids["02-active"]["bid_active"] >= 0
+          assert bids["03-result"]["bid_active"] == -1
+          assert bids["03-result"]["bid_completed"] + bids["03-result"]["bid_failed"] == 1
+          assert all(1 <= x["medal"] <= 3 for x in rows if x["stage"] == "05-complete")
           for row in rows:
               assert row["campus_tier"] == (0 if row["grid"] < 7 else (1 if row["grid"] < 10 else 2))
               assert (folder / row["file"]).stat().st_size > 1000, row
