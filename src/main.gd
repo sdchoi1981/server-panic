@@ -4,6 +4,7 @@ const Simulation = preload("res://src/simulation.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
 const MASCOT = preload("res://assets/art/mascot.svg")
+const CAMPUS_BRAND = preload("res://assets/art/campus_brand.svg")
 const L10N = preload("res://src/localization.gd")
 const SaveService = preload("res://src/save_service.gd")
 const AUTO_PATH = "user://autosave.json"
@@ -607,10 +608,10 @@ func show_title() -> void:
 	menu.custom_minimum_size = Vector2(470, 0)
 	menu.add_theme_constant_override("separation", 7)
 	var art := TextureRect.new()
-	art.texture = MASCOT
+	art.texture = CAMPUS_BRAND
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size = Vector2(250, 138)
+	art.custom_minimum_size = Vector2(320, 138)
 	menu.add_child(art)
 	var heading := label("DATA CENTER TYCOON", 36, BLUE)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
