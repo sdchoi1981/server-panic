@@ -682,7 +682,7 @@ func show_title() -> void:
 		slots.add_item(t("Save slot %d") % (index+1))
 	slots.select(chosen_slot)
 	slots.set_meta("slot_options",true)
-	slots.item_selected.connect(func(index: int): chosen_slot = index; load_btn.disabled = not SaveService.has_save(slot_path(false)); auto_load.disabled = not SaveService.has_save(slot_path(true)))
+	slots.item_selected.connect(func(index: int): chosen_slot = index; load_btn.disabled = not SaveService.has_save(slot_path(false,chosen_slot)); auto_load.disabled = not SaveService.has_save(slot_path(true,chosen_slot)))
 	style_option(slots)
 	menu.add_child(slots)
 	var languages := OptionButton.new()
