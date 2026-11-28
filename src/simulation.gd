@@ -490,7 +490,8 @@ func staff_day() -> void:
 			research_job = ""
 			research_progress = 0
 	for worker in staff:
-		worker.xp += 1
+		if worker.skill < 3:
+			worker.xp += 1
 		if worker.xp >= 5 and worker.skill < 3:
 			worker.skill += 1
 			worker.xp = 0
@@ -517,7 +518,9 @@ func tick() -> void:
 		cyber_stage = 1 if incident in CYBER_EVENTS else 0
 		log_event("Incident: %s detected!" % incident)
 	staff_day()
+	var auto_cost: int = cash
 	automated_response()
+	auto_cost -= cash
 	traffic = demand() * rng.randf_range(0.85, 1.15)
 	var online := online_counts()
 	if cyber_active():
@@ -551,8 +554,8 @@ func tick() -> void:
 	if incident_days > 0:
 		incident_days -= 1
 	response_guard = maxi(0,response_guard-1)
-	daily_profit = roundi(income() * uptime / 100.0) - upkeep() - loss
-	cash += daily_profit
+	daily_profit = roundi(income() * uptime / 100.0) - upkeep() - loss - auto_cost
+	cash += daily_profit + auto_cost
 	reputation = clampf(reputation + (0.65 if uptime >= 98.0 else -(100.0 - uptime) * 0.07) - loss / 1200.0, 0.0, 100.0)
 	if loss > 0:
 		log_event("Incident costs: $%d." % loss)
