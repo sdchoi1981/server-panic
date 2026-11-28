@@ -89,6 +89,11 @@ const TUTORIAL = [
 	"Use EXPAND to grow the facility."
 ]
 var zones: Dictionary = {}
+var rooms: Array = []
+var history: Array = []
+const HISTORY_LIMIT = 90
+const ROOM_TILE_COST = 90
+const ROOM_BASE_COST = 250
 var claimed_missions: Array[int] = []
 var tutorial_step: int = 0
 var tutorial_skipped: bool = false
@@ -97,7 +102,7 @@ func zone_at(cell: Vector2i) -> String:
 	return str(zones.get(cell_id(cell),"Server"))
 
 func set_zone(cell: Vector2i, zone: String) -> bool:
-	if not valid_cell(cell) or not zone in ZONES:
+	if not valid_cell(cell) or not zone in ZONES or room_index(cell)>=0:
 		return false
 	var id := cell_id(cell)
 	if zone == "Server":
@@ -105,6 +110,70 @@ func set_zone(cell: Vector2i, zone: String) -> bool:
 	else:
 		zones[id] = zone
 	return true
+
+func room_rect(room: Dictionary) -> Rect2i:
+	return Rect2i(int(room.x),int(room.y),int(room.w),int(room.h))
+
+func room_index(cell: Vector2i) -> int:
+	for i in range(rooms.size()):
+		if room_rect(rooms[i]).has_point(cell):
+			return i
+	return -1
+
+func normalized_room(a: Vector2i, b: Vector2i) -> Rect2i:
+	var low := Vector2i(mini(a.x,b.x),mini(a.y,b.y))
+	return Rect2i(low,Vector2i(absi(a.x-b.x)+1,absi(a.y-b.y)+1))
+
+func room_cost(rect: Rect2i) -> int:
+	return ROOM_BASE_COST+rect.get_area()*ROOM_TILE_COST
+
+func room_valid(rect: Rect2i, kind: String) -> bool:
+	if not kind in ZONES or rect.size.x<2 or rect.size.y<2 or not valid_cell(rect.position) or not valid_cell(rect.end-Vector2i.ONE):
+		return false
+	for room in rooms:
+		if room_rect(room).intersects(rect):
+			return false
+	for x in range(rect.position.x,rect.end.x):
+		for y in range(rect.position.y,rect.end.y):
+			if layout.has(cell_id(Vector2i(x,y))):
+				return false
+	return true
+
+func construct_room(a: Vector2i,b: Vector2i,kind: String) -> bool:
+	var rect := normalized_room(a,b)
+	if not room_valid(rect,kind) or cash<room_cost(rect):
+		return false
+	cash -= room_cost(rect)
+	add_room(rect,kind)
+	log_event("Room constructed: %s." % kind)
+	return true
+
+func add_room(rect: Rect2i,kind: String) -> void:
+	for x in range(rect.position.x,rect.end.x):
+		for y in range(rect.position.y,rect.end.y):
+			set_zone(Vector2i(x,y),kind)
+	rooms.append({"x":rect.position.x,"y":rect.position.y,"w":rect.size.x,"h":rect.size.y,"kind":kind})
+
+func demolish_room(cell: Vector2i) -> bool:
+	var index := room_index(cell)
+	if index<0:
+		return false
+	var rect := room_rect(rooms[index])
+	rooms.remove_at(index)
+	for x in range(rect.position.x,rect.end.x):
+		for y in range(rect.position.y,rect.end.y):
+			set_zone(Vector2i(x,y),"Server")
+	log_event("Room demolished.")
+	return true
+
+func equipment_allowed(cell: Vector2i) -> bool:
+	var index := room_index(cell)
+	return index<0 or rooms[index].kind=="Server"
+
+func record_history(revenue: int, expenses: int) -> void:
+	history.append({"day":day,"revenue":revenue,"expenses":expenses,"profit":daily_profit,"cash":cash,"traffic":traffic,"uptime":uptime})
+	while history.size()>HISTORY_LIMIT:
+		history.pop_front()
 
 func mission_ready(index: int) -> bool:
 	match index:
@@ -338,7 +407,7 @@ func buy(key: String) -> bool:
 	return buy_at(key, first_free())
 
 func buy_at(key: String, cell: Vector2i) -> bool:
-	if not can_buy(key) or not valid_cell(cell) or layout.has(cell_id(cell)):
+	if not can_buy(key) or not valid_cell(cell) or layout.has(cell_id(cell)) or not equipment_allowed(cell):
 		return false
 	cash -= int(EQUIPMENT[key].cost)
 	equipment[key] += 1
@@ -349,7 +418,7 @@ func buy_at(key: String, cell: Vector2i) -> bool:
 func move_at(source: Vector2i, target: Vector2i) -> bool:
 	var from_id := cell_id(source)
 	var to_id := cell_id(target)
-	if not valid_cell(source) or not valid_cell(target) or not layout.has(from_id) or layout.has(to_id):
+	if not valid_cell(source) or not valid_cell(target) or not layout.has(from_id) or layout.has(to_id) or not equipment_allowed(target):
 		return false
 	layout[to_id] = layout[from_id]
 	layout.erase(from_id)
@@ -659,8 +728,11 @@ func tick() -> void:
 	if incident_days > 0:
 		incident_days -= 1
 	response_guard = maxi(0,response_guard-1)
-	daily_profit = roundi(income() * uptime / 100.0 * (1.12 if difficulty=="Relaxed" else (0.92 if difficulty=="Expert" else 1.0))) - upkeep() - loss - auto_cost
+	var revenue := roundi(income() * uptime / 100.0 * (1.12 if difficulty=="Relaxed" else (0.92 if difficulty=="Expert" else 1.0)))
+	var expenses := upkeep() + loss + auto_cost
+	daily_profit = revenue - expenses
 	cash += daily_profit + auto_cost
+	record_history(revenue,expenses)
 	reputation = clampf(reputation + (0.65 if uptime >= 98.0 else -(100.0 - uptime) * 0.07) - loss / 1200.0, 0.0, 100.0)
 	if loss > 0:
 		log_event("Incident costs: $%d." % loss)
@@ -674,10 +746,10 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 7, "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
+	return {"version": 8, "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
 
 func restore(data: Dictionary) -> bool:
-	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
+	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
 		return false
 	for key in EQUIPMENT:
 		if not data.equipment.has(key) and (int(data.get("version",1)) >= 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
@@ -783,6 +855,7 @@ func restore(data: Dictionary) -> bool:
 	research_progress = clampi(int(data.get("research_progress",0)),0,7) if not research_job.is_empty() else 0
 	wear = clampf(float(data.get("wear",0.0)),0.0,100.0)
 	last_auto_day = int(data.get("last_auto_day",-1))
+	rooms.clear()
 	zones.clear()
 	var saved_zones = data.get("zones",{})
 	if saved_zones is Dictionary:
@@ -807,4 +880,34 @@ func restore(data: Dictionary) -> bool:
 		difficulty = "Standard"
 	victory = bool(data.get("victory",false))
 	stable_days = maxi(0,int(data.get("stable_days",0)))
+	var saved_rooms = data.get("rooms",[])
+	if saved_rooms is Array:
+		for room in saved_rooms:
+			if not room is Dictionary or not room.has_all(["x","y","w","h","kind"]):
+				continue
+			var rect := room_rect(room)
+			var kind := str(room.kind)
+			# Server rooms may already contain racks in a valid saved game.
+			var valid := kind in ZONES and rect.size.x>=2 and rect.size.y>=2 and valid_cell(rect.position) and valid_cell(rect.end-Vector2i.ONE)
+			for existing in rooms:
+				if room_rect(existing).intersects(rect):
+					valid = false
+			if kind!="Server":
+				for id in layout:
+					if rect.has_point(parse_cell(str(id))):
+						valid = false
+			if valid:
+				add_room(rect,kind)
+	history.clear()
+	var saved_history = data.get("history",[])
+	if saved_history is Array:
+		var previous_day := 0
+		for row in saved_history.slice(maxi(0,saved_history.size()-HISTORY_LIMIT)):
+			if not row is Dictionary or not row.has_all(["day","revenue","expenses","profit","cash","traffic","uptime"]):
+				continue
+			var d := int(row.day)
+			if d<=previous_day or d>day:
+				continue
+			previous_day = d
+			history.append({"day":d,"revenue":int(row.revenue),"expenses":int(row.expenses),"profit":int(row.profit),"cash":int(row.cash),"traffic":maxf(0.0,float(row.traffic)),"uptime":clampf(float(row.uptime),0.0,100.0)})
 	return true

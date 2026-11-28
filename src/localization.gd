@@ -788,7 +788,29 @@ const WORDS = {
 "Incident: %s detected!": ["장애 발생: %s!","障害検知：%s！","检测到事件：%s！"],
 "Incident costs: %s.": ["장애 비용: %s.","障害費用：%s。","事件成本：%s。"],
 "Incident resolved: %s.": ["장애 해결: %s.","障害解決：%s。","事件解决：%s。"],
-"Simulation speed: %sx.": ["진행 속도: %s배.","速度：%s倍。","模拟速度：%s倍。"]
+"Simulation speed: %sx.": ["진행 속도: %s배.","速度：%s倍。","模拟速度：%s倍。"],
+"Stats": ["통계","統計","统计"],
+"Company analytics": ["경영 통계","経営統計","经营统计"],
+"Revenue": ["매출","売上","收入"],
+"Expenses": ["운영비","運営費","运营成本"],
+"Period profit": ["최근 30일 수익","直近30日利益","最近30日利润"],
+"Average uptime": ["평균 가용성","平均稼働率","平均可用率"],
+"Advance a day to collect statistics.": ["하루를 진행하면 통계가 수집됩니다.","1日進めると統計を収集します。","推进一天以收集统计。"],
+"Daily operating results. Construction and mission rewards are reflected in cash, not operating profit.": ["일일 운영 실적입니다. 건설비와 미션 보상은 운영 수익이 아닌 보유 자금에 반영됩니다.","日次運営実績。建設費と報酬は資金に反映されます。","每日运营结果。建设费用和任务奖励计入资金，而非运营利润。"],
+"Build a room by selecting two opposite corners. Minimum 2x2.": ["반대편 모서리 두 곳을 선택해 방을 건설하세요. 최소 2×2.","対角の2点を選択して部屋を建設。最小2×2。","选择两个对角建造房间，最小2×2。"],
+"Demolish room": ["방 철거","部屋撤去","拆除房间"],
+"Toggle walls": ["벽 표시 전환","壁表示切替","切换墙体显示"],
+"Open floor zones": ["개방형 구역","開放区域","开放区域"],
+"Build": ["건설","建設","建造"],
+"Rooms: %d": ["방: %d개","部屋：%d","房间：%d"],
+"Select two opposite corners of an empty room.": ["빈 공간의 반대편 모서리를 두 곳 선택하세요.","空き区域の対角2点を選択。","选择空地的两个对角。"],
+"Click a room to remove its walls and furniture.": ["철거할 방을 클릭하세요.","撤去する部屋を選択。","点击要拆除的房间。"],
+"Select an existing room.": ["기존 방을 선택하세요.","既存の部屋を選択。","选择已有房间。"],
+"Choose the opposite corner.": ["반대편 모서리를 선택하세요.","反対側の角を選択。","选择另一角。"],
+"Room constructed.": ["방 건설 완료.","部屋建設完了。","房间建成。"],
+"Room demolished.": ["방 철거 완료.","部屋撤去完了。","房间已拆除。"],
+"Room needs empty space, 2x2 minimum and sufficient funds.": ["빈 공간, 최소 2×2 크기와 건설 자금이 필요합니다.","空き区域、最小2×2と資金が必要。","需要空地、至少2×2和足够资金。"],
+"Room constructed: %s.": ["방 건설: %s.","部屋建設：%s。","房间建成：%s。"]
 }
 
 static func phrase(key: String, locale: String) -> String:
@@ -797,7 +819,7 @@ static func phrase(key: String, locale: String) -> String:
 		return key
 	return WORDS[key][index]
 
-const LOG_PATTERNS = ["Mission reward: %s.","Built %s at %s.","Expanded data center to %s x %s.","Signed: %s.","Cancelled: %s (-3 reputation).","SOC alert: %s.","Device isolated: %s.","Security research upgraded to L%s.","SOC: compromised device %s. Isolate and restore.","Hired %s.","Research started: %s.","Research completed: %s L%s.","%s gained a skill level.","Incident: %s detected!","Incident costs: %s.","Incident resolved: %s.","Simulation speed: %sx."]
+const LOG_PATTERNS = ["Room constructed: %s.","Mission reward: %s.","Built %s at %s.","Expanded data center to %s x %s.","Signed: %s.","Cancelled: %s (-3 reputation).","SOC alert: %s.","Device isolated: %s.","Security research upgraded to L%s.","SOC: compromised device %s. Isolate and restore.","Hired %s.","Research started: %s.","Research completed: %s L%s.","%s gained a skill level.","Incident: %s detected!","Incident costs: %s.","Incident resolved: %s.","Simulation speed: %sx."]
 
 static func log_line(line: String, locale: String) -> String:
 	if locale=="en":
