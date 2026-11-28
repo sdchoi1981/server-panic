@@ -64,8 +64,87 @@ const TRANSIT_KEYS = ["network", "router", "switch", "balancer", "firewall", "dd
 const WATTS = {"server": 1800, "database": 1400, "cache": 800, "network": 350, "firewall": 450, "ddos": 600, "backup": 700, "security": 0, "router": 250, "switch": 200, "balancer": 400, "ups": 100, "generator": 0, "cooler": 700, "ids": 150, "ips": 300, "siem": 350}
 const BASE_POWER = 8000.0
 const BASE_COOLING = 5000.0
-const MAX_GRID = 8
+const MAX_GRID = 12
 const EXPANSION_COST = 3500
+const ZONES = ["Server","SOC","Office","Break"]
+const MISSIONS = [
+	{"title":"First expansion","goal":"Expand the facility to 6 × 6","reward":1800},
+	{"title":"Growing business","goal":"Sign a second client","reward":1200},
+	{"title":"Build your team","goal":"Hire three employees","reward":1800},
+	{"title":"Connected capacity","goal":"Reach 1100 RPS network capacity","reward":2400},
+	{"title":"Innovation","goal":"Complete any technology research","reward":1800},
+	{"title":"Regional hub","goal":"Expand the facility to 9 × 9","reward":4500},
+	{"title":"Trusted provider","goal":"Reach 75 reputation","reward":3500}
+]
+const TUTORIAL = [
+	"Advance one day with NEXT DAY.",
+	"Buy a second Server and place it on a free tile.",
+	"Use CABLE to connect the new Server to your uplink.",
+	"Open Clients and sign a second contract.",
+	"Open Team and hire an employee.",
+	"Use EXPAND to grow the facility."
+]
+var zones: Dictionary = {}
+var claimed_missions: Array[int] = []
+var tutorial_step: int = 0
+var tutorial_skipped: bool = false
+
+func zone_at(cell: Vector2i) -> String:
+	return str(zones.get(cell_id(cell),"Server"))
+
+func set_zone(cell: Vector2i, zone: String) -> bool:
+	if not valid_cell(cell) or not zone in ZONES:
+		return false
+	var id := cell_id(cell)
+	if zone == "Server":
+		zones.erase(id)
+	else:
+		zones[id] = zone
+	return true
+
+func mission_ready(index: int) -> bool:
+	match index:
+		0: return grid_size>=6
+		1: return contracts.size()>=2
+		2: return staff.size()>=3
+		3: return network_capacity()>=1100.0
+		4: return int(tech.compute)+int(tech.efficiency)+int(tech.cooling)>0
+		5: return grid_size>=9
+		6: return reputation>=75.0
+	return false
+
+func claim_mission(index: int) -> bool:
+	if index<0 or index>=MISSIONS.size() or index in claimed_missions or not mission_ready(index):
+		return false
+	claimed_missions.append(index)
+	cash += int(MISSIONS[index].reward)
+	log_event("Mission reward: $%d." % MISSIONS[index].reward)
+	return true
+
+func update_tutorial() -> void:
+	if tutorial_skipped:
+		return
+	while tutorial_step<TUTORIAL.size():
+		var done := false
+		match tutorial_step:
+			0: done = day>=2
+			1: done = equipment.server>=2
+			2: done = int(online_counts().server)>=2
+			3: done = contracts.size()>=2
+			4: done = staff.size()>=1
+			5: done = grid_size>=6
+		if not done:
+			break
+		tutorial_step += 1
+
+func zone_bonus(role: String) -> int:
+	var count := 0
+	var zone := "Office" if role=="Research" else ("SOC" if role=="Security" else "Break")
+	for id in zones:
+		if zones[id]==zone and not layout.has(id):
+			count += 1
+	return 1 if count>=3 and staff_skill(role)>0 else 0
+
 
 func _init() -> void:
 	rng.randomize()
@@ -315,7 +394,7 @@ func cyber_active() -> bool:
 
 func detection_score() -> int:
 	var online := online_counts()
-	return mini(100, 20 + int(online.ids)*25 + int(online.siem)*30 + int(equipment.security)*10 + research_level*10 + staff_skill("Security")*5)
+	return mini(100, 20 + int(online.ids)*25 + int(online.siem)*30 + int(equipment.security)*10 + research_level*10 + staff_skill("Security")*5 + zone_bonus("Security")*5)
 
 func start_cyber(kind: String, days: int = 4) -> void:
 	if not kind in CYBER_EVENTS:
@@ -480,10 +559,10 @@ func repair_facility() -> bool:
 	return true
 
 func staff_day() -> void:
-	var ops := staff_skill("Operations")
+	var ops := staff_skill("Operations") + zone_bonus("Operations")
 	wear = clampf(wear + 1.0 + maxf(0.0,temperature()-27.0)*0.3 - float(ops)*2.0,0.0,100.0)
 	if not research_job.is_empty():
-		research_progress += staff_skill("Research")
+		research_progress += staff_skill("Research") + zone_bonus("Research")
 		if research_progress >= 3+int(tech[research_job])*2:
 			tech[research_job] += 1
 			log_event("Research completed: %s L%d." % [research_job,tech[research_job]])
@@ -568,10 +647,10 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 5, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
+	return {"version": 6, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
 
 func restore(data: Dictionary) -> bool:
-	if not data.get("version") in [1, 2, 3, 4, 5] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
+	if not data.get("version") in [1, 2, 3, 4, 5, 6] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
 		return false
 	for key in EQUIPMENT:
 		if not data.equipment.has(key) and (int(data.get("version",1)) >= 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
@@ -677,4 +756,23 @@ func restore(data: Dictionary) -> bool:
 	research_progress = clampi(int(data.get("research_progress",0)),0,7) if not research_job.is_empty() else 0
 	wear = clampf(float(data.get("wear",0.0)),0.0,100.0)
 	last_auto_day = int(data.get("last_auto_day",-1))
+	zones.clear()
+	var saved_zones = data.get("zones",{})
+	if saved_zones is Dictionary:
+		for id in saved_zones:
+			var parts := str(id).split(",")
+			if parts.size()==2 and parts[0].is_valid_int() and parts[1].is_valid_int():
+				var cell := parse_cell(str(id))
+				if cell_id(cell)==str(id) and saved_zones[id] in ZONES:
+					set_zone(cell,str(saved_zones[id]))
+	claimed_missions.clear()
+	var saved_claims = data.get("claimed_missions",[])
+	if saved_claims is Array:
+		for value in saved_claims:
+			var index := int(value)
+			if index>=0 and index<MISSIONS.size() and not index in claimed_missions:
+				claimed_missions.append(index)
+	tutorial_step = clampi(int(data.get("tutorial_step",0)),0,TUTORIAL.size())
+	tutorial_skipped = bool(data.get("tutorial_skipped",false))
+	update_tutorial()
 	return true
