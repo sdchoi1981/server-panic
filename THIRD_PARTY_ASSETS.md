@@ -65,3 +65,6 @@ RC8 pixel equipment, furniture, toolbar and worker atlases remain in use. Origin
 
 ## v1.0 RC10 Visual Master Edition
 The four new rc10_*.svg atlases are original procedural pixel-style drawings, reproducible with tools/generate_rc10_assets.js. 256×256 equipment/furniture cells and 64×96 worker frames. No externally sourced or purchased sprites. In-engine roof sections, structural supports, lighting and shadows are visual approximations, not physically based rendering.
+
+## v1.0 RC11 Art Director Edition
+The illustrated atlas is original AI-generated raster art, normalized to bottom-centered cells and palette-optimized for runtime, embedded as Base64 PNG data in src/rc11_art.gd. No external or purchased sprites. Runtime PNG SHA-256: 153b2fcc0c11d5703ace43ea3ad286282caf1452b3580244bc461d473aa412de. Existing procedural assets remain for unmapped items, dynamic architecture, and fallback animation. Illustrated characters are not full animation sheets.
