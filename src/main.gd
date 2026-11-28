@@ -173,7 +173,7 @@ func _ready() -> void:
 	tutorial_banner = label("",13,BLUE)
 	tutorial_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(tutorial_banner)
-	build_hint.tooltip_text = "Wheel: zoom / Middle drag: pan / Right-click: cancel"
+	build_hint.tooltip_text = t("Wheel: zoom / Middle drag: pan / Right-click: cancel")
 	load_bar = ProgressBar.new()
 	load_bar.custom_minimum_size.y = 9
 	load_bar.show_percentage = false
@@ -442,7 +442,7 @@ func refresh() -> void:
 	stats["AVAILABILITY"].add_theme_color_override("font_color", GREEN if sim.uptime >= 98 else RED)
 	pause_button.text = t("PAUSE" if running else "START")
 	speed_button.text = t("%dx SPEED") % int(speed)
-	mascot_tip.text = "Check power and cooling!" if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else ("Connect devices with CABLE." if sim.network_capacity() <= 0.0 else ("Uh-oh! Check the affected equipment." if sim.incident != "None" else ("Great work! Your clients are happy." if sim.uptime >= 98.0 else "Let’s add more capacity!")))
+	mascot_tip.text = t("Check power and cooling!" if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else ("Connect devices with CABLE." if sim.network_capacity() <= 0.0 else ("Uh-oh! Check the affected equipment." if sim.incident != "None" else ("Great work! Your clients are happy." if sim.uptime >= 98.0 else "Let’s add more capacity!"))))
 	pause_button.disabled = sim.cash < 0
 	for key in buy_buttons:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
@@ -455,7 +455,7 @@ func refresh() -> void:
 		var contract: Dictionary = Simulation.CONTRACTS[i]
 		var btn: Button = contract_buttons[i]
 		var active: bool = sim.contracts.has(i)
-		btn.text = "%s  %s\n%d RPS  /  $%d daily" % [t(contract.name), "[ACTIVE]" if active else ("[REP %d]" % contract.rep if sim.reputation < contract.rep else "[SIGN]"), contract.demand, contract.income]
+		btn.text = t("%s  %s\n%d RPS  /  $%d daily") % [t(contract.name), t("[ACTIVE]") if active else (t("[REP %d]") % contract.rep if sim.reputation < contract.rep else t("[SIGN]")), contract.demand, contract.income]
 		btn.disabled = i == 0 or (not active and sim.reputation < float(contract.rep))
 		btn.modulate = Color("#bcf5d5") if active else Color.WHITE
 	utility_status.text = t("Power %.1f / %.1f kW  |  Cooling %.1f / %.1f kW  |  %.1f °C  |  %d cables") % [sim.power_draw()/1000.0,sim.power_supply()/1000.0,sim.heat_output()/1000.0,sim.cooling_supply()/1000.0,sim.temperature(),sim.links.size()]
@@ -463,10 +463,12 @@ func refresh() -> void:
 	load_bar.value = minf(100.0, sim.traffic / maxf(1.0, sim.capacity()) * 100.0)
 	status.text = t("Capacity %d RPS  |  Upkeep $%d/day  |  Incident: %s") % [roundi(sim.capacity()), sim.upkeep(), t(sim.incident)]
 	if sim.cash < 0:
-		status.text = "INSOLVENT  /  Start a new company or load a save."
+		status.text = t("INSOLVENT  /  Start a new company or load a save.")
 	status.add_theme_color_override("font_color", RED if sim.incident != "None" or sim.cash < 0 else INK)
 	log_view.text = "\n".join(PackedStringArray(sim.logs))
 	build_hint.text = t(map_view.message)
+	if not map_view.selected.is_empty() and map_view.message.begins_with("Place "):
+		build_hint.text = t("Place %s on a free tile.") % t(str(Simulation.EQUIPMENT[map_view.selected].name))
 	expand_button.disabled = sim.cash < Simulation.EXPANSION_COST or sim.grid_size >= Simulation.MAX_GRID
 	map_view.queue_redraw()
 
@@ -710,7 +712,7 @@ func refresh_soc() -> void:
 		var btn: Button = response_buttons[key]
 		btn.text = "%s  $%d" % [t(names[key]),sim.response_cost(key)]
 		btn.disabled = not sim.can_respond(key)
-	research_button.text = "Research L%d  $%d" % [sim.research_level+1,sim.research_cost()] if sim.research_level<3 else "Research maxed"
+	research_button.text = t("Research L%d  $%d") % [sim.research_level+1,sim.research_cost()] if sim.research_level<3 else t("Research maxed")
 	research_button.disabled = sim.research_level>=3 or sim.cash<sim.research_cost()
 
 func open_sidebar(key: String) -> void:
@@ -921,7 +923,8 @@ func refresh_goals() -> void:
 	var done: bool = sim.tutorial_step>=Simulation.TUTORIAL.size()
 	var message: String = t("Tutorial complete!") if done else "%d/%d · %s" % [sim.tutorial_step+1,Simulation.TUTORIAL.size(),t(Simulation.TUTORIAL[sim.tutorial_step])]
 	tutorial_label.text = message
-	tutorial_button.text = t("Replay" if done or sim.tutorial_skipped else "Skip")
+	tutorial_button.text = t("Review" if done or sim.tutorial_skipped else "Skip")
+	tutorial_button.disabled = done and not sim.tutorial_skipped
 	tutorial_banner.visible = not done and not sim.tutorial_skipped
 	tutorial_banner.text = t("Tutorial") + "  " + message
 	for index in mission_buttons:
