@@ -137,6 +137,33 @@ jobs:
           timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-polish 2>&1 | tee /tmp/polish.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/polish.log; then exit 1; fi
           test -s build/DataCenterTycoon-Polish.png
+      - name: Record real campaign and growth playthroughs
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 180 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1440x900 -- --capture-playthrough 2>&1 | tee /tmp/playthrough.log
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/playthrough.log; then exit 1; fi
+          python3 - <<'PY'
+          import json, pathlib
+          folder = pathlib.Path("build/playthrough")
+          rows = json.loads((folder / "manifest.json").read_text())
+          for name in ["c1","c2","c3","c4","c5","c6","budget","sla","power","ddos","ransom"]:
+              selected = [x for x in rows if x["scenario"] == name]
+              assert any(x["stage"] == "01-start" for x in selected), name
+              assert any(x["state"] == "won" and x["stage"] == "05-complete" for x in selected), name
+          assert {30,100,365} <= {x["day"] for x in rows if x["scenario"] == "endless"}
+          assert any(x["state"] == "failed" for x in rows if x["scenario"] == "power-failed")
+          assert len({x["file"] for x in rows}) == len(rows)
+          for row in rows:
+              assert (folder / row["file"]).stat().st_size > 1000, row
+          print(f"Verified {len(rows)} distinct playthrough checkpoints")
+          PY
+      - name: Upload gameplay screenshots and state manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: DataCenterTycoon-Gameplay-Playthroughs
+          path: build/playthrough/
+          if-no-files-found: error
       - name: Package release notes and checksum
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release && github.ref == 'refs/heads/main' }}
         run: |
