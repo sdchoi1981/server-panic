@@ -17,3 +17,6 @@ The isometric facility floor, rack geometry, LED indicators and traffic animatio
 
 ## v0.3 art
 Original procedural room walls, windows, plants, miniature equipment, chibi staff and incident bubbles supplement the free Lucide SVG icons. Staff walking is ambient decoration; hired security engineers retain their existing economic effects. No paid or unlicensed external assets are included. The generated concept artwork is a visual target, not an in-game texture or screenshot.
+
+## v0.4 art polish
+`assets/art/equipment.svg` contains eight original vector illustrations: compute rack, database, cache, network, firewall, DDoS guard, backup and engineer. `assets/art/mascot.svg` is an original cat engineer mascot. These are created for this project without paid assets and are not copied from the earlier concept illustration. Lucide icons and notices remain included. No external font or third-party 3D model has been added. The facility uses 2.5D sprites, not a 3D engine scene.

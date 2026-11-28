@@ -2,6 +2,7 @@ extends Control
 
 const Simulation = preload("res://src/simulation.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
+const MASCOT = preload("res://assets/art/mascot.svg")
 const SAVE_PATH = "user://server_panic_v1.json"
 const INK = Color("#24445f")
 const MUTED = Color("#58788e")
@@ -23,6 +24,8 @@ var build_hint: Label
 var expand_button: Button
 var pause_button: Button
 var load_bar: ProgressBar
+var mascot_tip: Label
+var speed_button: Button
 
 func _ready() -> void:
 	var theme_data := Theme.new()
@@ -39,17 +42,30 @@ func _ready() -> void:
 		margin.add_theme_constant_override("margin_" + side, 20)
 	add_child(margin)
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 10)
+	root.add_theme_constant_override("separation", 8)
 	margin.add_child(root)
 	var header := HBoxContainer.new()
 	root.add_child(header)
-	var brand := label("SERVER PANIC   •   Data Center Tycoon", 28, BLUE)
-	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(brand)
+	var mascot := TextureRect.new()
+	mascot.texture = MASCOT
+	mascot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mascot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mascot.custom_minimum_size = Vector2(76, 60)
+	header.add_child(mascot)
+	var brand_box := VBoxContainer.new()
+	brand_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	brand_box.add_theme_constant_override("separation", 0)
+	header.add_child(brand_box)
+	var brand := label("SERVER PANIC", 32, BLUE)
+	brand.add_theme_color_override("font_outline_color", Color.WHITE)
+	brand.add_theme_constant_override("outline_size", 5)
+	brand_box.add_child(brand)
+	brand_box.add_child(label("A little data center tycoon", 13, MUTED))
 	pause_button = action("START", toggle_running)
 	header.add_child(pause_button)
 	header.add_child(action("NEXT DAY", advance))
-	header.add_child(action("1x / 3x", toggle_speed))
+	speed_button = action("1x SPEED", toggle_speed)
+	header.add_child(speed_button)
 	header.add_child(action("SAVE", save_game))
 	header.add_child(action("LOAD", load_game))
 	header.add_child(action("NEW", new_game))
@@ -66,23 +82,6 @@ func _ready() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
 	root.add_child(body)
-	var left := panel_box(body)
-	left.custom_minimum_size.x = 246
-	(left.get_parent() as Control).size_flags_horizontal = Control.SIZE_FILL
-	left.add_child(label("Build & Hire", 22, BLUE))
-	left.add_child(label("Pick an item, then a floor tile.", 13, MUTED))
-	for key in Simulation.EQUIPMENT:
-		var item: Dictionary = Simulation.EQUIPMENT[key]
-		var k: String = key
-		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size.y = 47
-		btn.icon = ConstructionMap.ICONS[k]
-		btn.add_theme_color_override("icon_normal_color", BLUE)
-		btn.add_theme_color_override("icon_hover_color", BLUE)
-		btn.add_theme_constant_override("icon_max_width", 32)
-		btn.tooltip_text = "Daily upkeep: $%d" % item.upkeep
-		left.add_child(btn)
-		buy_buttons[k] = btn
 	var middle := panel_box(body)
 	(middle.get_parent() as Control).size_flags_stretch_ratio = 2.5
 	middle.add_child(label("Your little data center", 22, BLUE))
@@ -95,7 +94,7 @@ func _ready() -> void:
 	map_view = ConstructionMap.new()
 	map_view.changed.connect(refresh)
 	map_view.model = sim
-	map_view.custom_minimum_size = Vector2(440, 300)
+	map_view.custom_minimum_size = Vector2(640, 300)
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle.add_child(map_view)
 	build_hint = label("", 13, MUTED)
@@ -112,27 +111,57 @@ func _ready() -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	middle.add_child(status)
 	var right := panel_box(body)
-	right.custom_minimum_size.x = 255
+	right.custom_minimum_size.x = 270
 	(right.get_parent() as Control).size_flags_horizontal = Control.SIZE_FILL
 	right.add_child(label("Client contracts", 22, BLUE))
 	right.add_child(label("Grow reputation to unlock clients.", 13, MUTED))
 	for i in range(Simulation.CONTRACTS.size()):
 		var idx := i
 		var btn := action("", func(): contract_action(idx))
-		btn.custom_minimum_size.y = 57
+		btn.custom_minimum_size.y = 48
 		right.add_child(btn)
 		contract_buttons[i] = btn
-	right.add_child(label("Active contracts earn daily revenue. Poor service reduces payment and reputation.", 14, MUTED))
-	(right.get_child(right.get_child_count() - 1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var advice := HBoxContainer.new()
+	right.add_child(advice)
+	var mini_cat := TextureRect.new()
+	mini_cat.texture = MASCOT
+	mini_cat.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mini_cat.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mini_cat.custom_minimum_size = Vector2(64,54)
+	advice.add_child(mini_cat)
+	mascot_tip = label("", 13, MUTED)
+	mascot_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mascot_tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	advice.add_child(mascot_tip)
+	var build_panel := panel_box(root)
+	build_panel.add_child(label("Build shop   •   Pick a device, then click a tile", 17, BLUE))
+	var shop := HBoxContainer.new()
+	shop.add_theme_constant_override("separation", 7)
+	build_panel.add_child(shop)
+	for key in Simulation.EQUIPMENT:
+		var item: Dictionary = Simulation.EQUIPMENT[key]
+		var k: String = key
+		var btn := action("", func(): purchase(k))
+		btn.custom_minimum_size = Vector2(105, 91)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.icon = ConstructionMap.equipment_art(k)
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		btn.expand_icon = true
+		btn.add_theme_constant_override("icon_max_width", 54)
+		btn.add_theme_font_size_override("font_size", 13)
+		btn.tooltip_text = "%s  /  Daily upkeep: $%d" % [item.name, item.upkeep]
+		shop.add_child(btn)
+		buy_buttons[k] = btn
 	var bottom := panel_box(root)
 	bottom.add_child(label("Company news  •  Operations log", 16, BLUE))
 	log_view = RichTextLabel.new()
-	log_view.custom_minimum_size.y = 75
+	log_view.custom_minimum_size.y = 48
 	log_view.add_theme_color_override("default_color", INK)
 	log_view.scroll_following = true
 	bottom.add_child(log_view)
 	refresh()
-	if OS.get_cmdline_user_args().has("--capture-preview"):
+	if OS.get_cmdline_user_args().has("--capture-preview") or OS.get_cmdline_user_args().has("--capture-showcase"):
 		capture_preview.call_deferred()
 
 func label(value: String, font_size: int, color: Color) -> Label:
@@ -151,16 +180,16 @@ func panel_box(parent: Control) -> VBoxContainer:
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(16)
 	style.shadow_color = Color("#416a8225")
-	style.shadow_size = 4
+	style.shadow_size = 5
 	style.shadow_offset = Vector2(0, 3)
 	style.content_margin_left = 14
 	style.content_margin_right = 14
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
 	panel.add_theme_stylebox_override("panel", style)
 	parent.add_child(panel)
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 9)
+	content.add_theme_constant_override("separation", 6)
 	panel.add_child(content)
 	return content
 
@@ -198,6 +227,7 @@ func advance() -> void:
 	if sim.cash < 0:
 		return
 	sim.tick()
+	map_view.show_profit(sim.daily_profit)
 	if sim.cash < 0:
 		running = false
 	refresh()
@@ -271,11 +301,14 @@ func refresh() -> void:
 	stats["DAILY PROFIT"].add_theme_color_override("font_color", GREEN if sim.daily_profit >= 0 else RED)
 	stats["AVAILABILITY"].add_theme_color_override("font_color", GREEN if sim.uptime >= 98 else RED)
 	pause_button.text = "PAUSE" if running else "START"
+	speed_button.text = "%dx SPEED" % int(speed)
+	mascot_tip.text = "Uh-oh! Check the affected equipment." if sim.incident != "None" else ("Great work! Your clients are happy." if sim.uptime >= 98.0 else "Let’s add more capacity!")
 	pause_button.disabled = sim.cash < 0
 	for key in buy_buttons:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var btn: Button = buy_buttons[key]
-		btn.text = "%s  ×%d\n$%d" % [item.name, sim.equipment[key], item.cost]
+		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer"}
+		btn.text = "%s ×%d\n$%d" % [short_names[key], sim.equipment[key], item.cost]
 		btn.disabled = not sim.can_buy(key) or not sim.valid_cell(sim.first_free())
 		btn.modulate = Color("#a5f5cc") if map_view.selected == key else Color.WHITE
 	for i in contract_buttons:
@@ -296,11 +329,22 @@ func refresh() -> void:
 	map_view.queue_redraw()
 
 func capture_preview() -> void:
+	var showcase := OS.get_cmdline_user_args().has("--capture-showcase")
+	if showcase:
+		sim.buy_at("server", Vector2i(1,2))
+		sim.buy_at("firewall", Vector2i(0,2))
+		sim.buy_at("cache", Vector2i(3,1))
+		sim.buy_at("backup", Vector2i(3,3))
+		sim.sign_contract(1)
+		sim.incident = "DDoS"
+		sim.incident_days = 2
+		sim.tick()
+		refresh()
 	await get_tree().create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
 	var preview := get_viewport().get_texture().get_image()
 	if preview == null or preview.is_empty():
 		get_tree().quit(1)
 		return
-	var result := preview.save_png("res://build/ServerPanic-Preview.png")
+	var result := preview.save_png("res://build/ServerPanic-Showcase.png" if showcase else "res://build/ServerPanic-Preview.png")
 	get_tree().quit(0 if result == OK else 1)

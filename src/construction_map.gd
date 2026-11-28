@@ -12,6 +12,9 @@ var moving := false
 var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
 var message: String = "Select equipment, then click an empty tile."
+const ART = preload("res://assets/art/equipment.svg")
+const ART_KEYS = ["server", "database", "cache", "network", "firewall", "ddos", "backup", "security"]
+var floating_effects: Array = []
 const COLORS = {"server": Color("#4ca7d8"), "database": Color("#a48ee3"), "network": Color("#4ad9bc"), "cache": Color("#e9bd73"), "firewall": Color("#ff8b79"), "ddos": Color("#ee687c"), "backup": Color("#8bb5d1"), "security": Color("#85cf93")}
 const ICONS = {
 	"server": preload("res://assets/lucide/server.svg"),
@@ -30,7 +33,24 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	phase += delta
+	for i in range(floating_effects.size()-1, -1, -1):
+		if phase - float(floating_effects[i].start) > 1.6:
+			floating_effects.remove_at(i)
 	queue_redraw()
+
+static func equipment_art(key: String) -> AtlasTexture:
+	var idx: int = maxi(0, ART_KEYS.find(key))
+	var texture := AtlasTexture.new()
+	texture.atlas = ART
+	texture.region = Rect2((idx % 4) * 128, floori(idx / 4.0) * 128, 128, 128)
+	return texture
+
+func show_effect(cell: Vector2i, caption: String, color: Color) -> void:
+	floating_effects.append({"cell": cell, "caption": caption, "color": color, "start": phase})
+
+func show_profit(amount: int) -> void:
+	if amount > 0:
+		show_effect(Vector2i(model.grid_size-1, model.grid_size-1), "+$%d" % amount, Color("#12875b"))
 
 func reset_camera() -> void:
 	zoom = 1.0
@@ -60,12 +80,12 @@ func cancel_selection() -> void:
 
 func tile_size() -> Vector2:
 	var n: float = float(model.grid_size)
-	var half_width := minf((size.x - 48.0) / (2.0 * n), (size.y - 84.0) / n) * zoom
+	var half_width := minf((size.x - 66.0) / (2.0 * n), (size.y - 30.0) / (n + 1.9)) * zoom
 	return Vector2(maxf(12.0, half_width), maxf(6.0, half_width * 0.5))
 
 func origin() -> Vector2:
 	var tile := tile_size()
-	return Vector2(size.x * 0.5, (size.y - float(model.grid_size) * tile.y * 2.0) * 0.5 + 26.0) + pan
+	return Vector2(size.x * 0.5, (size.y - float(model.grid_size) * tile.y * 2.0) * 0.5 + tile.x * 0.38) + pan
 
 func project_cell(x: float, y: float) -> Vector2:
 	var tile := tile_size()
@@ -105,7 +125,8 @@ func _gui_input(event: InputEvent) -> void:
 						message = "Equipment relocated. Select another rack."
 				elif not selected.is_empty():
 					if model.buy_at(selected, cell):
-						message = "Installed. Click another free tile or right-click to cancel."
+						message = "Installed! Place another or right-click to cancel."
+						show_effect(cell, "BUILT!", Color("#12875b"))
 					else:
 						message = "Cannot build: occupied, insufficient funds, or equipment limit."
 				elif occupied:
@@ -121,7 +142,10 @@ func tile_points(x: int, y: int) -> PackedVector2Array:
 	return PackedVector2Array([project_cell(x,y), project_cell(x+1,y), project_cell(x+1,y+1), project_cell(x,y+1)])
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#bde6e5"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#b4e0db"))
+	for y in range(15, int(size.y), 30):
+		for x in range(15, int(size.x), 30):
+			draw_circle(Vector2(x,y), 1.2, Color("#f1fffa60"))
 	if model == null:
 		return
 	var n: int = model.grid_size
@@ -155,8 +179,15 @@ func _draw() -> void:
 	if not uplinks.is_empty():
 		for p in computes:
 			var a: Vector2 = uplinks[0]
-			draw_line(a, p, Color("#63b9c8"), 2.0, true)
-			draw_circle(a.lerp(p, fposmod(phase*0.7,1.0)), 3.0, Color("#0bada1"))
+			var mid := Vector2(a.x, p.y)
+			var route := PackedVector2Array([a,mid,p])
+			draw_polyline(route, Color("#ffffff"), 5.0, true)
+			draw_polyline(route, Color("#54bac4"), 2.5, true)
+			var t := fposmod(phase*0.7,1.0)
+			var packet := a.lerp(mid,t*2.0) if t < 0.5 else mid.lerp(p,(t-0.5)*2.0)
+			var packet_color := Color("#ef687e") if model.incident == "DDoS" else Color("#12c3bb")
+			draw_circle(packet, 6.0, Color("#ffffffb0"))
+			draw_circle(packet, 3.5, packet_color)
 	update_staff_routes(n)
 	for depth in range(n*2-1):
 		for x in range(n):
@@ -178,40 +209,36 @@ func _draw() -> void:
 				draw_staff(project_cell(pos.x+0.5,pos.y+0.5), tile, route_index)
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
 		var p := project_cell(hover.x+0.5,hover.y+0.5)
-		draw_circle(p, 5.0, Color("#73e5b8"))
+		var ghost_size := tile.x*1.75
+		var ghost := equipment_art(selected)
+		draw_texture_rect(ghost,Rect2(p-Vector2(ghost_size*0.5,ghost_size*0.82),Vector2.ONE*ghost_size),false,Color("#ffffff80"))
+	for effect in floating_effects:
+		var age: float = phase - float(effect.start)
+		var cell: Vector2i = effect.cell
+		var pos := project_cell(cell.x+0.5,cell.y+0.5) - Vector2(0, tile.x*0.65 + age*25.0)
+		var color: Color = effect.color
+		color.a = clampf((1.6-age)*2.0,0.0,1.0)
+		var caption: String = effect.caption
+		var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+		draw_string_outline(font,pos-Vector2(width/2.0,0),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,5,Color(1,1,1,color.a))
+		draw_string(font,pos-Vector2(width/2.0,0),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,color)
 	draw_string(font, Vector2(12,20), "FACILITY  /  %d x %d  /  %d%% ZOOM" % [n,n,roundi(zoom*100)], HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("#326b81"))
 
 func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 	if key == "security":
 		draw_staff(p, tile, 2)
 		return
-	var w := tile.x*0.67
-	var d := tile.y*0.60
-	var h := tile.x*0.78 if key != "security" else tile.x*0.45
-	var a := p + Vector2(0,-d)
-	var b := p + Vector2(w,0)
-	var c := p + Vector2(0,d)
-	var e := p + Vector2(-w,0)
-	var z := Vector2(0,-h)
-	var accent: Color = COLORS.get(key, Color("#829eb4"))
-	poly([a+Vector2(3,5),b+Vector2(3,5),c+Vector2(3,5),e+Vector2(3,5)], Color("#44667b35"))
-	poly([e+z,c+z,c,e], accent.darkened(0.35))
-	poly([b+z,c+z,c,b], accent.darkened(0.54))
-	poly([a+z,b+z,c+z,e+z], accent.lightened(0.25))
-	draw_polyline(PackedVector2Array([e+z,c+z,b+z]),accent,1.4,true)
-	for j in range(3):
-		var v := float(j+1)/4.0
-		var l := (e+z).lerp(e,v)
-		var r := (c+z).lerp(c,v)
-		draw_line(l.lerp(r,0.12),l.lerp(r,0.88),Color("#264759"),maxf(2.0,w*0.11),true)
-		if fposmod(phase+float(index)*0.17+v,1.0)<0.8:
-			draw_circle(l.lerp(r,0.22),maxf(1.3,w*0.07),Color("#ff7581") if model.uptime<85.0 else accent)
-	var alert: bool = (model.incident == "DDoS" and key == "network") or (model.incident in ["Ransomware", "Data breach"] and key == "database") or (model.uptime < 85.0 and key == "server")
+	var side := tile.x*1.8
+	var target := Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side)
+	var idx: int = maxi(0, ART_KEYS.find(key))
+	var region := Rect2((idx % 4)*128,floori(idx/4.0)*128,128,128)
+	draw_texture_rect_region(ART,target,region)
+	if key == "server" and fposmod(phase+index*0.17,1.0)<0.65:
+		var led := target.position+Vector2(side*35.0/128.0,side*52.0/128.0)
+		draw_circle(led,maxf(1.6,side*0.022),Color("#ff7581") if model.uptime<85.0 else Color("#b9ffe5"))
+	var alert: bool = (model.incident == "DDoS" and key == "network") or (model.incident in ["Ransomware","Data breach"] and key == "database") or (model.uptime < 85.0 and key == "server")
 	if alert:
-		draw_warning(p+z+Vector2(0,-tile.x*0.35), tile.x)
-	var icon: Texture2D = ICONS[key]
-	var icon_size := clampf(tile.x*0.42,10.0,26.0)
-	draw_texture_rect(icon,Rect2(p+z-Vector2(icon_size/2.0,icon_size/2.0),Vector2(icon_size,icon_size)),false)
+		draw_warning(p-Vector2(0,side*0.84),tile.x)
 
 func draw_room(n: int, tile: Vector2) -> void:
 	var a := project_cell(0,0)
@@ -271,12 +298,13 @@ func update_staff_routes(n: int) -> void:
 		staff_routes.pop_back()
 
 func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
-	var u := tile.x*0.24
+	var u := tile.x*0.28
 	var bob := sin(phase*9.0+idx)*u*0.08
+	var stride := sin(phase*8.0+idx)*u*0.12
 	var q := p+Vector2(0,bob)
 	draw_circle(p,u*0.8,Color("#45647635"))
-	draw_circle(q+Vector2(-u*0.33,-u*0.18),u*0.25,Color("#304c69"))
-	draw_circle(q+Vector2(u*0.33,-u*0.18),u*0.25,Color("#304c69"))
+	draw_circle(q+Vector2(-u*0.33,-u*0.18+stride),u*0.25,Color("#304c69"))
+	draw_circle(q+Vector2(u*0.33,-u*0.18-stride),u*0.25,Color("#304c69"))
 	var shirt := Color("#329dca") if idx%2==0 else Color("#b088df")
 	draw_circle(q+Vector2(0,-u*0.72),u*0.65,shirt)
 	var head := q+Vector2(0,-u*1.65)
@@ -284,6 +312,10 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
 	draw_circle(head+Vector2(0,-u*0.14),u*0.72,Color("#ffd5ad"))
 	draw_circle(head+Vector2(-u*0.24,0),u*0.075,Color("#30445b"))
 	draw_circle(head+Vector2(u*0.24,0),u*0.075,Color("#30445b"))
+	draw_circle(head+Vector2(-u*0.46,u*0.17),u*0.13,Color("#f5a8a5"))
+	draw_circle(head+Vector2(u*0.46,u*0.17),u*0.13,Color("#f5a8a5"))
+	draw_rect(Rect2(q+Vector2(-u*0.35,-u*0.96),Vector2(u*0.7,u*0.48)),Color("#d5e5ef"))
+	draw_rect(Rect2(q+Vector2(-u*0.27,-u*0.88),Vector2(u*0.54,u*0.31)),Color("#77cdda"))
 	draw_arc(head+Vector2(0,u*0.12),u*0.18,0.1,3.0,8,Color("#a75c58"),maxf(1.0,u*0.05),true)
 	draw_circle(head-Vector2(0,u*0.48),u*0.7,Color("#f6c34e"))
 	draw_line(head+Vector2(-u*0.8,-u*0.25),head+Vector2(u*0.8,-u*0.25),Color("#db9a29"),maxf(2.0,u*0.16),true)
