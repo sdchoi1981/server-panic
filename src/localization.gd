@@ -1,0 +1,733 @@
+extends RefCounted
+const LANGS = ["en","ko","ja","zh_CN"]
+const WORDS = {
+ "DATA CENTER TYCOON": [
+  "데이터센터 타이쿤",
+  "データセンタータイクーン",
+  "数据中心大亨"
+ ],
+ "BUILD  •  MANAGE  •  GROW": [
+  "건설 · 운영 · 성장",
+  "建設・運営・成長",
+  "建设 · 运营 · 成长"
+ ],
+ "START": [
+  "시작",
+  "開始",
+  "开始"
+ ],
+ "PAUSE": [
+  "일시정지",
+  "一時停止",
+  "暂停"
+ ],
+ "NEXT DAY": [
+  "다음 날",
+  "翌日",
+  "下一天"
+ ],
+ "SAVE": [
+  "저장",
+  "保存",
+  "保存"
+ ],
+ "LOAD": [
+  "불러오기",
+  "読込",
+  "读取"
+ ],
+ "MENU": [
+  "메뉴",
+  "メニュー",
+  "菜单"
+ ],
+ "%dx SPEED": [
+  "%d배속",
+  "%d倍速",
+  "%d倍速"
+ ],
+ "DAY": [
+  "일차",
+  "日数",
+  "天数"
+ ],
+ "CASH": [
+  "보유 자금",
+  "資金",
+  "资金"
+ ],
+ "DAILY PROFIT": [
+  "일일 수익",
+  "日次利益",
+  "每日利润"
+ ],
+ "TRAFFIC": [
+  "트래픽",
+  "通信量",
+  "流量"
+ ],
+ "AVAILABILITY": [
+  "가용성",
+  "稼働率",
+  "可用性"
+ ],
+ "REPUTATION": [
+  "평판",
+  "評判",
+  "声誉"
+ ],
+ "Facility": [
+  "시설",
+  "施設",
+  "设施"
+ ],
+ "MOVE": [
+  "이동",
+  "移動",
+  "移动"
+ ],
+ "CABLE": [
+  "연결",
+  "配線",
+  "连线"
+ ],
+ "HEAT": [
+  "온도",
+  "温度",
+  "温度"
+ ],
+ "ISOLATE": [
+  "격리",
+  "隔離",
+  "隔离"
+ ],
+ "EXPAND $3500": [
+  "확장 $3500",
+  "拡張 $3500",
+  "扩建 $3500"
+ ],
+ "RESET VIEW": [
+  "시점 초기화",
+  "視点リセット",
+  "重置视角"
+ ],
+ "Clients": [
+  "고객",
+  "顧客",
+  "客户"
+ ],
+ "SOC": [
+  "관제",
+  "監視",
+  "监控"
+ ],
+ "Team": [
+  "직원",
+  "社員",
+  "员工"
+ ],
+ "Lab": [
+  "연구",
+  "研究",
+  "研究"
+ ],
+ "Goals": [
+  "목표",
+  "目標",
+  "目标"
+ ],
+ "Rooms": [
+  "공간",
+  "部屋",
+  "区域"
+ ],
+ "Client contracts": [
+  "고객 계약",
+  "顧客契約",
+  "客户合同"
+ ],
+ "Grow reputation to unlock clients.": [
+  "평판을 높여 신규 고객을 해금하세요.",
+  "評判を上げて顧客を解放。",
+  "提高声誉解锁客户。"
+ ],
+ "Equipment workshop": [
+  "장비 상점",
+  "機器ショップ",
+  "设备商店"
+ ],
+ "Core": [
+  "기본",
+  "基本",
+  "基础"
+ ],
+ "Security": [
+  "보안",
+  "セキュリティ",
+  "安全"
+ ],
+ "Utilities": [
+  "설비",
+  "設備",
+  "设施"
+ ],
+ "Company journal": [
+  "운영 일지",
+  "運営日誌",
+  "运营日志"
+ ],
+ "Your crew": [
+  "직원 관리",
+  "社員管理",
+  "员工管理"
+ ],
+ "Hire employee  $600": [
+  "직원 채용 $600",
+  "社員雇用 $600",
+  "雇用员工 $600"
+ ],
+ "Auto response: ON": [
+  "자동 대응: 켜짐",
+  "自動対応：オン",
+  "自动响应：开"
+ ],
+ "Auto response: OFF": [
+  "자동 대응: 꺼짐",
+  "自動対応：オフ",
+  "自动响应：关"
+ ],
+ "Maintenance  $250": [
+  "유지보수 $250",
+  "保守 $250",
+  "维护 $250"
+ ],
+ "Fire": [
+  "해고",
+  "解雇",
+  "解雇"
+ ],
+ "Operations": [
+  "운영",
+  "運営",
+  "运营"
+ ],
+ "Research": [
+  "연구",
+  "研究",
+  "研究"
+ ],
+ "Technology lab": [
+  "기술 연구소",
+  "技術研究所",
+  "技术实验室"
+ ],
+ "No active project": [
+  "진행 중인 연구 없음",
+  "研究なし",
+  "没有进行中的研究"
+ ],
+ "Research skill: %d": [
+  "연구 능력: %d",
+  "研究能力：%d",
+  "研究能力：%d"
+ ],
+ "Compute": [
+  "+ 컴퓨팅",
+  "演算",
+  "计算"
+ ],
+ "Efficiency": [
+  "전력 효율",
+  "電力効率",
+  "电力效率"
+ ],
+ "Cooling": [
+  "냉각",
+  "冷却",
+  "冷却"
+ ],
+ "+20% compute / level": [
+  "단계당 처리 성능 +20%",
+  "レベルごと演算 +20%",
+  "每级算力 +20%"
+ ],
+ "-8% power / level": [
+  "단계당 소비 전력 -8%",
+  "レベルごと電力 -8%",
+  "每级电耗 -8%"
+ ],
+ "+15% cooling / level": [
+  "단계당 냉각 능력 +15%",
+  "レベルごと冷却 +15%",
+  "每级冷却 +15%"
+ ],
+ "Assign staff to Research. Projects finish over game days; one project at a time.": [
+  "연구원을 배정하세요. 연구는 게임 일수에 따라 한 번에 하나씩 진행됩니다。",
+  "研究員を配置。研究は一度に一件、日数で進行。",
+  "分配研究员。每天推进研究，一次一个项目。"
+ ],
+ "Security operations": [
+  "보안 관제",
+  "セキュリティ監視",
+  "安全运营"
+ ],
+ "Isolate device": [
+  "장비 격리",
+  "機器隔離",
+  "隔离设备"
+ ],
+ "Mitigate traffic": [
+  "트래픽 완화",
+  "通信緩和",
+  "缓解流量"
+ ],
+ "Contain threat": [
+  "위협 억제",
+  "脅威封じ込め",
+  "遏制威胁"
+ ],
+ "Restore devices": [
+  "장비 복구",
+  "機器復旧",
+  "恢复设备"
+ ],
+ "One paid response per day. Isolate infected devices, then restore. Research improves defense.": [
+  "하루 한 번 유료 대응 가능. 감염 장비를 격리한 뒤 복구하세요.",
+  "有料対応は1日1回。感染機器を隔離して復旧。",
+  "每天一次付费响应。先隔离感染设备再恢复。"
+ ],
+ "YOUR CLOUD. YOUR COMPANY.": [
+  "나만의 클라우드, 나만의 회사",
+  "自分のクラウド、自分の会社",
+  "你的云，你的公司"
+ ],
+ "From one rack to a thriving digital empire.": [
+  "작은 서버 랙에서 거대한 디지털 기업으로.",
+  "一台のラックから巨大デジタル企業へ。",
+  "从一台机架到数字帝国。"
+ ],
+ "DESIGN  •  OPERATE  •  DEFEND  •  EXPAND": [
+  "설계 · 운영 · 방어 · 확장",
+  "設計・運営・防衛・拡張",
+  "设计 · 运营 · 防御 · 扩建"
+ ],
+ "Build a tiny data center. Grow a big dream.": [
+  "작은 데이터센터에서 큰 꿈을 키우세요.",
+  "小さな施設から大きな夢へ。",
+  "小小数据中心，大大梦想。"
+ ],
+ "Continue current company": [
+  "현재 회사 계속하기",
+  "現在の会社を続ける",
+  "继续当前公司"
+ ],
+ "New company": [
+  "새 회사",
+  "新しい会社",
+  "新建公司"
+ ],
+ "Load saved company": [
+  "수동 저장 불러오기",
+  "手動保存を読込",
+  "读取手动存档"
+ ],
+ "Load autosave": [
+  "자동 저장 불러오기",
+  "自動保存を読込",
+  "读取自动存档"
+ ],
+ "Exit game": [
+  "게임 종료",
+  "ゲーム終了",
+  "退出游戏"
+ ],
+ "Music: ON": [
+  "음악: 켜짐",
+  "音楽：オン",
+  "音乐：开"
+ ],
+ "Music: OFF": [
+  "음악: 꺼짐",
+  "音楽：オフ",
+  "音乐：关"
+ ],
+ "Effects: ON": [
+  "효과음: 켜짐",
+  "効果音：オン",
+  "音效：开"
+ ],
+ "Effects: OFF": [
+  "효과음: 꺼짐",
+  "効果音：オフ",
+  "音效：关"
+ ],
+ "Autosave: ON": [
+  "자동 저장: 켜짐",
+  "自動保存：オン",
+  "自动保存：开"
+ ],
+ "Autosave: OFF": [
+  "자동 저장: 꺼짐",
+  "自動保存：オフ",
+  "自动保存：关"
+ ],
+ "Growth missions": [
+  "성장 미션",
+  "成長ミッション",
+  "成长任务"
+ ],
+ "Claim": [
+  "보상 받기",
+  "報酬受取",
+  "领取"
+ ],
+ "Claimed": [
+  "완료",
+  "受取済",
+  "已领取"
+ ],
+ "In progress": [
+  "진행 중",
+  "進行中",
+  "进行中"
+ ],
+ "First expansion": [
+  "첫 확장",
+  "初の拡張",
+  "首次扩建"
+ ],
+ "Expand the facility to 6 × 6": [
+  "시설을 6×6으로 확장",
+  "施設を6×6に拡張",
+  "扩建至6×6"
+ ],
+ "Growing business": [
+  "사업 성장",
+  "事業成長",
+  "业务增长"
+ ],
+ "Sign a second client": [
+  "두 번째 고객 계약",
+  "顧客を2社に",
+  "签约第二位客户"
+ ],
+ "Build your team": [
+  "팀 구성",
+  "チーム結成",
+  "组建团队"
+ ],
+ "Hire three employees": [
+  "직원 3명 채용",
+  "社員3人を雇用",
+  "雇用3名员工"
+ ],
+ "Connected capacity": [
+  "네트워크 성장",
+  "接続容量",
+  "连接容量"
+ ],
+ "Reach 1100 RPS network capacity": [
+  "네트워크 1100 RPS 달성",
+  "1100 RPSを達成",
+  "网络达到1100 RPS"
+ ],
+ "Innovation": [
+  "기술 혁신",
+  "技術革新",
+  "技术创新"
+ ],
+ "Complete any technology research": [
+  "기술 연구 1개 완료",
+  "技術研究を1件完了",
+  "完成任一技术研究"
+ ],
+ "Regional hub": [
+  "지역 거점",
+  "地域拠点",
+  "区域枢纽"
+ ],
+ "Expand the facility to 9 × 9": [
+  "시설을 9×9로 확장",
+  "施設を9×9に拡張",
+  "扩建至9×9"
+ ],
+ "Trusted provider": [
+  "신뢰받는 기업",
+  "信頼される企業",
+  "可信服务商"
+ ],
+ "Reach 75 reputation": [
+  "평판 75 달성",
+  "評判75を達成",
+  "声誉达到75"
+ ],
+ "Tutorial": [
+  "튜토리얼",
+  "チュートリアル",
+  "教程"
+ ],
+ "Skip": [
+  "건너뛰기",
+  "スキップ",
+  "跳过"
+ ],
+ "Replay": [
+  "다시 보기",
+  "再開",
+  "重玩"
+ ],
+ "Tutorial complete!": [
+  "튜토리얼 완료!",
+  "チュートリアル完了！",
+  "教程完成！"
+ ],
+ "Advance one day with NEXT DAY.": [
+  "다음 날 버튼으로 하루 진행하세요.",
+  "翌日ボタンで1日進める。",
+  "点击下一天推进一天。"
+ ],
+ "Buy a second Server and place it on a free tile.": [
+  "서버를 추가 구매해 빈 타일에 설치하세요.",
+  "サーバーを購入し空きタイルに設置。",
+  "购买第二台服务器并放在空格。"
+ ],
+ "Use CABLE to connect the new Server to your uplink.": [
+  "연결 버튼으로 새 서버와 네트워크 장비를 연결하세요.",
+  "配線で新サーバーと回線機器を接続。",
+  "用连线连接新服务器和上联。"
+ ],
+ "Open Clients and sign a second contract.": [
+  "고객 메뉴에서 두 번째 계약을 체결하세요.",
+  "顧客タブで2件目を契約。",
+  "在客户页签约第二位客户。"
+ ],
+ "Open Team and hire an employee.": [
+  "직원 메뉴에서 직원 한 명을 채용하세요.",
+  "社員タブで1人雇用。",
+  "在员工页雇用一人。"
+ ],
+ "Use EXPAND to grow the facility.": [
+  "확장 버튼으로 시설을 넓히세요.",
+  "拡張ボタンで施設を広げる。",
+  "点击扩建扩大设施。"
+ ],
+ "Room planning": [
+  "공간 설계",
+  "部屋の設計",
+  "区域规划"
+ ],
+ "Server": [
+  "서버",
+  "サーバー",
+  "服务器"
+ ],
+ "Office": [
+  "사무실",
+  "オフィス",
+  "办公室"
+ ],
+ "Break": [
+  "휴게실",
+  "休憩室",
+  "休息室"
+ ],
+ "Three empty tiles in a zone grant a staff bonus. Click a room type, then paint tiles.": [
+  "구역의 빈 타일 3개마다 직원 보너스 조건을 충족합니다. 공간 종류를 선택한 뒤 타일을 클릭하세요.",
+  "同じ区域の空きタイル3枚で社員ボーナス。種類を選びタイルをクリック。",
+  "同一区域3个空格可获得员工加成。选择区域类型并点击格子。"
+ ],
+ "Click a tile to designate a room zone.": [
+  "타일을 클릭해 공간을 지정하세요.",
+  "タイルをクリックして区域を指定。",
+  "点击格子指定区域。"
+ ],
+ "Zone designated. Three empty tiles give a staff bonus.": [
+  "공간 지정 완료. 빈 타일 3개로 직원 보너스를 얻으세요.",
+  "区域指定完了。空き3枚でボーナス。",
+  "区域已指定，3个空格获得加成。"
+ ],
+ "Database": [
+  "DB",
+  "DB",
+  "数据库"
+ ],
+ "Cache": [
+  "캐시",
+  "キャッシュ",
+  "缓存"
+ ],
+ "Network": [
+  "네트워크",
+  "回線",
+  "网络"
+ ],
+ "Firewall": [
+  "방화벽",
+  "ファイアウォール",
+  "防火墙"
+ ],
+ "DDoS guard": [
+  "DDoS 방어",
+  "DDoS防御",
+  "DDoS防护"
+ ],
+ "Backup": [
+  "백업",
+  "バックアップ",
+  "备份"
+ ],
+ "Engineer": [
+  "엔지니어",
+  "技術者",
+  "工程师"
+ ],
+ "Router": [
+  "라우터",
+  "ルーター",
+  "路由器"
+ ],
+ "Switch": [
+  "스위치",
+  "スイッチ",
+  "交换机"
+ ],
+ "Balancer": [
+  "분산기",
+  "負荷分散",
+  "负载均衡"
+ ],
+ "Generator": [
+  "발전기",
+  "発電機",
+  "发电机"
+ ],
+ "Cooler": [
+  "냉각기",
+  "冷却機",
+  "冷却器"
+ ],
+ "Local web hosting": [
+  "지역 웹 호스팅",
+  "地域ホスティング",
+  "本地托管"
+ ],
+ "Online retailer": [
+  "온라인 쇼핑몰",
+  "通販企業",
+  "在线零售商"
+ ],
+ "Game studio": [
+  "게임 스튜디오",
+  "ゲーム会社",
+  "游戏工作室"
+ ],
+ "Digital bank": [
+  "디지털 은행",
+  "デジタル銀行",
+  "数字银行"
+ ],
+ "Global cloud": [
+  "글로벌 클라우드",
+  "世界クラウド",
+  "全球云"
+ ],
+ "None": [
+  "없음",
+  "なし",
+  "无"
+ ],
+ "Data breach": [
+  "정보 유출",
+  "情報漏洩",
+  "数据泄露"
+ ],
+ "Ransomware": [
+  "랜섬웨어",
+  "ランサムウェア",
+  "勒索软件"
+ ],
+ "Hardware failure": [
+  "장비 장애",
+  "機器故障",
+  "硬件故障"
+ ],
+ "Traffic surge": [
+  "트래픽 급증",
+  "通信急増",
+  "流量激增"
+ ],
+ "Power outage": [
+  "정전",
+  "停電",
+  "停电"
+ ],
+ "Select equipment, then click an empty tile.": [
+  "장비 선택 후 빈 타일을 클릭하세요.",
+  "機器を選び空きタイルをクリック。",
+  "选择设备后点击空格。"
+ ],
+ "Choose the second device.": [
+  "두 번째 장비를 선택하세요.",
+  "2台目を選択。",
+  "选择第二台设备。"
+ ],
+ "Game saved.": [
+  "게임 저장 완료.",
+  "保存完了。",
+  "游戏已保存。"
+ ],
+ "Game loaded.": [
+  "게임 불러오기 완료.",
+  "読込完了。",
+  "游戏已读取。"
+ ],
+ "Capacity %d RPS  |  Upkeep $%d/day  |  Incident: %s": [
+  "처리량 %d RPS | 유지비 $%d/일 | 장애: %s",
+  "容量 %d RPS | 維持費 $%d/日 | 障害: %s",
+  "容量 %d RPS | 维护费 $%d/天 | 事件: %s"
+ ],
+ "Power %.1f / %.1f kW  |  Cooling %.1f / %.1f kW  |  %.1f °C  |  %d cables": [
+  "전력 %.1f / %.1f kW | 냉각 %.1f / %.1f kW | %.1f °C | 연결 %d",
+  "電力 %.1f / %.1f kW | 冷却 %.1f / %.1f kW | %.1f °C | 配線 %d",
+  "电力 %.1f / %.1f kW | 冷却 %.1f / %.1f kW | %.1f °C | 连线 %d"
+ ],
+ "%d / %d crew  |  Payroll $%d/day\nFacility wear %.1f%%": [
+  "직원 %d / %d명 | 급여 $%d/일\n시설 노후도 %.1f%%",
+  "社員 %d / %d | 給与 $%d/日\n老朽度 %.1f%%",
+  "员工 %d / %d | 工资 $%d/天\n设施磨损 %.1f%%"
+ ],
+ "%s | Threat %d/5\nDetection %d%% | %d infected\n%d isolated | %d days remaining": [
+  "%s | 위험 %d/5\n탐지 %d%% | 감염 %d\n격리 %d | 남은 %d일",
+  "%s | 脅威 %d/5\n検知 %d%% | 感染 %d\n隔離 %d | 残り%d日",
+  "%s | 威胁 %d/5\n检测 %d%% | 感染 %d\n隔离 %d | 剩余%d天"
+ ],
+"[ACTIVE]": ["[계약 중]","[契約中]","[已签约]"],
+"[SIGN]": ["[계약]","[契約]","[签约]"],
+"[REP %d]": ["[평판 %d]","[評判 %d]","[声誉 %d]"],
+"%s  %s\n%d RPS  /  $%d daily": ["%s %s\n%d RPS / $%d/일","%s %s\n%d RPS / $%d/日","%s %s\n%d RPS / $%d/天"],
+"Check power and cooling!": ["전력과 냉각을 확인하세요!","電力と冷却を確認！","检查电力和冷却！"],
+"Connect devices with CABLE.": ["장비를 연결하세요.","機器を配線で接続。","请连接设备。"],
+"Uh-oh! Check the affected equipment.": ["장애 장비를 확인하세요!","障害機器を確認！","检查故障设备！"],
+"Great work! Your clients are happy.": ["잘했어요! 고객이 만족하고 있어요.","順調です！顧客は満足。","干得好！客户很满意。"],
+"Let’s add more capacity!": ["처리 용량을 늘려 보세요!","容量を増やしましょう！","增加处理容量吧！"],
+"INSOLVENT  /  Start a new company or load a save.": ["파산 / 새 게임을 시작하거나 저장 파일을 불러오세요.","資金不足 / 新規開始または保存を読込。","破产 / 新建公司或读取存档。"],
+"Cable mode: click two network devices. Click an existing pair to remove.": ["장비 두 개를 클릭해 연결하거나 기존 연결을 제거하세요.","機器2台を選択して配線または解除。","点击两台设备连接或移除连线。"],
+"Click equipment, then an empty tile to relocate it.": ["장비를 클릭하고 이동할 빈 타일을 선택하세요.","機器を選択して空きタイルへ移動。","选择设备，再点击空格移动。"],
+"Isolation mode: click a network device to quarantine or reconnect.": ["네트워크 장비를 클릭해 격리하거나 연결을 복원하세요.","機器を選択して隔離または再接続。","点击网络设备隔离或重新连接。"],
+"Installed! Place another or right-click to cancel.": ["설치 완료! 계속 설치하거나 우클릭해 취소하세요.","設置完了！続けるか右クリックで取消。","安装成功！继续放置或右键取消。"],
+"Facility expanded. More floor tiles are available.": ["시설 확장 완료! 새 타일을 이용하세요.","施設拡張完了！新しいタイルが利用可能。","设施已扩建！可使用新格子。"],
+"Cable updated. Select another pair.": ["연결 변경 완료. 다음 장비를 선택하세요.","配線更新完了。次の機器を選択。","连线已更新，选择下一组。"],
+"Equipment relocated. Select another rack.": ["장비 이동 완료. 다음 장비를 선택하세요.","移動完了。次の機器を選択。","设备已移动，选择下一台。"],
+"Choose the destination tile.": ["이동할 타일을 선택하세요.","移動先を選択。","选择目标格子。"],
+"Place %s on a free tile.": ["빈 타일에 %s 설치","空きタイルに%sを設置","在空格放置%s"],
+"Review": ["다시 확인","確認","查看"],
+"Research maxed": ["연구 완료","研究完了","研究完成"],
+"Research L%d  $%d": ["연구 L%d $%d","研究 L%d $%d","研究 L%d $%d"],
+"Wheel: zoom / Middle drag: pan / Right-click: cancel": ["휠: 확대/축소 · 휠 드래그: 이동 · 우클릭: 취소","ホイール：拡縮・中ボタン：移動・右クリック：取消","滚轮：缩放 · 中键：平移 · 右键：取消"]
+}
+
+static func phrase(key: String, locale: String) -> String:
+	var index := LANGS.find(locale)-1
+	if index<0 or not WORDS.has(key):
+		return key
+	return WORDS[key][index]
