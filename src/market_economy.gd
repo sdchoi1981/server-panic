@@ -25,6 +25,8 @@ var total_principal: int=0
 var loan_count: int=0
 var rival_wins: Array[int]=[0,0,0]
 var rival_lifetime_fees: Array[int]=[0,0,0]
+var rival_leases: Array=[]
+var rival_paid: Array[int]=[0,0,0]
 
 func allowed(model) -> bool:
 	return model.scenario_id in ["","endless"] and model.scenario_state!="failed"
@@ -102,12 +104,14 @@ func competing_bid(model,item: Dictionary) -> Dictionary:
 		return result
 	for i in range(model.enterprise.rival_firms.size()):
 		var firm: Dictionary=model.enterprise.rival_firms[i]
+		if float(firm.capacity)-rival_reserved(i)<float(item.load):
+			continue
 		var price: float=clampf(float(firm.price),0.7,1.4)
-		var fit: float=minf(1.0,float(firm.capacity)/maxf(1.0,float(item.load)*1.15))
+		var fit: float=minf(1.0,(float(firm.capacity)-rival_reserved(i))/maxf(1.0,float(item.load)*1.15))
 		var quality: float=float(firm.quality)
 		var specialty: float=5.0 if (i==0 and item.id=="commerce") or (i==1 and item.id=="budget") or (i==2 and item.id in ["finance","ai"]) else 0.0
 		var score: int=roundi(19.0+quality*0.20+fit*25.0+(1.2-price)*32.0+specialty)
-		if score>int(result.score):
+		if score>=int(result.score) and (int(result.index)<0 or score>int(result.score)):
 			result={"score":score,"index":i,"fee":roundi(float(item.fee)*price)}
 	return result
 
@@ -116,9 +120,33 @@ func book_rival(result: Dictionary,item: Dictionary) -> void:
 	if enabled and i>=0 and i<rival_wins.size():
 		rival_wins[i]+=1
 		rival_lifetime_fees[i]+=int(result.fee)*int(item.term)
+		rival_leases.append({"firm":i,"load":int(item.load),"fee":int(result.fee),"sla":float(item.sla),"remaining":int(item.term)})
+
+func rival_reserved(index: int) -> float:
+	var total:=0.0
+	for lease in rival_leases:
+		if int(lease.firm)==index:
+			total+=float(lease.load)
+	return total
+
+func settle_rivals(model) -> void:
+	if not enabled:
+		return
+	for i in range(rival_leases.size()-1,-1,-1):
+		var lease: Dictionary=rival_leases[i]
+		var index: int=int(lease.firm)
+		var firm: Dictionary=model.enterprise.rival_firms[index]
+		var good: bool=float(firm.quality)>=float(lease.sla) and float(firm.capacity)>=rival_reserved(index)
+		var payment: int=int(lease.fee) if good else -roundi(float(lease.fee)*0.4)
+		firm.cash=clampi(int(firm.cash)+payment,0,100000000)
+		firm.profit=int(firm.profit)+payment
+		rival_paid[index]+=payment
+		lease.remaining=int(lease.remaining)-1
+		if int(lease.remaining)<=0:
+			rival_leases.remove_at(i)
 
 func snapshot() -> Dictionary:
-	return {"enabled":enabled,"loan_balance":loan_balance,"original":original,"term_left":term_left,"installment":installment,"rate":rate,"last_day":last_day,"last_interest":last_interest,"last_principal":last_principal,"total_interest":total_interest,"total_principal":total_principal,"loan_count":loan_count,"rival_wins":rival_wins.duplicate(),"rival_lifetime_fees":rival_lifetime_fees.duplicate()}
+	return {"enabled":enabled,"loan_balance":loan_balance,"original":original,"term_left":term_left,"installment":installment,"rate":rate,"last_day":last_day,"last_interest":last_interest,"last_principal":last_principal,"total_interest":total_interest,"total_principal":total_principal,"loan_count":loan_count,"rival_wins":rival_wins.duplicate(),"rival_lifetime_fees":rival_lifetime_fees.duplicate(),"rival_leases":rival_leases.duplicate(true),"rival_paid":rival_paid.duplicate()}
 
 func restore(data) -> void:
 	if not data is Dictionary:
@@ -145,3 +173,17 @@ func restore(data) -> void:
 					rival_wins[i]=maxi(0,int(values[i]))
 				else:
 					rival_lifetime_fees[i]=maxi(0,int(values[i]))
+
+	var paid=data.get("rival_paid",[])
+	if paid is Array and paid.size()==3:
+		for i in range(3):
+			rival_paid[i]=int(paid[i])
+	var saved=data.get("rival_leases",[])
+	if saved is Array:
+		for row in saved.slice(0,60):
+			if not row is Dictionary:
+				continue
+			var index: int=int(row.get("firm",-1))
+			var remaining: int=clampi(int(row.get("remaining",0)),0,15)
+			if index>=0 and index<3 and remaining>0:
+				rival_leases.append({"firm":index,"load":clampi(int(row.get("load",420)),420,1250),"fee":clampi(int(row.get("fee",0)),0,10000),"sla":clampf(float(row.get("sla",95.0)),95.0,99.0),"remaining":remaining})
