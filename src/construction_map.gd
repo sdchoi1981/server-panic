@@ -292,6 +292,7 @@ func _draw() -> void:
 	draw_city_lot(n,tile)
 	if exterior:
 		draw_exterior(n,tile)
+		draw_forecourt(n,tile)
 		draw_lighting(n,tile)
 		if not cinematic:
 			draw_scene_caption(font,n)
@@ -398,6 +399,7 @@ func _draw() -> void:
 		var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
 		draw_string_outline(font,pos-Vector2(width/2.0,0),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,5,Color(1,1,1,color.a))
 		draw_string(font,pos-Vector2(width/2.0,0),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,color)
+	draw_forecourt(n,tile)
 	draw_lighting(n,tile)
 	if not cinematic:
 		draw_scene_caption(font,n)
@@ -601,27 +603,37 @@ func is_night() -> bool:
 	return lighting_mode==2 or (lighting_mode==0 and model!=null and model.day%4==0)
 
 func draw_city_lot(n: int,tile: Vector2) -> void:
-	var a := project_cell(-0.8,-0.8)
-	var b := project_cell(n+0.8,-0.8)
-	var c := project_cell(n+0.8,n+0.8)
-	var d := project_cell(-0.8,n+0.8)
-	poly([a,b,c,d],Color("#d0d4bb"))
-	poly([d,c,c+Vector2(0,5),d+Vector2(0,5)],Color("#859c8a"))
-	poly([c,b,b+Vector2(0,5),c+Vector2(0,5)],Color("#6f8e83"))
-	poly([project_cell(-0.55,-0.55),project_cell(n+0.55,-0.55),project_cell(n+0.55,n+0.55),project_cell(-0.55,n+0.55)],Color("#9db6a1"))
+	var a := project_cell(-1.12,-1.12)
+	var b := project_cell(n+1.12,-1.12)
+	var c := project_cell(n+1.12,n+1.12)
+	var d := project_cell(-1.12,n+1.12)
+	poly([a+Vector2(0,7),b+Vector2(0,7),c+Vector2(0,7),d+Vector2(0,7)],Color("#2e4952"))
+	poly([a,b,c,d],Color("#c4c9b5"))
+	poly([project_cell(-0.88,-0.88),project_cell(n+0.88,-0.88),project_cell(n+0.88,n+0.88),project_cell(-0.88,n+0.88)],Color("#88a191"))
+	# Dedicated service road and parking along the visible right edge.
+	poly([project_cell(n+0.12,0),project_cell(n+0.96,0),project_cell(n+0.96,n),project_cell(n+0.12,n)],Color("#556d73"))
+	for i in range(n+1):
+		draw_line(project_cell(n+0.22,i),project_cell(n+0.89,i),Color("#ded9b8"),2.0,false)
+		if i%2==0:
+			draw_line(project_cell(-0.94,i),project_cell(-0.94,i+0.55),Color("#e2dfc9"),2.0,false)
 	for i in range(n):
 		if i%2==0:
-			draw_prop(project_cell(-0.43,i+0.5),tile.x*1.25,1)
-		var l := project_cell(i+0.15,n+0.30)
-		var r := project_cell(i+0.80,n+0.30)
-		draw_line(l,r,Color("#f2edce"),2.0,true)
-	# A small marked service entrance and two parking spaces.
-	for i in range(3):
-		draw_line(project_cell(n+0.18,i+0.08),project_cell(n+0.70,i+0.08),Color("#e5edd4"),2.0,false)
-	draw_prop(project_cell(n+0.55,n*0.30),tile.x*1.45,0)
+			draw_prop(project_cell(-0.64,i+0.5),tile.x*1.2,1)
+	for i in range(n):
+		var left := project_cell(i+0.04,n+0.18)
+		var right := project_cell(i+0.96,n+0.18)
+		draw_line(left,right,Color("#c2d1be"),2.0,false)
+
+func draw_forecourt(n: int,tile: Vector2) -> void:
+	# Props are rendered after the facility so the service entrance remains visible.
 	for i in range(0,n,2):
-		draw_prop(project_cell(i+0.5,n+0.65),tile.x*0.90,2)
-	draw_prop(project_cell(n+0.30,n+0.30),tile.x*0.72,4)
+		var lamp := project_cell(i+0.5,n+0.75)
+		draw_prop(lamp,tile.x*0.86,2)
+	draw_prop(project_cell(n+0.57,1.5),tile.x*1.24,0)
+	if n>=6:
+		draw_prop(project_cell(n+0.57,3.5),tile.x*1.24,0)
+	draw_prop(project_cell(n+0.52,n+0.42),tile.x*0.74,4)
+	draw_prop(project_cell(-0.45,n+0.58),tile.x*0.85,1)
 
 func draw_exterior(n: int,tile: Vector2) -> void:
 	var a := project_cell(0,0)
@@ -692,7 +704,7 @@ func draw_lighting(n: int,tile: Vector2) -> void:
 			var desk := project_cell(i+0.5,n-0.5)
 			glow_at(desk,tile.x*2.0,Color(1.0,0.88,0.65,0.24))
 	for i in range(0,n,2):
-		var lamp := project_cell(i+0.5,n+0.65)-Vector2(0,tile.x*0.48)
+		var lamp := project_cell(i+0.5,n+0.75)-Vector2(0,tile.x*0.48)
 		glow_at(lamp,tile.x*1.9,Color(1.0,0.82,0.46,0.72))
 	if not exterior:
 		for id in model.layout:
