@@ -71,6 +71,7 @@ var victory_label: Label
 var settings_layer: Control
 var music_volume: float = 0.65
 var effects_volume: float = 0.8
+var ambient_volume: float = 0.45
 var staff_panel: VBoxContainer
 var staff_list: VBoxContainer
 var staff_summary: Label
@@ -176,16 +177,25 @@ func _ready() -> void:
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation",3)
 	middle.add_child(tools)
-	var room_title := label("Facility", 19, BLUE)
+	var room_title := label("Facility", 17, BLUE)
 	room_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tools.add_child(room_title)
 	tools.add_child(tool_action("MOVE",0,func(): map_view.select_move()))
+	var rotate_button := action("Turn",func(): map_view.select_rotate())
+	rotate_button.icon = toolbar_icon(5)
+	rotate_button.add_theme_constant_override("icon_max_width",16)
+	rotate_button.add_theme_font_size_override("font_size",13)
+	tools.add_child(rotate_button)
 	tools.add_child(tool_action("CABLE",1,func(): map_view.select_wire()))
 	tools.add_child(tool_action("HEAT",2,func(): map_view.heat_view = not map_view.heat_view))
 	tools.add_child(tool_action("ISOLATE",3,func(): map_view.select_isolate()))
 	expand_button = tool_action("EXPAND $3500",4,expand_room)
 	tools.add_child(expand_button)
-	tools.add_child(tool_action("RESET VIEW",5,func(): map_view.reset_camera()))
+	var reset_button := tool_action("RESET VIEW",5,func(): map_view.reset_camera())
+	reset_button.text = ""
+	reset_button.set_meta("l10n","")
+	reset_button.tooltip_text = t("RESET VIEW")
+	tools.add_child(reset_button)
 	tools.add_child(action("+",func(): map_view.zoom = minf(2.5,map_view.zoom*1.12)))
 	tools.add_child(action("−",func(): map_view.zoom = maxf(0.65,map_view.zoom/1.12)))
 	
@@ -268,7 +278,7 @@ func _ready() -> void:
 	var build_panel := panel_box(root)
 	var shop_header := HBoxContainer.new()
 	build_panel.add_child(shop_header)
-	var shop_title := label("Equipment workshop", 18, BLUE)
+	var shop_title := label("Equipment workshop", 19, BLUE)
 	shop_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop_header.add_child(shop_title)
 	for category in SHOP_GROUPS:
@@ -281,7 +291,7 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(105, 94)
+		btn.custom_minimum_size = Vector2(105, 100)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -308,7 +318,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -468,6 +478,7 @@ func new_game() -> void:
 	refresh()
 
 func refresh() -> void:
+	apply_audio()
 	sim.update_tutorial()
 	refresh_goals()
 	refresh_rooms()
@@ -532,6 +543,7 @@ func capture_preview() -> void:
 	var settings_capture := OS.get_cmdline_user_args().has("--capture-settings")
 	var rooms_capture := OS.get_cmdline_user_args().has("--capture-rooms")
 	var stats_capture := OS.get_cmdline_user_args().has("--capture-stats")
+	var immersion_capture := OS.get_cmdline_user_args().has("--capture-immersion")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -576,13 +588,19 @@ func capture_preview() -> void:
 		update_journal()
 		open_sidebar("Goals")
 		refresh()
-	if rooms_capture or stats_capture:
+	if rooms_capture or stats_capture or immersion_capture:
 		populate_campus(sim)
 		build_demo_rooms(sim)
 		if stats_capture:
 			for i in range(18):
 				sim.tick()
 		open_sidebar("Stats" if stats_capture else "Rooms")
+		if immersion_capture:
+			for id in sim.layout:
+				var cell: Vector2i = sim.parse_cell(id)
+				if (cell.x+cell.y)%2==0:
+					sim.rotate_at(cell)
+			map_view.phase = 6.0
 		refresh()
 	if settings_capture:
 		show_settings()
@@ -613,6 +631,8 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-Rooms.png"
 	elif stats_capture:
 		filename = "DataCenterTycoon-Stats.png"
+	elif immersion_capture:
+		filename = "DataCenterTycoon-Immersion.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -732,7 +752,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC2  /  Studio Edition", 12, MUTED)
+	var version := label("v1.0 RC3  /  Immersion Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -920,6 +940,7 @@ func read_settings() -> void:
 		effects_enabled = bool(config.get_value("game","effects_enabled",true))
 		music_volume = clampf(float(config.get_value("game","music_volume",0.65)),0.0,1.0)
 		effects_volume = clampf(float(config.get_value("game","effects_volume",0.8)),0.0,1.0)
+		ambient_volume = clampf(float(config.get_value("game","ambient_volume",0.45)),0.0,1.0)
 	if not new_difficulty in Simulation.DIFFICULTIES:
 		new_difficulty = "Standard"
 	if not locale in L10N.LANGS:
@@ -940,6 +961,7 @@ func write_settings() -> void:
 	config.set_value("game","effects_enabled",effects_enabled)
 	config.set_value("game","music_volume",music_volume)
 	config.set_value("game","effects_volume",effects_volume)
+	config.set_value("game","ambient_volume",ambient_volume)
 	if config.save(SETTINGS_PATH)!=OK:
 		push_warning("Settings save failed.")
 
@@ -1145,6 +1167,7 @@ func apply_window() -> void:
 func apply_audio() -> void:
 	audio.music.volume_db = -80.0 if music_volume==0.0 else linear_to_db(music_volume)-18.0
 	audio.effects.volume_db = -80.0 if effects_volume==0.0 else linear_to_db(effects_volume)-10.0
+	audio.set_ambience(ambient_volume,sim.power_draw()/maxf(1.0,sim.power_supply()),not is_instance_valid(title_layer) or not title_layer.visible)
 
 func show_settings() -> void:
 	if is_instance_valid(settings_layer):
@@ -1178,19 +1201,21 @@ func show_settings() -> void:
 	style_option(resolution)
 	menu.add_child(label("Window size",15,MUTED))
 	menu.add_child(resolution)
-	for key in ["Music volume","Effects volume"]:
-		var music: bool = key=="Music volume"
+	for key in ["Music volume","Effects volume","Ambience volume"]:
+		var channel: String = key
 		menu.add_child(label(key,15,MUTED))
 		var slider := HSlider.new()
 		slider.min_value = 0.0
 		slider.max_value = 1.0
 		slider.step = 0.05
-		slider.value = music_volume if music else effects_volume
+		slider.value = music_volume if channel=="Music volume" else (effects_volume if channel=="Effects volume" else ambient_volume)
 		slider.value_changed.connect(func(value: float):
-			if music:
+			if channel=="Music volume":
 				music_volume = value
-			else:
+			elif channel=="Effects volume":
 				effects_volume = value
+			else:
+				ambient_volume = value
 			apply_audio()
 			write_settings())
 		menu.add_child(slider)
