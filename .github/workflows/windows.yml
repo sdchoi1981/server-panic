@@ -44,7 +44,6 @@ jobs:
           cp assets/lucide/LICENSE build/LUCIDE-LICENSE.txt
           cp THIRD_PARTY_ASSETS.md build/THIRD_PARTY_ASSETS.md
       - name: Capture actual game screen
-        continue-on-error: true
         shell: bash
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -56,6 +55,8 @@ jobs:
           fi
           timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-preview
           test -s build/ServerPanic-Preview.png
+          timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" godot --path . --resolution 1440x900 -- --capture-showcase
+          test -s build/ServerPanic-Showcase.png
       - uses: actions/upload-artifact@v4
         with:
           name: ServerPanic-Windows
