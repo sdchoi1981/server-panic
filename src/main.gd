@@ -132,6 +132,8 @@ func _ready() -> void:
 	log_view.scroll_following = true
 	bottom.add_child(log_view)
 	refresh()
+	if OS.get_cmdline_user_args().has("--capture-preview"):
+		capture_preview.call_deferred()
 
 func label(value: String, font_size: int, color: Color) -> Label:
 	var node := Label.new()
@@ -292,3 +294,13 @@ func refresh() -> void:
 	build_hint.text = map_view.message
 	expand_button.disabled = sim.cash < Simulation.EXPANSION_COST or sim.grid_size >= Simulation.MAX_GRID
 	map_view.queue_redraw()
+
+func capture_preview() -> void:
+	await get_tree().create_timer(1.0).timeout
+	await RenderingServer.frame_post_draw
+	var preview := get_viewport().get_texture().get_image()
+	if preview == null or preview.is_empty():
+		get_tree().quit(1)
+		return
+	var result := preview.save_png("res://build/ServerPanic-Preview.png")
+	get_tree().quit(0 if result == OK else 1)
