@@ -1226,7 +1226,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC40  /  Customer Success", 12, MUTED)
+	var version := label("v1.0 RC41  /  Visual Operations", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -2897,6 +2897,44 @@ func capture_playthrough() -> void:
 	if not await capture_checkpoint("04-outcome","Overview"):
 		get_tree().quit(1)
 		return
+	playthrough_id="visual-operations"
+	if not reset_playthrough("","Relaxed"):
+		get_tree().quit(1)
+		return
+	if not await capture_checkpoint("01-starter-exterior","Overview",true):
+		get_tree().quit(1)
+		return
+	# Development showcase fixture built through the same campus purchase APIs.
+	sim.cash=120000
+	while sim.grid_size<8:
+		if not sim.expand():
+			get_tree().quit(1)
+			return
+	if not PlaythroughRoutes.build_to(sim,{"server":3,"database":3,"network":3,"cooler":2,"generator":1}):
+		get_tree().quit(1)
+		return
+	if not await capture_checkpoint("02-regional-exterior","Overview",true):
+		get_tree().quit(1)
+		return
+	while sim.grid_size<10:
+		if not sim.expand():
+			get_tree().quit(1)
+			return
+	if not PlaythroughRoutes.build_to(sim,{"gpu":2,"liquid":2,"ups":1}):
+		get_tree().quit(1)
+		return
+	if not await capture_checkpoint("03-enterprise-exterior","Overview",true):
+		get_tree().quit(1)
+		return
+	if not PlaythroughRoutes.hire_role(sim,"Operations"):
+		get_tree().quit(1)
+		return
+	sim.incident="Power outage"
+	sim.incident_days=2
+	sim.tick()
+	if not await capture_checkpoint("04-incident-interior","Overview"):
+		get_tree().quit(1)
+		return
 	var manifest := FileAccess.open("res://build/playthrough/manifest.json",FileAccess.WRITE)
 	if manifest==null:
 		get_tree().quit(1)
@@ -3007,15 +3045,22 @@ func capture_benchmark() -> void:
 		var frame_times: Array[float]=[]
 		var start: int=Time.get_ticks_usec()
 		var last: int=start
+		var draw_samples: Array[float]=[]
 		var initial_draws: int=map_view.redraw_count
+		var last_draws: int=initial_draws
 		while Time.get_ticks_usec()-start<2000000:
 			await RenderingServer.frame_post_draw
 			var now: int=Time.get_ticks_usec()
 			frame_times.append(float(now-last)/1000.0)
+			if map_view.redraw_count!=last_draws:
+				draw_samples.append(float(map_view.visual_draw_usec)/1000.0)
+				last_draws=map_view.redraw_count
 			last=now
 		var elapsed_seconds: float=float(last-start)/1000000.0
 		frame_times.sort()
 		var row := {"quality":quality,"frames":frame_times.size(),"fps":float(frame_times.size())/maxf(0.001,elapsed_seconds),"p95_ms":frame_times[clampi(ceili(frame_times.size()*0.95)-1,0,frame_times.size()-1)],"map_redraws":map_view.redraw_count-initial_draws,"elapsed_seconds":elapsed_seconds,"viewport":str(get_viewport_rect().size),"window_size":str(get_window().size),"static_memory_bytes":Performance.get_monitor(Performance.MEMORY_STATIC)}
+		draw_samples.sort()
+		row["map_cpu_p95_ms"]=draw_samples[clampi(ceili(draw_samples.size()*0.95)-1,0,draw_samples.size()-1)] if not draw_samples.is_empty() else 0.0
 		rows.append(row)
 		if not hud_fits():
 			push_error("Benchmark HUD outside viewport")
@@ -3220,6 +3265,12 @@ func setup_customer_market(parent: VBoxContainer) -> void:
 		var info:=label("",13,INK)
 		info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(info)
+		var remaining_bar:=ProgressBar.new()
+		remaining_bar.min_value=0
+		remaining_bar.max_value=100
+		remaining_bar.show_percentage=false
+		remaining_bar.custom_minimum_size.y=7
+		row.add_child(remaining_bar)
 		var credit:=action("",func():
 			if index<sim.customer_market.leases.size():
 				sim.customer_market.credit(sim,int(sim.customer_market.leases[index].id))
@@ -3230,7 +3281,7 @@ func setup_customer_market(parent: VBoxContainer) -> void:
 				sim.customer_market.request_renewal(sim,int(sim.customer_market.leases[index].id))
 			refresh())
 		row.add_child(renewal)
-		retention_rows.append({"row":row,"info":info,"credit":credit,"renewal":renewal})
+		retention_rows.append({"row":row,"info":info,"credit":credit,"renewal":renewal,"bar":remaining_bar})
 
 func refresh_customer_market() -> void:
 	if not is_instance_valid(market_card):
@@ -3496,6 +3547,9 @@ func refresh_retention() -> void:
 		var sector: Dictionary=market.SECTORS[int(lease.sector)]
 		ui.info.text=t(str(sector.name))+" · "+t("%d days left · SLA misses %d") % [int(lease.remaining),int(lease.get("bad_days",0))]
 		ui.info.add_theme_color_override("font_color",RED if int(lease.misses)>0 else GREEN)
+		ui.bar.value=100.0*float(lease.remaining)/maxf(1.0,float(sector.term))
+		ui.bar.modulate=Color("#f19283") if int(lease.misses)>0 else (Color("#f1c678") if int(lease.remaining)<=3 else Color("#9ee5cf"))
+		ui.info.text+="\n"+t("$%d/day · %.0f%% SLA · %d RPS") % [int(lease.fee),float(sector.sla),int(sector.load)]
 		ui.credit.text=t("Issue service credit $%d") % market.credit_cost(lease)
 		ui.credit.visible=int(lease.misses)>0
 		ui.credit.disabled=not market.can_credit(sim,lease)
