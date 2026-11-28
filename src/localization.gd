@@ -1,6 +1,15 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Retry scenario": ["시나리오 재도전","シナリオ再挑戦","重试场景"],
+ "Restart this scenario? Unsaved progress will be lost.": ["시나리오를 다시 시작할까요? 저장하지 않은 진행 상황은 사라집니다.","シナリオを再開しますか？未保存の進行状況は失われます。","重新开始场景？未保存的进度将丢失。"],
+ "Completed on day %d · Reward $%d": ["%d일 차 완료 · 보상 $%d","%d日目に達成 · 報酬 $%d","第%d天完成 · 奖励 $%d"],
+ "Company insolvent": ["회사 자금 고갈","会社資金不足","公司资金耗尽"],
+ "Incident target missed": ["장애 대응 목표 미달","障害対応目標未達","未达到事件应对目标"],
+ "Deadline reached": ["제한 기한 종료","期限終了","期限已到"],
+ "Incoming incident: %s · Day %d": ["예정 장애: %s · %d일 차","予定障害: %s · %d日目","即将发生: %s · 第%d天"],
+ "[LOCKED]": ["[잠김]","[ロック]","[锁定]"],
+ "Best completion: day %d": ["최고 기록: %d일 차","最速記録: %d日目","最佳记录: 第%d天"],
  "Sandbox / new company": ["샌드박스 / 새 회사","サンドボックス / 新会社","沙盒 / 新公司"],
  "Cancel": ["취소","キャンセル","取消"],
  "%d/2 · %d RPS · %.1f%%": ["%d/2 · %d RPS · %.1f%%","%d/2 · %d RPS · %.1f%%","%d/2 · %d RPS · %.1f%%"],

@@ -15,3 +15,7 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 - Scheduled fictional incidents, deadlines, progress and one-time rewards use the existing simulation. Scenario state is saved in version 10; older saves load as sandbox. Campaign unlock is stored in settings.
 - AI-era goals use existing compute and cooling research, not a new GPU equipment type. Chapter presets start a new company rather than carrying buildings between chapters.
 - Release packaging remains opt-in only. Development CI retains Windows EXE and screenshot artifacts.
+
+## RC15 Gameplay & Balance
+- Scenario incident countdowns, immediate failure when the incident target is no longer achievable, retry confirmation, result summaries, automatic result saves and best completion records per difficulty.
+- Lean startup starts with $8,500 at Standard, preserving the difficulty scaling. Old saves remain readable. Release packaging stays opt-in.

@@ -154,7 +154,7 @@ const SCENARIOS = [
 		"mode": "Challenge",
 		"title": "Lean startup",
 		"brief": "Grow a business on a tight budget.",
-		"cash": 7000,
+		"cash": 8500,
 		"grid": 5,
 		"rep": 55,
 		"clients": [
