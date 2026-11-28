@@ -47,3 +47,8 @@ The isolated RC7 diorama remains. A narrower icon-first construction rail, compa
 - New structural roof sections and facade piers, continuous live SOC wall display, zone-specific floor tint and light, stronger contact/directional shadows, deduplicated ceiling tray segments and supports. Existing simulation remains authoritative; decorations do not affect pathfinding or cost.
 - Night title presentation, framed HUD metrics, grouped live overview, larger camera framing. Existing saves, menu actions and localization retained.
 - CI captures 32 PNG scenarios, including MasterDay, MasterNight, MasterClean (trays hidden), MasterDetail (zoom). Atlas, camera, simulation, navigation, save and overhead-mode checks remain required. Actual visual review and manual Windows playtest pending.
+
+## RC11 Art Director Edition
+- 16 original image-generated transparent raster sprites embedded as a cached PNG in src/rc11_art.gd: eight equipment categories, four furniture items, three SD staff roles and one illustrated glass facade panel. 512×512 runtime atlas, 128×128 cells. Other nine equipment types retain RC10 visuals; all simulation and save data retained. Staff uses single illustrated poses with mirrored facing, movement bob and work pulses, not new directional walk-cycle frames. RC10 directional frames remain a fallback.
+- Illustrated furniture and SOC consoles retain live wall displays and status indicators. Cutaway walls remain geometry, with an image panel on the exterior. No changes to occupancy, room placement or navigation.
+- Brighter title live diorama, reduced night tint, stronger local lights, rounded UI and gold title accent. Four added real runtime captures: ArtDay, ArtNight, ArtExterior, ArtOverview (36 total). CI and manual quality review pending.
