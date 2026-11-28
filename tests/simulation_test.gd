@@ -417,7 +417,14 @@ func _initialize() -> void:
 	var lower_corner: Vector2 = pixel_map.project_cell(city_copy.grid_size+0.27,city_copy.grid_size+0.27)+Vector2(0,frame_tile.y*0.92)
 	var upper_corner: Vector2 = pixel_map.project_cell(0,0)-Vector2(0,frame_tile.x)
 	var frame_ok: bool = upper_corner.y>=0.0 and lower_corner.y<=pixel_map.size.y
+	var anchor: Vector2 = pixel_map.project_cell(1.5,2.5)
+	pixel_map.zoom_at(1.5,anchor)
+	var anchored: bool = pixel_map.project_cell(1.5,2.5).distance_to(anchor)<=1.5
+	pixel_map.zoom_at(1.0/1.5,anchor)
+	anchored = anchored and pixel_map.project_cell(1.5,2.5).distance_to(anchor)<=1.5
 	pixel_map.free()
+	if not check(anchored,"Cursor anchored camera zoom preserves world location"):
+		return
 	if not check(frame_ok,"Diorama cutaway base and rear wall fit the default viewport"):
 		return
 	if not check(projection_ok,"Pixel 2:1 projection preserves cell picking at all zoom levels"):
@@ -426,7 +433,7 @@ func _initialize() -> void:
 	for key in Simulation.EQUIPMENT:
 		var texture: AtlasTexture = pixel_map_script.equipment_art(key)
 		art_ok = art_ok and texture.atlas.get_size()==Vector2(640,512) and texture.region.size==Vector2(128,128) and Rect2(Vector2.ZERO,texture.atlas.get_size()).encloses(texture.region)
-	if not check(art_ok and preload("res://assets/art/premium_workers.svg").get_size()==Vector2(192,576) and preload("res://assets/art/premium_furniture.svg").get_size()==Vector2(384,256) and preload("res://assets/art/premium_tiles.svg").get_size()==Vector2(512,64) and preload("res://assets/art/diorama_stage.svg").get_size()==Vector2(1024,1024) and preload("res://assets/art/diorama_workers_back.svg").get_size()==Vector2(192,576) and preload("res://assets/art/diorama_details.svg").get_size()==Vector2(192,128) and preload("res://assets/art/premium_architecture.svg").get_size()==Vector2(512,96) and preload("res://assets/art/premium_glow.svg").get_size()==Vector2(128,128),"Diorama atlas dimensions and complete equipment mapping"):
+	if not check(art_ok and preload("res://assets/art/premium_workers.svg").get_size()==Vector2(192,576) and preload("res://assets/art/rc8_furniture.svg").get_size()==Vector2(384,256) and preload("res://assets/art/rc8_tools.svg").get_size()==Vector2(384,32) and preload("res://assets/art/premium_tiles.svg").get_size()==Vector2(512,64) and preload("res://assets/art/diorama_stage.svg").get_size()==Vector2(1024,1024) and preload("res://assets/art/diorama_workers_back.svg").get_size()==Vector2(192,576) and preload("res://assets/art/diorama_details.svg").get_size()==Vector2(192,128) and preload("res://assets/art/premium_architecture.svg").get_size()==Vector2(512,96) and preload("res://assets/art/premium_glow.svg").get_size()==Vector2(128,128),"Studio atlas dimensions and complete equipment mapping"):
 		return
 	var sound = CozyAudio.new()
 	var hum: AudioStreamWAV = sound.make_ambience()

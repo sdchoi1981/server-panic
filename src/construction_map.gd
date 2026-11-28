@@ -25,7 +25,7 @@ var pan := Vector2.ZERO
 var selected: String = ""
 var moving := false
 var rotating := false
-const INTERIOR_ART = preload("res://assets/art/premium_furniture.svg")
+const INTERIOR_ART = preload("res://assets/art/rc8_furniture.svg")
 var wiring := false
 var isolating := false
 var heat_view := false
@@ -36,7 +36,7 @@ const ZONE_COLORS = {"SOC":Color("#b8bce8"),"Office":Color("#b8dce9"),"Break":Co
 var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
 var message: String = "Select equipment, then click an empty tile."
-const STUDIO_ART = preload("res://assets/art/premium_equipment.svg")
+const STUDIO_ART = preload("res://assets/art/rc8_equipment.svg")
 const PROP_ART = preload("res://assets/art/pixel_props.svg")
 const CAT_ART = preload("res://assets/art/pixel_cat.svg")
 const WALL_ART = preload("res://assets/art/premium_architecture.svg")
@@ -188,13 +188,13 @@ func cancel_selection() -> void:
 func tile_size() -> Vector2:
 	var n: float = float(model.grid_size)
 	var usable_width := size.x*(0.67 if cinematic else 1.0)
-	var fit := minf((usable_width - 66.0) / (2.0 * n), (size.y - 26.0) / (n + 2.35)) * zoom
+	var fit := minf((usable_width - 38.0) / (2.0 * n + 0.9), (size.y - 20.0) / (n + 2.05)) * zoom
 	var half_width := maxf(12.0,floorf(fit/2.0)*2.0)
 	return Vector2(half_width,half_width*0.5)
 
 func origin() -> Vector2:
 	var tile := tile_size()
-	return (Vector2(size.x * (0.67 if cinematic else 0.5), (size.y - float(model.grid_size) * tile.y * 2.0) * 0.5 + tile.x * 0.23) + pan).round()
+	return (Vector2(size.x * (0.67 if cinematic else 0.5), (size.y - float(model.grid_size) * tile.y * 2.0) * 0.5 + tile.x * 0.20) + pan).round()
 
 func project_cell(x: float, y: float) -> Vector2:
 	var tile := tile_size()
@@ -216,7 +216,7 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom = clampf(zoom * (1.12 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.89), 0.65, 2.5)
+			zoom_at(1.12 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0/1.12,event.position)
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			cancel_selection()
@@ -313,6 +313,9 @@ func _draw() -> void:
 			dest.position.y = points[0].y
 			draw_texture_rect_region(TILE_ART,dest,Rect2(index*128,0,128,64),tile_tint)
 			draw_floor_detail(Vector2i(i,j),tile,zone)
+			if zone=="Server" and model.layout.has(model.cell_id(Vector2i(i,j))):
+				var border := points[3].lerp(points[0],0.10)
+				draw_line(border,points[0].lerp(points[1],0.90),Color("#cad4cb65"),1.0,false)
 			if heat_view:
 				var heat: float = clampf((model.temperature()-24.0)/16.0,0.0,1.0)
 				draw_colored_polygon(points,Color(0.98,0.36,0.20,heat*0.55) if heat>0.0 else Color("#64dcce35"))
@@ -617,7 +620,7 @@ func draw_stage() -> void:
 	draw_texture_rect_region(STAGE_ART,Rect2(Vector2.ZERO,size),Rect2(0,512 if night else 0,1024,512))
 	# A restrained presentation grid, not an outdoor environment.
 	var spacing := 48.0
-	var grid_color := Color("#b3d9d50b") if not night else Color("#8eafce09")
+	var grid_color := Color("#b3d9d507") if not night else Color("#8eafce05")
 	for i in range(-ceili(size.y/spacing)-1,ceili(size.x/spacing)+2):
 		var x := float(i)*spacing
 		draw_line(Vector2(x,0),Vector2(x+size.y*2.0,size.y),grid_color,1.0,false)
@@ -690,6 +693,12 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 	# Raised parapets with a warm trim and a central service canopy.
 	draw_line(a+h,b+h,Color("#b9d1d3"),5.0,false)
 	draw_line(a+h,d+h,Color("#b9d1d3"),5.0,false)
+	draw_roof_service_block(n,tile,h)
+	for i in range(0,n,2):
+		var pillar := project_cell(i,n)
+		draw_line(pillar,pillar+h,Color("#b2c5c8"),maxf(2.0,tile.x*0.07),false)
+		var side_pillar := project_cell(n,i)
+		draw_line(side_pillar,side_pillar+h,Color("#7895a4"),maxf(2.0,tile.x*0.07),false)
 	var door_a := project_cell(n/2.0-0.5,n)
 	var door_b := project_cell(n/2.0+0.5,n)
 	draw_door(door_a,door_b,h)
@@ -697,6 +706,8 @@ func draw_exterior(n: int,tile: Vector2) -> void:
 	var outward := project_cell(0,n+0.48)-project_cell(0,n)
 	poly([door_a+canopy,door_b+canopy,door_b+canopy+outward,door_a+canopy+outward],Color("#9fb9c1"))
 	draw_line(door_a+canopy+outward,door_b+canopy+outward,Color("#dfbc73"),3.0,false)
+	draw_line(door_a+outward,door_a+canopy+outward,Color("#8aa6ae"),3.0,false)
+	draw_line(door_b+outward,door_b+canopy+outward,Color("#8aa6ae"),3.0,false)
 	var font := get_theme_default_font()
 	var sign := (door_a.lerp(door_b,0.5)+h*0.92).round()
 	draw_rect(Rect2(sign-Vector2(26,13),Vector2(52,18)),Color("#172e43"))
@@ -708,7 +719,7 @@ func glow_at(p: Vector2,diameter: float,tint: Color) -> void:
 func draw_lighting(n: int,tile: Vector2) -> void:
 	if not is_night():
 		return
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#10233d34"))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#10233d49"))
 	for i in range(n):
 		var p := project_cell(i+0.5,0)-Vector2(0,tile.x*0.73)
 		glow_at(p,tile.x*1.6,Color(0.65,0.90,1.0,0.52))
@@ -728,13 +739,13 @@ func draw_lighting(n: int,tile: Vector2) -> void:
 			var art: int = model.furniture_at(cell)
 			if art>=0:
 				var p := project_cell(x+0.5,y+0.5)-Vector2(0,tile.x*0.35)
-				var tint := Color(0.35,0.88,1.0,0.40) if kind=="SOC" else Color(1.0,0.84,0.50,0.38)
+				var tint := Color(0.35,0.88,1.0,0.57) if kind=="SOC" else Color(1.0,0.84,0.50,0.51)
 				glow_at(p,tile.x*1.48,tint)
 	for id in model.layout:
 		var cell: Vector2i = model.parse_cell(id)
 		var p := project_cell(cell.x+0.5,cell.y+0.5)-Vector2(tile.x*0.2,tile.x*0.64)
 		if model.is_network_device(id):
-			glow_at(p,tile.x*0.9,Color(0.30,0.95,1.0,0.48))
+			glow_at(p,tile.x*0.9,Color(0.30,0.95,1.0,0.60))
 
 func draw_scene_caption(font: Font,n: int) -> void:
 	var name_text := L10N.phrase("Exterior" if exterior else "Facility",locale)
@@ -830,6 +841,10 @@ func draw_floor_detail(cell: Vector2i,tile: Vector2,zone: String) -> void:
 		var a := project_cell(cell.x+0.10,cell.y+0.10)
 		var b := project_cell(cell.x+0.90,cell.y+0.10) if cell.y==model.grid_size-1 else project_cell(cell.x+0.10,cell.y+0.90)
 		draw_line(a,b,Color("#b9c9c4"),2.0,false)
+	if zone=="Server":
+		var vent := project_cell(cell.x+0.5,cell.y+0.5)
+		if (cell.x+cell.y)%3==1 and not model.layout.has(model.cell_id(cell)):
+			draw_line(vent+Vector2(-tile.x*0.28,0),vent+Vector2(0,-tile.y*0.28),Color("#bed3cd"),1.0,false)
 	if zone=="SOC":
 		var offset := Vector2(tile.x*0.22,tile.y*0.22)
 		draw_line(p-offset,p+offset,Color("#a4d2d1"),1.0,false)
@@ -854,3 +869,36 @@ func draw_cable_segment(a: Vector2,b: Vector2,tile: Vector2,live_color: Color) -
 
 func draw_detail_art(p: Vector2,side: float,idx: int) -> void:
 	draw_texture_rect_region(DETAIL_ART,Rect2((p-Vector2(side*0.5,side*0.94)).round(),Vector2.ONE*side),Rect2((idx%3)*64,floori(idx/3.0)*64,64,64))
+
+# Preserve the exact world coordinate under the pointer across snapped zoom steps.
+func zoom_at(factor: float,anchor: Vector2) -> void:
+	if model==null:
+		return
+	var old_tile := tile_size()
+	var delta := anchor-origin()
+	var world := Vector2((delta.x/old_tile.x+delta.y/old_tile.y)*0.5,(delta.y/old_tile.y-delta.x/old_tile.x)*0.5)
+	zoom = clampf(zoom*factor,0.65,2.5)
+	pan += anchor-project_cell(world.x,world.y)
+	queue_redraw()
+
+func draw_roof_service_block(n: int,tile: Vector2,roof: Vector2) -> void:
+	# A compact service penthouse on the front edge of the roof; decorative only.
+	var x := float(n)-1.45
+	var y := float(n)-2.3
+	var a := project_cell(x,y)+roof
+	var b := project_cell(x+1.0,y)+roof
+	var c := project_cell(x+1.0,y+1.7)+roof
+	var d := project_cell(x,y+1.7)+roof
+	var h := Vector2(0,-tile.x*0.40)
+	poly([d,c,c+h,d+h],Color("#6d8895"))
+	poly([c,b,b+h,c+h],Color("#425e72"))
+	poly([a+h,b+h,c+h,d+h],Color("#a8c0c4"))
+	draw_line(d+h,c+h,Color("#d8e4db"),2.0,false)
+	draw_line(c+h,b+h,Color("#7899a4"),2.0,false)
+	for i in range(4):
+		var l := d.lerp(c,float(i)*0.23+0.05)
+		var r := d.lerp(c,float(i)*0.23+0.20)
+		poly([l+h*0.18,r+h*0.18,r+h*0.75,l+h*0.75],Color("#d0a96d") if is_night() else Color("#4c7485"))
+	var pad := project_cell(x+0.5,y+0.85)+roof+h
+	draw_line(pad,pad-Vector2(0,tile.x*0.25),Color("#e1e9d9"),2.0,false)
+	draw_rect(Rect2((pad-Vector2(1,tile.x*0.25+2)).round(),Vector2(3,3)),Color("#e6b978"))

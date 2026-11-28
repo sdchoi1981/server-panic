@@ -1,6 +1,7 @@
 extends Control
 
 const CITY_LOGO = preload("res://assets/art/premium_logo.svg")
+const STUDIO_TOOLS = preload("res://assets/art/rc8_tools.svg")
 const TOOLBAR_ART = preload("res://assets/art/premium_toolbar.svg")
 const HistoryChart = preload("res://src/history_chart.gd")
 const Simulation = preload("res://src/simulation.gd")
@@ -196,13 +197,13 @@ func _ready() -> void:
 		metric_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		metric_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		metric_row.add_child(metric_icon)
-		var metric_title := label(key, 13, MUTED)
+		var metric_title := label(key, 12, MUTED)
 		metric_row.add_child(metric_title)
 		var accent := ColorRect.new()
 		accent.color = Color("#f6c760") if key in ["CASH","DAILY PROFIT"] else Color("#469bb9")
 		accent.custom_minimum_size.y = 1
 		panel.add_child(accent)
-		var value := label("--", 22, Color("#ffdda0") if key=="CASH" else INK)
+		var value := label("--", 20, Color("#ffdda0") if key=="CASH" else INK)
 		panel.add_child(value)
 		stats[key] = value
 	var body := HBoxContainer.new()
@@ -222,50 +223,46 @@ func _ready() -> void:
 	var room_title := label("Facility", 19, BLUE)
 	room_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	view_bar.add_child(room_title)
-	focus_button = action("Focus",toggle_focus)
+	focus_button = studio_tool("Focus",8,toggle_focus)
 	view_bar.add_child(focus_button)
-	exterior_button = action("",func(): map_view.cancel_selection(); map_view.exterior = not map_view.exterior; refresh())
+	exterior_button = studio_tool("Exterior",6,func(): map_view.cancel_selection(); map_view.exterior = not map_view.exterior; refresh())
 	view_bar.add_child(exterior_button)
-	light_button = action("",func(): map_view.lighting_mode = (map_view.lighting_mode+1)%3; refresh())
+	light_button = studio_tool("Auto light",7,func(): map_view.lighting_mode = (map_view.lighting_mode+1)%3; refresh())
 	view_bar.add_child(light_button)
 	var map_row := HBoxContainer.new()
 	map_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_row.add_theme_constant_override("separation",8)
 	middle.add_child(map_row)
 	var tools := VBoxContainer.new()
-	tools.custom_minimum_size.x = 100
+	tools.custom_minimum_size.x = 48
 	tools.add_theme_constant_override("separation",6)
 	map_row.add_child(tools)
-	tools.add_child(label("Build tools",14,MUTED))
-	var move_tool := tool_action("MOVE",0,func(): map_view.select_move())
+	
+	var move_tool := studio_tool("MOVE",0,func(): map_view.select_move())
 	tools.add_child(move_tool)
 	mode_buttons["move"] = move_tool
-	var rotate_button := action("Turn",func(): map_view.select_rotate())
-	rotate_button.icon = toolbar_icon(5)
-	rotate_button.expand_icon = true
-	rotate_button.add_theme_constant_override("icon_max_width",20)
-	rotate_button.add_theme_font_size_override("font_size",13)
+	var rotate_button := studio_tool("Turn",1,func(): map_view.select_rotate())
 	tools.add_child(rotate_button)
 	mode_buttons["rotate"] = rotate_button
-	var cable_tool := tool_action("CABLE",1,func(): map_view.select_wire())
+	var cable_tool := studio_tool("CABLE",2,func(): map_view.select_wire())
 	tools.add_child(cable_tool)
 	mode_buttons["wire"] = cable_tool
-	var heat_tool := tool_action("HEAT",2,func(): map_view.heat_view = not map_view.heat_view; refresh())
+	var heat_tool := studio_tool("HEAT",3,func(): map_view.heat_view = not map_view.heat_view; refresh())
 	tools.add_child(heat_tool)
 	mode_buttons["heat"] = heat_tool
-	var isolate_tool := tool_action("ISOLATE",3,func(): map_view.select_isolate())
+	var isolate_tool := studio_tool("ISOLATE",4,func(): map_view.select_isolate())
 	tools.add_child(isolate_tool)
 	mode_buttons["isolate"] = isolate_tool
-	expand_button = tool_action("EXPAND $3500",4,expand_room)
+	expand_button = studio_tool("EXPAND $3500",5,expand_room)
 	tools.add_child(expand_button)
-	var reset_button := tool_action("RESET VIEW",5,func(): map_view.reset_camera())
+	var reset_button := studio_tool("RESET VIEW",9,func(): map_view.reset_camera())
 	reset_button.text = ""
 	reset_button.custom_minimum_size.x = 36
 	reset_button.set_meta("l10n","")
 	reset_button.tooltip_text = t("RESET VIEW")
 	view_bar.add_child(reset_button)
-	view_bar.add_child(action("+",func(): map_view.zoom = minf(2.5,map_view.zoom*1.12)))
-	view_bar.add_child(action("−",func(): map_view.zoom = maxf(0.65,map_view.zoom/1.12)))
+	view_bar.add_child(studio_tool("+",10,func(): map_view.zoom_at(1.12,map_view.size*0.5)))
+	view_bar.add_child(studio_tool("−",11,func(): map_view.zoom_at(1.0/1.12,map_view.size*0.5)))
 	
 	map_view = ConstructionMap.new()
 	map_view.changed.connect(refresh)
@@ -273,28 +270,36 @@ func _ready() -> void:
 	map_view.built.connect(func(): audio.play_effect("build"))
 	map_view.model = sim
 	map_view.locale = locale
-	map_view.custom_minimum_size = Vector2(470, 235)
+	map_view.custom_minimum_size = Vector2(450, 255)
 	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_row.add_child(map_view)
 	build_hint = label("", 13, MUTED)
 	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	middle.add_child(build_hint)
+	var hint_row := HBoxContainer.new()
+	middle.add_child(hint_row)
+	build_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint_row.add_child(build_hint)
 	tutorial_banner = label("",13,BLUE)
 	tutorial_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	middle.add_child(tutorial_banner)
+	tutorial_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint_row.add_child(tutorial_banner)
 	build_hint.tooltip_text = t("Wheel: zoom / Middle drag: pan / Right-click: cancel")
 	load_bar = ProgressBar.new()
-	load_bar.custom_minimum_size.y = 9
+	load_bar.custom_minimum_size.y = 6
 	load_bar.show_percentage = false
 	style_meter(load_bar)
 	middle.add_child(load_bar)
-	status = label("", 15, INK)
+	var ops_row := HBoxContainer.new()
+	middle.add_child(ops_row)
+	status = label("", 13, INK)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	middle.add_child(status)
-	utility_status = label("", 14, INK)
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ops_row.add_child(status)
+	utility_status = label("", 13, INK)
 	utility_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	middle.add_child(utility_status)
+	utility_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ops_row.add_child(utility_status)
 	var side_scroll := ScrollContainer.new()
 	focus_sidebar = side_scroll
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -368,13 +373,13 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(90, 90)
+		btn.custom_minimum_size = Vector2(86, 68)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
-		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 76)
+		btn.add_theme_constant_override("icon_max_width", 55)
 		btn.add_theme_font_size_override("font_size", 13)
 		btn.add_theme_stylebox_override("normal",premium_frame(Color("#233b47"),Color("#3e5965"),true))
 		btn.add_theme_stylebox_override("hover",premium_frame(Color("#38575b"),Color("#e4bc73"),true))
@@ -397,7 +402,7 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings") or args.has("--capture-rooms") or args.has("--capture-stats") or args.has("--capture-immersion") or args.has("--capture-exterior") or args.has("--capture-night") or args.has("--capture-market") or args.has("--capture-pixel-campus") or args.has("--capture-pixel-night") or args.has("--capture-premium-focus") or args.has("--capture-diorama-day") or args.has("--capture-diorama-detail") or args.has("--capture-studio-day") or args.has("--capture-studio-night"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -549,13 +554,16 @@ func new_game() -> void:
 func refresh() -> void:
 	apply_audio()
 	if is_instance_valid(focus_button):
-		focus_button.text = t("Exit focus" if campus_focus_active else "Focus")
+		focus_button.tooltip_text = t("Exit focus" if campus_focus_active else "Focus")
+		focus_button.modulate = Color("#a8efca") if campus_focus_active else Color.WHITE
 	if is_instance_valid(shop_toggle):
 		shop_toggle.text = t("Hide equipment" if shop_row.visible else "Show equipment")
 	refresh_inspector()
 	if is_instance_valid(exterior_button):
-		exterior_button.text = t("Interior" if map_view.exterior else "Exterior")
-		light_button.text = t(["Auto light","Daylight","Night"][map_view.lighting_mode])
+		exterior_button.tooltip_text = t("Interior" if map_view.exterior else "Exterior")
+		light_button.tooltip_text = t(["Auto light","Daylight","Night"][map_view.lighting_mode])
+		light_button.modulate = Color("#f5d6a0") if map_view.lighting_mode==2 else Color.WHITE
+		exterior_button.modulate = Color("#a8efca") if map_view.exterior else Color.WHITE
 	refresh_mode_buttons()
 	sim.update_tutorial()
 	refresh_goals()
@@ -580,7 +588,8 @@ func refresh() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var btn: Button = buy_buttons[key]
 		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer","router":"Router","switch":"Switch","balancer":"Balancer","ups":"UPS","generator":"Generator","cooler":"Cooler","ids":"IDS","ips":"IPS","siem":"SIEM"}
-		btn.text = "%s ×%d\n$%d" % [t(short_names[key]), sim.equipment[key], item.cost]
+		btn.text = "%s ×%d\n$%d" % [t(short_names[key]),sim.equipment[key],item.cost]
+		btn.tooltip_text = "%s  |  $%d  |  %d W  |  $%d/day" % [t(short_names[key]),item.cost,Simulation.WATTS[key],item.upkeep]
 		btn.disabled = not sim.can_buy(key) or not sim.valid_cell(sim.first_free())
 		btn.modulate = Color("#a5f5cc") if map_view.selected == key else Color.WHITE
 	for i in contract_buttons:
@@ -630,6 +639,8 @@ func capture_preview() -> void:
 	var premium_focus := OS.get_cmdline_user_args().has("--capture-premium-focus")
 	var diorama_day := OS.get_cmdline_user_args().has("--capture-diorama-day")
 	var diorama_detail := OS.get_cmdline_user_args().has("--capture-diorama-detail")
+	var studio_day := OS.get_cmdline_user_args().has("--capture-studio-day")
+	var studio_night := OS.get_cmdline_user_args().has("--capture-studio-night")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -674,7 +685,7 @@ func capture_preview() -> void:
 		update_journal()
 		open_sidebar("Goals")
 		refresh()
-	if rooms_capture or stats_capture or immersion_capture or exterior_capture or night_capture or pixel_campus or pixel_night or premium_focus or diorama_day or diorama_detail:
+	if rooms_capture or stats_capture or immersion_capture or exterior_capture or night_capture or pixel_campus or pixel_night or premium_focus or diorama_day or diorama_detail or studio_day or studio_night:
 		populate_campus(sim)
 		build_demo_rooms(sim)
 		if stats_capture:
@@ -704,20 +715,20 @@ func capture_preview() -> void:
 		map_view.lighting_mode = 2
 		toggle_focus()
 		refresh()
-	if diorama_day or diorama_detail:
+	if diorama_day or diorama_detail or studio_day or studio_night:
 		populate_diorama_showroom(sim)
-		map_view.lighting_mode = 1
+		map_view.lighting_mode = 2 if studio_night else 1
 		toggle_focus()
 		if diorama_detail:
-			map_view.zoom = 1.45
-			map_view.pan = Vector2(0,90)
+			map_view.zoom = 1.12
+			map_view.pan = Vector2(0,0)
 		refresh()
 	if market_capture:
 		inspect_equipment(Vector2i(0,0))
 		refresh()
 	if settings_capture:
 		show_settings()
-	await get_tree().create_timer(3.0 if diorama_detail else 1.0).timeout
+	await get_tree().create_timer(3.0 if diorama_detail or studio_day or studio_night else 1.0).timeout
 	await RenderingServer.frame_post_draw
 	if not title_capture and not hud_fits():
 		push_error("HUD layout exceeds the visible viewport")
@@ -762,6 +773,10 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-DioramaDay.png"
 	elif diorama_detail:
 		filename = "DataCenterTycoon-DioramaDetail.png"
+	elif studio_day:
+		filename = "DataCenterTycoon-StudioDay.png"
+	elif studio_night:
+		filename = "DataCenterTycoon-StudioNight.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -900,7 +915,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC7  /  Diorama Edition", 12, MUTED)
+	var version := label("v1.0 RC8  /  Studio Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1150,6 +1165,8 @@ func retranslate(node: Node) -> void:
 	if node is OptionButton and node.has_meta("slot_options"):
 		for index in range(3):
 			node.set_item_text(index,t("Save slot %d") % (index+1))
+	if node is Button and node.has_meta("icon_l10n"):
+		node.tooltip_text = t(str(node.get_meta("icon_l10n")))
 	if node.has_meta("l10n") and (node is Label or node is Button):
 		node.text = t(str(node.get_meta("l10n")))
 	for child in node.get_children():
@@ -1452,7 +1469,7 @@ func refresh_mode_buttons() -> void:
 		var btn: Button = mode_buttons[key]
 		btn.modulate = Color.WHITE
 		btn.add_theme_stylebox_override("normal",premium_frame(Color("#3f655d"),Color("#e4c57b"),true) if modes.get(key,false) else premium_frame(Color("#263e4b"),Color("#3e5965"),true))
-		btn.tooltip_text = t(str(btn.get_meta("l10n",btn.text)))
+		btn.tooltip_text = t(str(btn.get_meta("icon_l10n",btn.get_meta("l10n",btn.text))))
 
 func setup_inspector(parent: VBoxContainer) -> void:
 	inspector_panel = VBoxContainer.new()
@@ -1570,7 +1587,7 @@ func toggle_focus() -> void:
 	else:
 		focus_sidebar.show()
 		set_shop_visible(focus_shop_was_visible)
-	focus_button.text = t("Exit focus" if campus_focus_active else "Focus")
+	focus_button.tooltip_text = t("Exit focus" if campus_focus_active else "Focus")
 
 # Only used for the title and the two dedicated showcase captures.
 # All visible objects are installed using the real simulation API.
@@ -1590,3 +1607,18 @@ func populate_diorama_showroom(model: Simulation) -> void:
 	model.assign_staff(4,"Operations")
 	model.assign_staff(5,"Security")
 	model.assign_staff(6,"Research")
+
+func studio_tool(value: String,index: int,callback: Callable) -> Button:
+	var button := action("",callback)
+	var texture := AtlasTexture.new()
+	texture.atlas = STUDIO_TOOLS
+	texture.region = Rect2(index*32,0,32,32)
+	texture.filter_clip = true
+	button.icon = texture
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.expand_icon = true
+	button.custom_minimum_size = Vector2(44,40)
+	button.add_theme_constant_override("icon_max_width",26)
+	button.set_meta("icon_l10n",value)
+	button.tooltip_text = t(value)
+	return button
