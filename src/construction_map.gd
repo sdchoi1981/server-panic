@@ -182,6 +182,9 @@ func _draw() -> void:
 	draw_string(font, Vector2(12,20), "FACILITY  /  %d x %d  /  %d%% ZOOM" % [n,n,roundi(zoom*100)], HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("#326b81"))
 
 func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
+	if key == "security":
+		draw_staff(p, tile, 2)
+		return
 	var w := tile.x*0.67
 	var d := tile.y*0.60
 	var h := tile.x*0.78 if key != "security" else tile.x*0.45
@@ -203,10 +206,8 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
 		draw_line(l.lerp(r,0.12),l.lerp(r,0.88),Color("#264759"),maxf(2.0,w*0.11),true)
 		if fposmod(phase+float(index)*0.17+v,1.0)<0.8:
 			draw_circle(l.lerp(r,0.22),maxf(1.3,w*0.07),Color("#ff7581") if model.uptime<85.0 else accent)
-	if key == "security":
-		draw_staff(p, tile, 2)
-		return
-	if model.uptime < 85.0 and key in ["server","database","network"]:
+	var alert: bool = (model.incident == "DDoS" and key == "network") or (model.incident in ["Ransomware", "Data breach"] and key == "database") or (model.uptime < 85.0 and key == "server")
+	if alert:
 		draw_warning(p+z+Vector2(0,-tile.x*0.35), tile.x)
 	var icon: Texture2D = ICONS[key]
 	var icon_size := clampf(tile.x*0.42,10.0,26.0)
@@ -248,7 +249,7 @@ func draw_plant(p: Vector2, scale_value: float) -> void:
 
 func update_staff_routes(n: int) -> void:
 	var signature: int = hash(model.layout) + n*100
-	if signature == last_layout_hash and not staff_routes.is_empty():
+	if signature == last_layout_hash:
 		return
 	last_layout_hash = signature
 	staff_routes.clear()
