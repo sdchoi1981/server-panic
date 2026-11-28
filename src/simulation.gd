@@ -633,7 +633,7 @@ func restore(data: Dictionary) -> bool:
 		migrate_links()
 	infected.clear()
 	isolated.clear()
-	if int(data.get("version",1)) == 4 and valid_layout:
+	if int(data.get("version",1)) >= 4 and valid_layout:
 		for state in ["infected","isolated"]:
 			var values = data.get(state,[])
 			if values is Array:
