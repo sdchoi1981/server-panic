@@ -3,6 +3,8 @@ extends RefCounted
 const ScenarioCatalog = preload("res://src/scenario_catalog.gd")
 const Enterprise = preload("res://src/enterprise.gd")
 var enterprise = Enterprise.new()
+const StrategicGrowth = preload("res://src/strategic_growth.gd")
+var strategy = StrategicGrowth.new()
 const MarketEconomy = preload("res://src/market_economy.gd")
 var market_economy = MarketEconomy.new()
 const CustomerMarket = preload("res://src/customer_market.gd")
@@ -462,13 +464,13 @@ func network_capacity() -> float:
 	var compute: float = online.server * 850.0 * (1.0 + int(tech.compute)*0.20)
 	var database: float = online.database * 900.0 * (1.0 + online.cache * 0.22)
 	var network: float = online.network * 1200.0
-	return minf(compute, minf(database, network))
+	return minf(compute, minf(database, network))*strategy.compute_multiplier()
 
 func power_draw() -> float:
 	var total := 0.0
 	for key in EQUIPMENT:
 		total += float(equipment[key]) * float(WATTS[key])
-	return total * (1.0-int(tech.efficiency)*0.08)
+	return total * (1.0-int(tech.efficiency)*0.08)*strategy.power_multiplier(self)
 
 func power_supply() -> float:
 	var grid: float = 0.0 if incident == "Power outage" and incident_days > 0 else BASE_POWER
@@ -479,10 +481,10 @@ func power_factor() -> float:
 	return minf(1.0,power_supply()/maxf(1.0,power_draw()))
 
 func heat_output() -> float:
-	return maxf(0.0,power_draw()-float(equipment.cooler)*700.0*(1.0-int(tech.efficiency)*0.08))*0.95
+	return maxf(0.0,power_draw()-float(equipment.cooler)*700.0*(1.0-int(tech.efficiency)*0.08))*0.95*strategy.heat_multiplier(self)
 
 func cooling_supply() -> float:
-	return (BASE_COOLING + (float(equipment.cooler)*4500.0+float(equipment.liquid)*9000.0)*power_factor())*(1.0+int(tech.cooling)*0.15)
+	return (BASE_COOLING + (float(equipment.cooler)*4500.0+float(equipment.liquid)*9000.0)*power_factor())*(1.0+int(tech.cooling)*0.15)*strategy.cooling_multiplier()
 
 func temperature() -> float:
 	return 24.0 + maxf(0.0,heat_output()-cooling_supply())/350.0
@@ -497,7 +499,7 @@ func demand() -> float:
 	var total := 0.0
 	for index in contracts:
 		total += float(CONTRACTS[index].demand)
-	return total + business_depth.extra_demand() + customer_market.extra_demand()
+	return total + business_depth.extra_demand() + customer_market.extra_demand()+strategy.story_load()
 
 func upkeep() -> int:
 	var total := 110 + roundi(power_draw()/1000.0*6.0*market_economy.tariff(day)) + payroll()
@@ -629,7 +631,7 @@ func cyber_active() -> bool:
 
 func detection_score() -> int:
 	var online := online_counts()
-	return mini(100, 20 + int(online.ids)*25 + int(online.siem)*30 + int(equipment.security)*10 + research_level*10 + staff_skill("Security")*5 + zone_bonus("Security")*5)
+	return mini(100, 20 + int(online.ids)*25 + int(online.siem)*30 + int(equipment.security)*10 + research_level*10 + (staff_skill("Security")+strategy.security_bonus())*5 + zone_bonus("Security")*5)
 
 func start_cyber(kind: String, days: int = 4) -> void:
 	if not kind in CYBER_EVENTS:
@@ -744,7 +746,7 @@ func staff_skill(role: String) -> int:
 	var total := 0
 	for worker in staff:
 		if worker.role == role:
-			total += int(worker.skill)+int(worker.get("rank",0))
+			total += int(worker.skill)+int(worker.get("rank",0))+strategy.certification(worker)
 	return total
 
 func hire_staff() -> bool:
@@ -770,6 +772,9 @@ func dismiss_staff(id: int) -> bool:
 	for i in range(staff.size()):
 		if staff[i].id == id:
 			staff.remove_at(i)
+			strategy.certifications.erase(str(id))
+			if int(strategy.training.get("id",-1))==id:
+				strategy.training={}
 			return true
 	return false
 
@@ -797,7 +802,7 @@ func staff_day() -> void:
 	var ops := staff_skill("Operations") + zone_bonus("Operations")
 	wear = clampf(wear + 1.0 + maxf(0.0,temperature()-27.0)*0.3 - float(ops)*2.0,0.0,100.0)
 	if not research_job.is_empty():
-		research_progress += staff_skill("Research") + zone_bonus("Research")
+		research_progress += staff_skill("Research") + zone_bonus("Research")+strategy.research_bonus()
 		if research_progress >= 3+int(tech[research_job])*2:
 			tech[research_job] += 1
 			log_event("Research completed: %s L%d." % [research_job,tech[research_job]])
@@ -849,6 +854,7 @@ func tick() -> void:
 	if scenario_state=="failed" or cash<0:
 		return
 	day += 1
+	strategy.before_day(self)
 	var scenario: Dictionary = ScenarioCatalog.find(scenario_id)
 	if not scenario.is_empty() and not scenario_event_started and scenario.has("event") and day>=int(scenario.event_day):
 		scenario_event_started = true
@@ -911,7 +917,7 @@ func tick() -> void:
 	var business: Dictionary = enterprise.tick(self,online,had_outage)
 	revenue += int(business.revenue)
 	var market_result: Dictionary=customer_market.tick(self)
-	revenue+=int(market_result.revenue)
+	revenue+=int(market_result.revenue)+strategy.story_revenue(self)
 	var financing: Dictionary=market_economy.tick(self)
 	if market_economy.enabled:
 		if not enterprise.enabled():
@@ -935,11 +941,12 @@ func tick() -> void:
 	polish.tick(self)
 	business_depth.settle(self)
 	decisions.tick(self)
+	strategy.finish_day(self)
 	if cash < 0:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"market_economy":market_economy.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
+	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"market_economy":market_economy.snapshot(),"strategy":strategy.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
 
 func restore(data: Dictionary) -> bool:
 	if not int(data.get("version",0)) in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
@@ -1134,6 +1141,17 @@ func restore(data: Dictionary) -> bool:
 	customer_market.restore(data.get("customer_market",{}))
 	market_economy=MarketEconomy.new()
 	market_economy.restore(data.get("market_economy",{}))
+	strategy=StrategicGrowth.new()
+	strategy.restore(data.get("strategy",{}))
+	if not strategy.allowed(self):
+		strategy=StrategicGrowth.new()
+	for id in strategy.certifications.keys():
+		var found:=false
+		for worker in staff:
+			if str(worker.id)==str(id):
+				found=true
+		if not found:
+			strategy.certifications.erase(id)
 	if not market_economy.allowed(self):
 		market_economy=MarketEconomy.new()
 	if not customer_market.allowed(self):

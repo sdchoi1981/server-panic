@@ -50,8 +50,8 @@ func reserved_gpu() -> float:
 
 func requirements(model,item: Dictionary,extra_gpu: bool = true) -> bool:
 	var online: Dictionary=model.online_counts()
-	var security: int=int(online.get("firewall",0))+int(online.get("ips",0))+int(online.get("ids",0))+model.staff_skill("Security")
-	var gpu_capacity: float=float(online.get("gpu",0))*1200.0*model.power_factor()*model.thermal_factor()
+	var security: int=int(online.get("firewall",0))+int(online.get("ips",0))+int(online.get("ids",0))+model.staff_skill("Security")+model.strategy.security_bonus()
+	var gpu_capacity: float=float(online.get("gpu",0))*1200.0*model.power_factor()*model.thermal_factor()*model.strategy.gpu_multiplier()
 	var needed: float=reserved_gpu()+(float(item.gpu)*1000.0 if extra_gpu else 0.0)
 	return security>=int(item.security) and (int(item.gpu)==0 or needed<=0.0 or gpu_capacity>=needed)
 

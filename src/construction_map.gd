@@ -382,6 +382,7 @@ func _draw() -> void:
 		return
 	draw_room(n, tile)
 	var frame_heat: float = clampf((model.temperature()-24.0)/16.0,0.0,1.0) if heat_view else 0.0
+	var local_heat: Dictionary = model.strategy.metrics(model).cells if heat_view and model.strategy.enabled else {}
 	for i in range(n):
 		for j in range(n):
 			var points := tile_points(i,j)
@@ -403,7 +404,13 @@ func _draw() -> void:
 				draw_line(border,points[0].lerp(points[1],0.90),Color("#cad4cb65"),1.0,false)
 			if heat_view:
 				var heat: float = frame_heat
-				draw_colored_polygon(points,Color(0.98,0.36,0.20,heat*0.55) if heat>0.0 else Color("#64dcce35"))
+				var id: String = model.cell_id(Vector2i(i,j))
+				if local_heat.has(id):
+					var factor: float=float(local_heat[id])
+					heat=maxf(heat,clampf((factor-0.85)/0.60,0.0,1.0))
+					draw_colored_polygon(points,Color(0.98,0.36,0.20,0.25+heat*0.60) if factor>1.10 else (Color("#62d5c278") if factor<0.95 else Color("#e4bc6270")))
+				else:
+					draw_colored_polygon(points,Color(0.98,0.36,0.20,heat*0.55) if heat>0.0 else Color("#64dcce35"))
 			var outline := points.duplicate()
 			outline.append(points[0])
 			if model.layout.has(model.cell_id(Vector2i(i,j))):
