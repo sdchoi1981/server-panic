@@ -493,6 +493,29 @@ func buy_at(key: String, cell: Vector2i) -> bool:
 	log_event("Built %s at %s." % [EQUIPMENT[key].name, cell_id(cell)])
 	return true
 
+func sale_value(cell: Vector2i) -> int:
+	var id := cell_id(cell)
+	if not layout.has(id):
+		return 0
+	return floori(float(EQUIPMENT[layout[id]].cost)*0.60)
+
+func sell_at(cell: Vector2i) -> bool:
+	var id := cell_id(cell)
+	if not valid_cell(cell) or not layout.has(id) or id in infected:
+		return false
+	var key: String = layout[id]
+	var value := sale_value(cell)
+	cash += value
+	equipment[key] -= 1
+	layout.erase(id)
+	rotations.erase(id)
+	isolated.erase(id)
+	for i in range(links.size()-1,-1,-1):
+		if id in links[i]:
+			links.remove_at(i)
+	log_event("Sold %s for $%d." % [EQUIPMENT[key].name,value])
+	return true
+
 func move_at(source: Vector2i, target: Vector2i) -> bool:
 	var from_id := cell_id(source)
 	var to_id := cell_id(target)
