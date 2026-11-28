@@ -838,7 +838,9 @@ const WORDS = {
 "Online": ["정상 연결","接続中","在线"],
 "Offline": ["연결 끊김","未接続","离线"],
 "Service restored": ["장애 종료","障害終了","故障结束"],
-"Sold %s for %s.": ["%s 판매: %s.","%sを%sで売却。","出售%s，获得%s。"]
+"Sold %s for %s.": ["%s 판매: %s.","%sを%sで売却。","出售%s，获得%s。"],
+"Hide equipment": ["장비 목록 접기","機器一覧を隠す","隐藏设备"],
+"Show equipment": ["장비 목록 펼치기","機器一覧を表示","显示设备"]
 }
 
 static func phrase(key: String, locale: String) -> String:
