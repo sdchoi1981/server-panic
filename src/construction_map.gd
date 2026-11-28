@@ -32,6 +32,8 @@ var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
 var message: String = "Select equipment, then click an empty tile."
 const STUDIO_ART = preload("res://assets/art/pixel_equipment.svg")
+const PROP_ART = preload("res://assets/art/pixel_props.svg")
+const CAT_ART = preload("res://assets/art/pixel_cat.svg")
 const WALL_ART = preload("res://assets/art/pixel_architecture.svg")
 const TILE_ART = preload("res://assets/art/pixel_tiles.svg")
 const WORKER_ART = preload("res://assets/art/pixel_workers.svg")
@@ -478,6 +480,12 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walk
 	var dims := Vector2(roundf(height*0.75),height)
 	var dest := Rect2((p-Vector2(dims.x*0.5,dims.y*0.94)).round(),dims)
 	draw_texture_rect_region(WORKER_ART,dest,Rect2(frame*24,row*32,24,32))
+	if working:
+		var marker := (p+Vector2(dims.x*0.20,-dims.y*0.55)).round()
+		var work_color := Color("#ffce71") if role==0 else (Color("#81dfff") if role==1 else Color("#9dec9d"))
+		if frame==5:
+			draw_rect(Rect2(marker,Vector2(2,2)),work_color)
+			draw_rect(Rect2(marker+Vector2(4,-3),Vector2(2,2)),work_color)
 	if idx<model.staff.size() and (tile.x>=34.0 or working):
 		var font := get_theme_default_font()
 		var name_text: String = model.staff[idx].name
@@ -552,19 +560,16 @@ func draw_desk(p: Vector2, tile: Vector2) -> void:
 	draw_rect(Rect2(screen-Vector2(w*0.34,w*0.42),Vector2(w*0.68,w*0.40)),Color("#75cdd2"))
 	draw_line(screen,screen+Vector2(0,w*0.12),Color("#486a7d"),3.0,true)
 
-func draw_sleeping_cat(p: Vector2, scale_value: float) -> void:
-	var r := scale_value*0.19
-	draw_circle(p,r*0.85,Color("#557f7130"))
-	draw_circle(p-Vector2(0,r*0.2),r,Color("#fff5de"))
-	var q := p-Vector2(r*0.53,r*0.64)
-	draw_circle(q,r*0.58,Color("#fffaf1"))
-	poly([q+Vector2(-r*0.45,-r*0.2),q+Vector2(-r*0.45,-r*0.8),q+Vector2(0,-r*0.45)],Color("#f4c5b6"))
-	poly([q+Vector2(r*0.45,-r*0.2),q+Vector2(r*0.45,-r*0.8),q+Vector2(0,-r*0.45)],Color("#f4c5b6"))
-	draw_arc(q+Vector2(-r*0.22,0),r*0.13,0.1,3.0,8,Color("#5d6b78"),1.4,true)
-	draw_arc(q+Vector2(r*0.22,0),r*0.13,0.1,3.0,8,Color("#5d6b78"),1.4,true)
-	draw_arc(p+Vector2(r*0.3,-r*0.25),r*0.52,-0.2,2.7,14,Color("#e4c7a9"),maxf(2.0,r*0.22),true)
-	var font := ThemeDB.fallback_font
-	draw_string(font,q+Vector2(0,-r*(1.1+sin(phase*2.0)*0.2)),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#548c95"))
+func draw_sleeping_cat(p: Vector2,scale_value: float) -> void:
+	var side := maxf(12.0,roundf(scale_value*0.70))
+	draw_texture_rect(CAT_ART,Rect2((p-Vector2(side*0.5,side*0.7)).round(),Vector2.ONE*side),false)
+	if floori(phase*2.0)%3==1:
+		var font := get_theme_default_font()
+		draw_string(font,p-Vector2(0,side*0.6),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#c4e9e5"))
+
+func draw_prop(p: Vector2,side: float,index: int) -> void:
+	var dest := Rect2((p-Vector2(side*0.5,side*0.83)).round(),Vector2.ONE*side)
+	draw_texture_rect_region(PROP_ART,dest,Rect2(index*48,0,48,48))
 
 func draw_soft_shadow(p: Vector2, rx: float, ry: float) -> void:
 	for layer in range(4,0,-1):
@@ -578,6 +583,9 @@ func draw_soft_shadow(p: Vector2, rx: float, ry: float) -> void:
 func draw_landscape() -> void:
 	var night := model!=null and is_night()
 	draw_texture_rect_region(CITY_ART,Rect2(Vector2.ZERO,size),Rect2(0,160 if night else 0,384,160))
+	var car_x := fposmod(phase*18.0,size.x+80.0)-40.0
+	var car_y := size.y*(0.43+0.4*car_x/maxf(size.x,1.0))
+	draw_prop(Vector2(car_x,car_y),36.0,0)
 
 func is_night() -> bool:
 	return lighting_mode==2 or (lighting_mode==0 and model!=null and model.day%4==0)
@@ -593,13 +601,17 @@ func draw_city_lot(n: int,tile: Vector2) -> void:
 	poly([project_cell(-0.55,-0.55),project_cell(n+0.55,-0.55),project_cell(n+0.55,n+0.55),project_cell(-0.55,n+0.55)],Color("#9db6a1"))
 	for i in range(n):
 		if i%2==0:
-			draw_plant(project_cell(-0.43,i+0.5),tile.x*0.7)
+			draw_prop(project_cell(-0.43,i+0.5),tile.x*1.25,1)
 		var l := project_cell(i+0.15,n+0.30)
 		var r := project_cell(i+0.80,n+0.30)
 		draw_line(l,r,Color("#f2edce"),2.0,true)
 	# A small marked service entrance and two parking spaces.
 	for i in range(3):
-		draw_line(project_cell(n+0.18,i+0.08),project_cell(n+0.70,i+0.08),Color("#e5edd4"),2.0,true)
+		draw_line(project_cell(n+0.18,i+0.08),project_cell(n+0.70,i+0.08),Color("#e5edd4"),2.0,false)
+	draw_prop(project_cell(n+0.55,n*0.30),tile.x*1.45,0)
+	for i in range(0,n,2):
+		draw_prop(project_cell(i+0.5,n+0.65),tile.x*0.90,2)
+	draw_prop(project_cell(n+0.30,n+0.30),tile.x*0.72,4)
 
 func draw_exterior(n: int,tile: Vector2) -> void:
 	var a := project_cell(0,0)
