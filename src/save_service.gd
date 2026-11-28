@@ -12,6 +12,9 @@ static func write_save(path: String, snapshot: Dictionary) -> bool:
 	file.close()
 	if err != OK:
 		return false
+	var checked = JSON.parse_string(FileAccess.get_file_as_string(temp))
+	if not checked is Dictionary:
+		return false
 	if FileAccess.file_exists(path):
 		if FileAccess.file_exists(backup):
 			if DirAccess.remove_absolute(ProjectSettings.globalize_path(backup)) != OK:
@@ -26,7 +29,7 @@ static func write_save(path: String, snapshot: Dictionary) -> bool:
 
 static func candidates(path: String) -> Array:
 	var results: Array = []
-	for candidate in [path,path+".bak"]:
+	for candidate in [path,path+".bak",path+".tmp"]:
 		if FileAccess.file_exists(candidate):
 			var parsed = JSON.parse_string(FileAccess.get_file_as_string(candidate))
 			if parsed is Dictionary:

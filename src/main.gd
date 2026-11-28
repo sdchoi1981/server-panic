@@ -1045,7 +1045,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC17  /  Premium UI & Visual", 12, MUTED)
+	var version := label("v1.0 RC18  /  Performance & Balance", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1157,6 +1157,8 @@ func setup_staff(parent: VBoxContainer) -> void:
 	staff_panel.add_child(staff_list)
 	staff_panel.hide()
 
+var _staff_ui_signature: String = ""
+
 func refresh_staff() -> void:
 	if not is_instance_valid(staff_summary):
 		return
@@ -1165,6 +1167,10 @@ func refresh_staff() -> void:
 	repair_button.disabled = sim.cash<250 or sim.wear<=0.0
 	auto_button.text = t("Auto response: ON" if sim.automation else "Auto response: OFF")
 	auto_button.modulate = Color("#b9e9d8") if sim.automation else Color.WHITE
+	var signature: String = str(sim.get_instance_id())+"|"+locale+"|"+str(mini(sim.cash,1400))+"|"+JSON.stringify(sim.staff)
+	if signature==_staff_ui_signature:
+		return
+	_staff_ui_signature = signature
 	for child in staff_list.get_children():
 		staff_list.remove_child(child)
 		child.queue_free()
@@ -2101,6 +2107,7 @@ func refresh_enterprise() -> void:
 	enterprise_kpis["Market share"].text = "%.1f%%" % e.share
 	enterprise_kpis["Regional RPS"].text = "%d" % roundi(e.site_capacity())
 	enterprise_summary.text = t("GPU online %d · Fatigue %.0f%% · Morale %.0f%%") % [int(online.get("gpu",0)),e.fatigue,e.morale]
+	enterprise_summary.text += "\n"+t("Lifetime cloud profit $%d · Milestones %d/4") % [e.lifetime_profit,e.milestones.size()]
 	if e.remote_days>0:
 		enterprise_summary.text += "\n"+t(str(e.remote_event))+" / "+t(str(e.remote_incident))+" · "+str(e.remote_days)
 	enterprise_market[0].info.text = t("%.1f%% share · $%d/day profit") % [e.share,profit]

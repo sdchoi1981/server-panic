@@ -43,6 +43,10 @@ var last_cost: int = 0
 var last_sla: float = 100.0
 var last_served: int = 0
 var service_results: Dictionary = {}
+var lifetime_profit: int = 0
+var business_days: int = 0
+var profitable_business_days: int = 0
+var milestones: Array[String] = []
 var hr_enabled: bool = false
 var benefits: bool = false
 var shifts: bool = false
@@ -92,11 +96,13 @@ func hr_day(staff_count: int) -> void:
 func hr_cost(staff_count: int) -> int:
 	return staff_count*((40 if benefits else 0)+(35 if shifts else 0)) if hr_enabled else 0
 
-func tick(model, online: Dictionary) -> Dictionary:
+func tick(model, online: Dictionary, local_outage: bool = false) -> Dictionary:
 	service_results.clear()
 	if not enabled():
 		last_revenue = 0
 		last_cost = 0
+		last_served = 0
+		last_sla = 100.0
 		return {"revenue":0,"cost":0}
 	hr_day(model.staff.size())
 	if remote_days<=0 and not sites.is_empty() and model.day%9==0:
@@ -110,7 +116,7 @@ func tick(model, online: Dictionary) -> Dictionary:
 		model.log_event("Regional incident: "+remote_incident+" / "+remote_event)
 	var local_free: float = maxf(0.0,model.capacity()-model.traffic)
 	# Remote sites supply a shared service pool; DR is only brought online during an outage.
-	var outage: bool = remote_days>0 or model.incident_days>0
+	var outage: bool = remote_days>0 or model.incident_days>0 or local_outage
 	var excluded: String = remote_incident if remote_days>0 else ""
 	var remote_free: float = site_capacity(excluded)
 	if routing=="Disaster recovery" and not outage:
@@ -118,8 +124,9 @@ func tick(model, online: Dictionary) -> Dictionary:
 	var shared: float = local_free+remote_free
 	var remote_enabled: bool = routing!="Disaster recovery" or outage
 	var gpu_free: float = int(online.get("gpu",0))*1200.0*model.power_factor()*model.thermal_factor()
-	var storage_free: float = int(online.get("storage",0))*900.0
-	var db_free: float = int(online.get("database",0))*500.0
+	var local_factor: float = model.power_factor()*model.thermal_factor()
+	var storage_free: float = int(online.get("storage",0))*900.0*local_factor
+	var db_free: float = int(online.get("database",0))*500.0*local_factor
 	if remote_enabled:
 		for region in sites:
 			if region!=excluded:
@@ -144,7 +151,7 @@ func tick(model, online: Dictionary) -> Dictionary:
 		var demand_factor: float = [0.0,1.25,1.0,0.70][tier]
 		var price_pressure: float = clampf(1.0+(average_rival_price()-1.0)*0.35,0.8,1.15)
 		var requested: float = float(item.units)*demand_factor*(0.7+model.reputation/150.0)*price_pressure
-		var available: float = shared*workload_factor
+		var available: float = minf(shared,shared*workload_factor)
 		if key in ["training","inference","rental"]:
 			available = minf(available,gpu_free)
 		elif key=="object":
@@ -170,11 +177,16 @@ func tick(model, online: Dictionary) -> Dictionary:
 		served += supplied
 	last_sla = 100.0 if total_demand<=0 else served/total_demand*100.0
 	last_served = roundi(served)
-	var target: float = minf(75.0,served/90.0+float(sites.size())*3.0)*last_sla/100.0
+	var target: float = minf(75.0,served/90.0)*last_sla/100.0
 	share = lerpf(share,target,0.18)
 	simulate_rivals(model)
 	last_revenue = revenue
 	last_cost = cost
+	business_days += 1
+	lifetime_profit += revenue-cost
+	if revenue>cost:
+		profitable_business_days += 1
+	update_milestones(model)
 	if remote_days>0:
 		remote_days -= 1
 		if remote_days==0:
@@ -183,7 +195,7 @@ func tick(model, online: Dictionary) -> Dictionary:
 	return {"revenue":revenue,"cost":cost}
 
 func snapshot() -> Dictionary:
-	return {"plans":plans.duplicate(),"sites":sites.duplicate(),"site_layouts":site_layouts.duplicate(true),"rival_firms":rival_firms.duplicate(true),"regional_loss":regional_loss,"routing":routing,"remote_incident":remote_incident,"remote_days":remote_days,"remote_event":remote_event,"share":share,"rival_weights":rival_weights.duplicate(),"last_revenue":last_revenue,"last_cost":last_cost,"last_sla":last_sla,"last_served":last_served,"service_results":service_results.duplicate(true),"hr_enabled":hr_enabled,"benefits":benefits,"shifts":shifts,"fatigue":fatigue,"morale":morale}
+	return {"plans":plans.duplicate(),"sites":sites.duplicate(),"site_layouts":site_layouts.duplicate(true),"rival_firms":rival_firms.duplicate(true),"regional_loss":regional_loss,"routing":routing,"remote_incident":remote_incident,"remote_days":remote_days,"remote_event":remote_event,"share":share,"rival_weights":rival_weights.duplicate(),"last_revenue":last_revenue,"last_cost":last_cost,"last_sla":last_sla,"last_served":last_served,"service_results":service_results.duplicate(true),"lifetime_profit":lifetime_profit,"business_days":business_days,"profitable_business_days":profitable_business_days,"milestones":milestones.duplicate(),"hr_enabled":hr_enabled,"benefits":benefits,"shifts":shifts,"fatigue":fatigue,"morale":morale}
 
 func restore(data) -> void:
 	if not data is Dictionary:
@@ -230,6 +242,14 @@ func restore(data) -> void:
 	last_cost = maxi(0,int(data.get("last_cost",0)))
 	last_sla = clampf(float(data.get("last_sla",100)),0,100)
 	last_served = maxi(0,int(data.get("last_served",0)))
+	lifetime_profit = int(data.get("lifetime_profit",0))
+	business_days = maxi(0,int(data.get("business_days",0)))
+	profitable_business_days = clampi(int(data.get("profitable_business_days",0)),0,business_days)
+	var saved_milestones = data.get("milestones",[])
+	if saved_milestones is Array:
+		for key in saved_milestones:
+			if key in ["first_profit","regional_network","year_one","market_leader"] and not key in milestones:
+				milestones.append(str(key))
 	var results = data.get("service_results",{})
 	if results is Dictionary:
 		for key in results:
@@ -304,7 +324,7 @@ func average_rival_price() -> float:
 func simulate_rivals(model) -> void:
 	for i in range(rival_firms.size()):
 		var firm: Dictionary = rival_firms[i]
-		var demand: float = 1800.0+rival_share(i)*85.0+float(model.day)*5.0
+		var demand: float = 1800.0+rival_share(i)*85.0+minf(12000.0,float(model.day)*5.0)
 		var sold: float = minf(float(firm.capacity),demand/float(firm.price))
 		firm.profit = roundi(sold*float(firm.price)*0.7-float(firm.capacity)*0.23)
 		firm.cash = clampi(int(firm.cash)+int(firm.profit),0,100000000)
@@ -319,3 +339,10 @@ func simulate_rivals(model) -> void:
 			firm.cash -= 2500
 			firm.quality = minf(100.0,float(firm.quality)+1.0)
 		rival_weights[i] = clampf(sold/100.0*float(firm.quality)/100.0,10.0,65.0)
+
+func update_milestones(model) -> void:
+	var checks: Dictionary = {"first_profit":profitable_business_days>=10,"regional_network":sites.size()==3 and site_capacity()>=9000.0,"year_one":profitable_business_days>=365,"market_leader":share>=35.0}
+	for key in checks:
+		if checks[key] and not key in milestones:
+			milestones.append(key)
+			model.log_event("Enterprise milestone: "+key)
