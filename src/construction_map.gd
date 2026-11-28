@@ -94,6 +94,7 @@ func reset_camera() -> void:
 	queue_redraw()
 
 func select_build(key: String) -> void:
+	exterior = false
 	rotating = false
 	room_mode = ""
 	zone_mode = ""
@@ -106,6 +107,7 @@ func select_build(key: String) -> void:
 	changed.emit()
 
 func select_move() -> void:
+	exterior = false
 	rotating = false
 	room_mode = ""
 	zone_mode = ""
@@ -118,6 +120,7 @@ func select_move() -> void:
 	changed.emit()
 
 func select_wire() -> void:
+	exterior = false
 	rotating = false
 	room_mode = ""
 	zone_mode = ""
@@ -130,24 +133,28 @@ func select_wire() -> void:
 	changed.emit()
 
 func select_isolate() -> void:
+	exterior = false
 	cancel_selection()
 	isolating = true
 	message = "Isolation mode: click a network device to quarantine or reconnect."
 	changed.emit()
 
 func select_zone(zone: String) -> void:
+	exterior = false
 	cancel_selection()
 	zone_mode = zone
 	message = "Click a tile to designate a room zone."
 	changed.emit()
 
 func select_room(kind: String) -> void:
+	exterior = false
 	cancel_selection()
 	room_mode = kind
 	message = "Select two opposite corners of an empty room." if kind!="Demolish" else "Click a room to remove its walls and furniture."
 	changed.emit()
 
 func select_rotate() -> void:
+	exterior = false
 	cancel_selection()
 	rotating = true
 	message = "Select equipment to turn its front face."
@@ -276,6 +283,7 @@ func _draw() -> void:
 		draw_exterior(n,tile)
 		draw_lighting(n,tile)
 		draw_scene_caption(font,n)
+		draw_incident_banner(font)
 		return
 	draw_room(n, tile)
 	for i in range(n):
