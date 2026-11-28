@@ -1,6 +1,8 @@
 extends SceneTree
 const Simulation = preload("res://src/simulation.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
+const SaveService = preload("res://src/save_service.gd")
+const L10N = preload("res://src/localization.gd")
 
 func _initialize() -> void:
 	var sim = Simulation.new()
@@ -184,6 +186,73 @@ func _initialize() -> void:
 	for key in ["staff","tech","automation","next_staff_id","wear","research_job","research_progress","last_auto_day"]:
 		old4.erase(key)
 	if not check(staff_copy.restore(old4) and staff_copy.staff.is_empty() and staff_copy.infected==victim.infected and not staff_copy.automation,"v4 migration preserves cyber state"):
+		return
+	var growth = Simulation.new()
+	growth.cash = 100000
+	growth.tick()
+	growth.update_tutorial()
+	if not check(growth.tutorial_step==1,"Tutorial advances after first day"):
+		return
+	if not check(growth.buy_at("server",Vector2i(3,0)),"Tutorial building"):
+		return
+	growth.update_tutorial()
+	if not check(growth.tutorial_step==2,"Tutorial requires actual cable"):
+		return
+	growth.connect_at(Vector2i(2,0),Vector2i(3,0))
+	growth.sign_contract(1)
+	growth.hire_staff()
+	growth.update_tutorial()
+	if not check(growth.tutorial_step==5,"Tutorial checks game state"):
+		return
+	growth.expand()
+	growth.update_tutorial()
+	var before_reward: int = growth.cash
+	if not check(growth.tutorial_step==6 and growth.claim_mission(0) and growth.cash==before_reward+1800 and not growth.claim_mission(0),"Mission reward cannot be claimed twice"):
+		return
+	growth.assign_staff(1,"Research")
+	for x in range(3):
+		growth.set_zone(Vector2i(x,4),"Office")
+	if not check(growth.zone_bonus("Research")==1 and not growth.set_zone(Vector2i(-1,0),"SOC") and not growth.set_zone(Vector2i(0,0),"Unknown"),"Valid room zones grant staff bonus"):
+		return
+	growth.buy_at("cache",Vector2i(0,4))
+	if not check(growth.zone_bonus("Research")==0,"Occupied tile does not grant zone bonus"):
+		return
+	while growth.grid_size<12:
+		if not check(growth.expand(),"Expanded campus"):
+			return
+	if not check(not growth.expand() and growth.grid_size==12,"Expansion cap"):
+		return
+	var growth_copy = Simulation.new()
+	if not check(growth_copy.restore(growth.snapshot()) and growth_copy.zones==growth.zones and growth_copy.claimed_missions==growth.claimed_missions and growth_copy.tutorial_step==6 and growth_copy.grid_size==12,"Growth save round trip"):
+		return
+	var old5: Dictionary = crew.snapshot()
+	old5["version"] = 5
+	for key in ["zones","claimed_missions","tutorial_step","tutorial_skipped"]:
+		old5.erase(key)
+	if not check(growth_copy.restore(old5) and growth_copy.zones.is_empty() and growth_copy.claimed_missions.is_empty() and growth_copy.staff==crew.staff,"v5 migration"):
+		return
+	var test_path := "user://v09_save_test.json"
+	for suffix in ["",".tmp",".bak"]:
+		if FileAccess.file_exists(test_path+suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path+suffix))
+	if not check(SaveService.write_save(test_path,{"cash":100}) and SaveService.write_save(test_path,{"cash":200}),"Safe save rotation"):
+		return
+	var backups := SaveService.candidates(test_path)
+	if not check(backups.size()==2 and backups[0].cash==200 and backups[1].cash==100,"Latest and previous saves"):
+		return
+	var corrupt := FileAccess.open(test_path,FileAccess.WRITE)
+	corrupt.store_string("invalid")
+	corrupt.close()
+	var recovered := SaveService.candidates(test_path)
+	if not check(recovered.size()==1 and recovered[0].cash==100,"Corrupt primary falls back to backup"):
+		return
+	for suffix in ["",".tmp",".bak"]:
+		if FileAccess.file_exists(test_path+suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path+suffix))
+	for language in L10N.LANGS:
+		if not check(not L10N.phrase("START",language).is_empty(),"Locale catalog"):
+			return
+	if not check(L10N.phrase("START","ko")=="시작" and L10N.phrase("START","ja")=="開始" and L10N.phrase("START","zh_CN")=="开始","Translated locale selection"):
 		return
 	var sound = CozyAudio.new()
 	var tune: AudioStreamWAV = sound.make_tune([440.0,660.0],0.1,true)
