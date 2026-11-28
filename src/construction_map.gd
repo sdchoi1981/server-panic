@@ -12,6 +12,8 @@ var zoom: float = 1.0
 var pan := Vector2.ZERO
 var selected: String = ""
 var moving := false
+var rotating := false
+const INTERIOR_ART = preload("res://assets/art/rc3_interior.svg")
 var wiring := false
 var isolating := false
 var heat_view := false
@@ -74,6 +76,7 @@ func reset_camera() -> void:
 	queue_redraw()
 
 func select_build(key: String) -> void:
+	rotating = false
 	room_mode = ""
 	zone_mode = ""
 	selected = key
@@ -85,6 +88,7 @@ func select_build(key: String) -> void:
 	changed.emit()
 
 func select_move() -> void:
+	rotating = false
 	room_mode = ""
 	zone_mode = ""
 	selected = ""
@@ -96,6 +100,7 @@ func select_move() -> void:
 	changed.emit()
 
 func select_wire() -> void:
+	rotating = false
 	room_mode = ""
 	zone_mode = ""
 	selected = ""
@@ -124,7 +129,14 @@ func select_room(kind: String) -> void:
 	message = "Select two opposite corners of an empty room." if kind!="Demolish" else "Click a room to remove its walls and furniture."
 	changed.emit()
 
+func select_rotate() -> void:
+	cancel_selection()
+	rotating = true
+	message = "Select equipment to turn its front face."
+	changed.emit()
+
 func cancel_selection() -> void:
+	rotating = false
 	room_mode = ""
 	zone_mode = ""
 	selected = ""
@@ -173,7 +185,9 @@ func _gui_input(event: InputEvent) -> void:
 			var cell := cell_at(event.position)
 			if model.valid_cell(cell):
 				var occupied: bool = model.layout.has(model.cell_id(cell))
-				if not room_mode.is_empty():
+				if rotating:
+					message = "Equipment rotated." if model.rotate_at(cell) else "Select a rotatable device."
+				elif not room_mode.is_empty():
 					if room_mode=="Demolish":
 						message = "Room demolished." if model.demolish_room(cell) else "Select an existing room."
 					elif not model.valid_cell(source):
@@ -264,7 +278,7 @@ func _draw() -> void:
 			var cell := Vector2i(i,j)
 			if cell == hover or cell == source:
 				var available: bool = not model.layout.has(model.cell_id(cell))
-				var tint := Color("#52e5af55") if available or moving or wiring or isolating or not zone_mode.is_empty() else Color("#ff687c55")
+				var tint := Color("#52e5af55") if available or moving or wiring or isolating or rotating or not zone_mode.is_empty() else Color("#ff687c55")
 				draw_colored_polygon(points, tint)
 				draw_polyline(outline, Color("#73d8c3"), 2.0, true)
 	if not room_mode.is_empty() and room_mode!="Demolish" and model.valid_cell(source) and model.valid_cell(hover):
@@ -308,7 +322,7 @@ func _draw() -> void:
 			if walls_visible:
 				draw_room_edges(Vector2i(x,y),tile,false)
 			if model.layout.has(id):
-				draw_rack(project_cell(x+0.5,y+0.5), str(model.layout[id]), tile, x+y)
+				draw_rack(project_cell(x+0.5,y+0.5), str(model.layout[id]), tile, x+y,model.rotation_at(Vector2i(x,y)))
 				if id in model.infected or id in model.isolated:
 					var marker := project_cell(x+0.5,y+0.5)-Vector2(0,tile.x*1.25)
 					var marker_color := Color("#b26ac9") if id in model.infected else Color("#edaa4b")
@@ -325,18 +339,18 @@ func _draw() -> void:
 				draw_room_edges(Vector2i(x,y),tile,true)
 		for route_index in range(staff_routes.size()):
 			var route: Array = staff_routes[route_index]
-			var t: float = fposmod(phase * 0.35 + route_index * 1.7, float(route.size() * 2 - 2)) if route.size() > 1 else 0.0
-			var progress: float = t if t <= route.size()-1 else route.size()*2-2-t
-			var step: int = mini(floori(progress), route.size()-1)
+			var walk_time: float = float(route.size()-1)*0.75
+			var cycle: float = walk_time*2.0+3.0
+			var t: float = fposmod(phase+route_index*0.8,cycle)
+			var working: bool = t>=walk_time and t<walk_time+3.0
+			var progress: float = minf(float(route.size()-1),t/0.75) if t<walk_time else (float(route.size()-1) if working else maxf(0.0,(cycle-t)/0.75))
+			var step: int = mini(floori(progress),route.size()-1)
 			var a: Vector2 = Vector2(route[step])
 			var b: Vector2 = Vector2(route[mini(step+1,route.size()-1)])
-			var pos := a.lerp(b, progress-step)
-			if route_index < model.staff.size() and fposmod(phase+route_index*1.7,7.0)>4.8:
-				pos = a
-			if floori(pos.x+pos.y+0.5) == depth:
-				draw_staff(project_cell(pos.x+0.5,pos.y+0.5), tile, route_index)
-	draw_desk(project_cell(float(n)+0.32,float(n)-0.95),tile)
-	draw_break_corner(project_cell(float(n)-0.8,float(n)+0.42),tile)
+			var pos := a.lerp(b,progress-step)
+			if floori(pos.x+pos.y+0.5)==depth:
+				draw_staff(project_cell(pos.x+0.5,pos.y+0.5),tile,route_index,working)
+
 	draw_sleeping_cat(project_cell(float(n)-0.5,float(n)+0.26),tile.x)
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
 		var p := project_cell(hover.x+0.5,hover.y+0.5)
@@ -355,24 +369,33 @@ func _draw() -> void:
 		draw_string(font,pos-Vector2(width/2.0,0),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,color)
 	draw_string(font, Vector2(12,20), L10N.phrase("FACILITY / %d x %d / %d%% ZOOM",locale) % [n,n,roundi(zoom*100)], HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("#d4e8e9"))
 
-func draw_rack(p: Vector2, key: String, tile: Vector2, index: int) -> void:
+func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: int = 0) -> void:
 	if key == "security":
-		draw_staff(p, tile, 2)
+		draw_staff(p, tile, 2, true)
 		return
 	var side := tile.x*1.95
 	var target := Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side)
 	draw_soft_shadow(p+Vector2(tile.x*0.10,tile.y*0.12),tile.x*0.67,tile.y*0.46)
 	var idx: int = maxi(0,STUDIO_KEYS.find(key))
 	var region := Rect2((idx%5)*384,floori(idx/5.0)*384,384,384)
-	draw_texture_rect_region(STUDIO_ART,target,region)
+	if orientation==1:
+		draw_set_transform(p,0.0,Vector2(-1,1))
+		draw_texture_rect_region(STUDIO_ART,Rect2(target.position-p,target.size),region)
+		draw_set_transform(Vector2.ZERO)
+	else:
+		draw_texture_rect_region(STUDIO_ART,target,region)
 	if key in ["server","database","backup"]:
 		var glow := Color("#65f5c4") if model.uptime>=85.0 else Color("#ff7c8b")
 		for slot in range(3):
 			var led := target.position + Vector2(side*(0.40 if key=="server" else 0.32),side*(0.49+slot*0.09))
+			if orientation==1:
+				led.x = 2.0*p.x-led.x
 			var alpha := 0.12+0.08*sin(phase*3.0+index+slot)
 			draw_circle(led,side*0.045,Color(glow.r,glow.g,glow.b,alpha))
 	if key == "server" and fposmod(phase+index*0.17,1.0)<0.65:
 		var led := target.position+Vector2(side*35.0/128.0,side*52.0/128.0)
+		if orientation==1:
+			led.x = 2.0*p.x-led.x
 		draw_circle(led,maxf(1.6,side*0.022),Color("#ff7581") if model.uptime<85.0 else Color("#b9ffe5"))
 	var alert: bool = (model.incident == "DDoS" and key == "network") or (model.incident in ["Ransomware","Data breach"] and key == "database") or (model.uptime < 85.0 and key == "server")
 	if (model.power_factor()<0.99 or model.thermal_factor()<0.99) and key in ["server","database"]:
@@ -441,33 +464,54 @@ func draw_plant(p: Vector2, scale_value: float) -> void:
 	draw_circle(p+Vector2(r*0.55,-r*1.5),r*0.7,Color("#76d69b"))
 
 func update_staff_routes(n: int) -> void:
-	var signature: int = hash(model.layout) + hash(model.zones) + n*100 + model.staff.size()*100000
+	var signature: int = hash([model.layout,model.zones,model.rooms,model.staff,n])
 	if signature == last_layout_hash:
 		return
 	last_layout_hash = signature
 	staff_routes.clear()
+	var entry := Vector2i(-1,-1)
 	for y in range(n-1,-1,-1):
-		var route: Array = []
-		for x in range(n):
+		for x in range(n-1,-1,-1):
 			var cell := Vector2i(x,y)
-			if model.layout.has(model.cell_id(cell)) or model.zone_at(cell)!="Server":
-				if route.size() >= 2:
-					staff_routes.append(route)
-				route = []
-			else:
-				route.append(cell)
-		if route.size() >= 2:
-			staff_routes.append(route)
-		if staff_routes.size() >= maxi(2,model.staff.size()):
+			if model.walkable(cell) and model.room_index(cell)<0:
+				entry = cell
+				break
+		if entry.x>=0:
 			break
-	while staff_routes.size()>maxi(2,model.staff.size()):
-		staff_routes.pop_back()
+	if entry.x<0:
+		return
+	for index in range(model.staff.size()):
+		var role: String = model.staff[index].role
+		var zone := "SOC" if role=="Security" else ("Office" if role=="Research" else "Server")
+		var candidates: Array = []
+		for y in range(n):
+			for x in range(n):
+				var cell := Vector2i(x,y)
+				if not model.walkable(cell) or model.zone_at(cell)!=zone:
+					continue
+				if role=="Operations":
+					var adjacent := false
+					for delta in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]:
+						if model.layout.has(model.cell_id(cell+delta)):
+							adjacent = true
+					if not adjacent:
+						continue
+				candidates.append(cell)
+		var route: Array = []
+		for attempt in range(candidates.size()):
+			var goal: Vector2i = candidates[(index+attempt)%candidates.size()]
+			route = model.walking_path(entry,goal)
+			if not route.is_empty():
+				break
+		if route.is_empty():
+			route = [entry]
+		staff_routes.append(route)
 
-func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
+
+func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false) -> void:
 	var u := tile.x*0.34
 	var bob := sin(phase*9.0+idx)*u*0.08
 	var stride := sin(phase*8.0+idx)*u*0.12
-	var working: bool = idx < model.staff.size() and fposmod(phase+idx*1.7,7.0)>4.8
 	if working:
 		stride = sin(phase*18.0+idx)*u*0.06
 		bob = 0.0
@@ -513,6 +557,8 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int) -> void:
 		var item := q+Vector2(u*0.58,-u*0.64)
 		draw_rect(Rect2(item-Vector2(u*0.2,u*0.3),Vector2(u*0.45,u*0.6)),Color("#344c65"))
 		draw_rect(Rect2(item-Vector2(u*0.12,u*0.22),Vector2(u*0.28,u*0.40)),Color("#8de7c7"))
+		var pulse := 0.5+0.5*sin(phase*9.0)
+		draw_circle(item-Vector2(0,u*0.65),u*0.12,Color(0.5,0.95,0.75,pulse))
 	if idx < model.staff.size():
 		var font := ThemeDB.fallback_font
 		var name_text: String = str(model.staff[idx].name)
@@ -637,25 +683,17 @@ func draw_break_corner(p: Vector2, tile: Vector2) -> void:
 	draw_circle(p+Vector2(u*0.35,-u*0.12),u*0.22,Color("#d5f1dd"))
 
 func draw_zone_detail(p: Vector2, tile: Vector2, zone: String, index: int) -> void:
-	var u := tile.x*0.25
-	if zone=="Break":
-		if index%2==0:
-			draw_break_corner(p,tile)
-		else:
-			draw_soft_shadow(p,u*1.5,u*0.65)
-			poly([p+Vector2(-u,-u),p+Vector2(u,-u),p+Vector2(u*1.45,0),p+Vector2(-u*0.55,0)],Color("#edb47b"))
-			poly([p+Vector2(-u,-u),p+Vector2(u,-u),p+Vector2(u,-u*0.45),p+Vector2(-u,-u*0.45)],Color("#f9d6a1"))
-			poly([p+Vector2(-u*0.55,0),p+Vector2(u*1.45,0),p+Vector2(u*1.45,u*0.45),p+Vector2(-u*0.55,u*0.45)],Color("#c58f67"))
-	elif zone=="Office":
-		draw_desk(p,tile)
-		if index%3==0:
-			draw_plant(p+Vector2(u*0.8,u*0.3),tile.x*0.5)
-	else:
-		draw_desk(p,tile)
-		var q := p+Vector2(u*0.2,-u*1.5)
-		draw_rect(Rect2(q-Vector2(u*0.6,u*0.45),Vector2(u*1.2,u*0.8)),Color("#34486c"))
-		draw_rect(Rect2(q-Vector2(u*0.48,u*0.33),Vector2(u*0.96,u*0.55)),Color("#a0e2db"))
-		draw_polyline(PackedVector2Array([q+Vector2(-u*0.4,0),q+Vector2(-u*0.2,-u*0.17),q+Vector2(0,u*0.1),q+Vector2(u*0.3,-u*0.22)]),Color("#398d8a"),1.5,true)
+	# Leave alternating tiles as circulation space rather than filling every square.
+	if index%2!=0:
+		return
+	var art_index := 0
+	match zone:
+		"Office": art_index = 5 if index%6==0 else 0
+		"SOC": art_index = 1
+		"Break": art_index = 2 if index%6==0 else (3 if index%6==2 else 4)
+	var side := tile.x*1.85
+	var region := Rect2((art_index%3)*384,floori(art_index/3.0)*384,384,384)
+	draw_texture_rect_region(INTERIOR_ART,Rect2(p-Vector2(side*0.5,side*0.82),Vector2.ONE*side),region)
 
 func draw_room_edges(cell: Vector2i,tile: Vector2,front: bool) -> void:
 	var index: int = model.room_index(cell)
