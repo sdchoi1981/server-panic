@@ -135,6 +135,10 @@ var guide_text: Label
 var starter_progress: Label
 var mission_details: Dictionary={}
 var market_help: Label
+var market_retention: VBoxContainer
+var market_standby: Button
+var retention_summary: Label
+var retention_rows: Array[Dictionary]=[]
 var guide_button: Button
 var guide_target: String="Clients"
 var sidebar_group_buttons: Dictionary = {}
@@ -617,6 +621,9 @@ func advance() -> void:
 	var prior_tariff: float=sim.market_economy.tariff(sim.day)
 	var prior_market_offer: bool=not sim.customer_market.current(sim).is_empty()
 	var prior_market_churn: int=sim.customer_market.churn
+	var prior_market_risk: bool=sim.customer_market.at_risk()
+	var prior_renewal_due: bool=sim.customer_market.renewal_due()
+	var prior_renewed: int=sim.customer_market.renewed
 	var prior_decisions: int=sim.decisions.successes
 	var previous_bids: int = sim.business_depth.completed
 	var previous_opportunities: int = sim.polish.completed
@@ -631,6 +638,10 @@ func advance() -> void:
 	if sim.strategy.pending and not prior_story or sim.strategy.milestones.size()>prior_milestones:
 		running=false
 		open_sidebar("Strategy")
+	if sim.strategy.customer_driven and ((sim.customer_market.at_risk() and not prior_market_risk) or (sim.customer_market.renewal_due() and not prior_renewal_due)):
+		running=false
+		open_sidebar("Clients")
+		focus_sidebar.ensure_control_visible.call_deferred(market_retention)
 	update_campaign_unlock()
 	if sim.scenario_state!=prior_scenario_state:
 		running = false
@@ -649,7 +660,7 @@ func advance() -> void:
 			select_sidebar(true)
 	elif sim.scenario_state=="failed" and prior_scenario_state!="failed":
 		audio.play_effect("failure")
-	elif sim.strategy.milestones.size()>prior_milestones or sim.decisions.successes>prior_decisions or sim.business_depth.completed>previous_bids or sim.polish.completed>previous_opportunities or sim.enterprise.milestones.size()>previous_milestones or sim.scenario_state=="won" and prior_scenario_state!="won":
+	elif sim.customer_market.renewed>prior_renewed or sim.strategy.milestones.size()>prior_milestones or sim.decisions.successes>prior_decisions or sim.business_depth.completed>previous_bids or sim.polish.completed>previous_opportunities or sim.enterprise.milestones.size()>previous_milestones or sim.scenario_state=="won" and prior_scenario_state!="won":
 		audio.play_effect("milestone")
 	elif previous_incident!="None" and sim.incident=="None":
 		audio.play_effect("recovery")
@@ -1215,7 +1226,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC39  /  Customer Growth", 12, MUTED)
+	var version := label("v1.0 RC40  /  Customer Success", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -2517,6 +2528,14 @@ func refresh_pulse() -> void:
 	elif sim.incident!="None":
 		text_key="Incident active · Review operations"
 		tint=AMBER
+	elif sim.strategy.customer_driven and sim.customer_market.at_risk():
+		text_key="Customer at risk · Review service recovery"
+		pulse_target="Clients"
+		tint=RED
+	elif sim.strategy.customer_driven and sim.customer_market.renewal_due():
+		text_key="Customer renewal due · Review in Clients"
+		pulse_target="Clients"
+		tint=BLUE
 	elif sim.strategy.pending:
 		text_key="Story decision · Review in Strategy"
 		pulse_target="Strategy"
@@ -3181,6 +3200,31 @@ func setup_customer_market(parent: VBoxContainer) -> void:
 	market_portfolio=label("",13,INK)
 	market_portfolio.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	market_card.add_child(market_portfolio)
+	market_retention=panel_box(parent)
+	market_retention.add_child(label("Customer success desk",18,BLUE))
+	retention_summary=label("",13,INK)
+	retention_summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	market_retention.add_child(retention_summary)
+	market_standby=action("",func(): sim.customer_market.standby=not sim.customer_market.standby; refresh())
+	market_retention.add_child(market_standby)
+	for i in range(3):
+		var index: int=i
+		var row:=VBoxContainer.new()
+		market_retention.add_child(row)
+		var info:=label("",13,INK)
+		info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(info)
+		var credit:=action("",func():
+			if index<sim.customer_market.leases.size():
+				sim.customer_market.credit(sim,int(sim.customer_market.leases[index].id))
+			refresh())
+		row.add_child(credit)
+		var renewal:=action("",func():
+			if index<sim.customer_market.leases.size():
+				sim.customer_market.request_renewal(sim,int(sim.customer_market.leases[index].id))
+			refresh())
+		row.add_child(renewal)
+		retention_rows.append({"row":row,"info":info,"credit":credit,"renewal":renewal})
 
 func refresh_customer_market() -> void:
 	if not is_instance_valid(market_card):
@@ -3232,6 +3276,7 @@ func refresh_customer_market() -> void:
 		lines.append(t("Two consecutive SLA misses lose the customer."))
 	market_portfolio.text="\n".join(lines)
 	market_portfolio.visible=market.enabled
+	refresh_retention()
 
 func setup_market_economy(parent: VBoxContainer) -> void:
 	economy_card=panel_box(parent)
@@ -3378,6 +3423,12 @@ func refresh_next_action() -> void:
 	elif sim.thermal_factor()<0.99:
 		guide_target="cooler"
 		key="Cooling is limiting capacity. Place a cooling unit."
+	elif sim.strategy.customer_driven and sim.customer_market.at_risk():
+		guide_target="Clients"
+		key="Review at-risk accounts and resolve SLA problems."
+	elif sim.strategy.customer_driven and sim.customer_market.renewal_due():
+		guide_target="Clients"
+		key="Review renewal offers before the current terms end."
 	elif sim.strategy.enabled and int(sim.strategy.metrics(sim).hotspots)>0:
 		guide_target="Strategy"
 		key="Hot racks detected. Inspect the local heat map."
@@ -3418,3 +3469,32 @@ func go_to_recommended() -> void:
 	else:
 		open_sidebar(guide_target)
 	refresh()
+
+func refresh_retention() -> void:
+	if not is_instance_valid(market_retention):
+		return
+	var market=sim.customer_market
+	market_retention.get_parent().visible=sim.strategy.customer_driven and market.enabled
+	if not sim.strategy.customer_driven:
+		return
+	retention_summary.text=t("Renewals %d · Recovery credits %d") % [market.renewed,market.saved_accounts]+"\n"+t("Standby costs $90 per active day, plus $450 when deployed.")+"\n"+t("Last standby cost $%d") % market.standby_cost
+	market_standby.text=t("Standby protection: ON" if market.standby else "Standby protection: OFF")
+	market_standby.modulate=Color("#a8efca") if market.standby else Color.WHITE
+	market_standby.tooltip_text=t("Adds 6 kW emergency power, reduces traffic surges and hardware penalties. Does not stop cyber attacks.")
+	for i in range(retention_rows.size()):
+		var ui: Dictionary=retention_rows[i]
+		ui.row.visible=i<market.leases.size()
+		if i>=market.leases.size():
+			continue
+		var lease: Dictionary=market.leases[i]
+		var sector: Dictionary=market.SECTORS[int(lease.sector)]
+		ui.info.text=t(str(sector.name))+" · "+t("%d days left · SLA misses %d") % [int(lease.remaining),int(lease.get("bad_days",0))]
+		ui.info.add_theme_color_override("font_color",RED if int(lease.misses)>0 else GREEN)
+		ui.credit.text=t("Issue service credit $%d") % market.credit_cost(lease)
+		ui.credit.visible=int(lease.misses)>0
+		ui.credit.disabled=not market.can_credit(sim,lease)
+		ui.credit.tooltip_text=t("Once per term. Clears the current consecutive miss, not the record or underlying outage.")
+		ui.renewal.visible=int(lease.remaining)<=3
+		ui.renewal.text=t("Renewal scheduled") if bool(lease.get("renew",false)) else t("Renew at $%d/day") % market.renewal_price(sim,lease)
+		ui.renewal.disabled=not market.can_renew(sim,lease)
+		ui.renewal.tooltip_text=t("Requires at most two missed SLA days, no current miss, and 15% capacity headroom.")
