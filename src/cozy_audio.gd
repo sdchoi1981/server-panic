@@ -23,6 +23,8 @@ func _ready() -> void:
 	sounds["build"] = make_tune([440.0, 660.0, 880.0], 0.09, false)
 	sounds["profit"] = make_tune([523.25, 659.25, 783.99], 0.09, false)
 	sounds["alert"] = make_tune([392.0, 293.66, 392.0], 0.13, false)
+	sounds["recovery"] = make_tune([392.0,523.25,659.25,783.99],0.12,false)
+	sounds["milestone"] = make_tune([523.25,659.25,783.99,1046.5],0.16,false)
 	# Original, simple instrumental loop composed for this project.
 	music.stream = make_tune([261.63,329.63,392.0,329.63,293.66,349.23,440.0,349.23,246.94,293.66,392.0,293.66,261.63,329.63,392.0,523.25,440.0,349.23,293.66,349.23,392.0,329.63,293.66,261.63], 0.38, true)
 	# Do not play sound on CI/headless; menu options still work.

@@ -110,6 +110,13 @@ var tech_buttons: Dictionary = {}
 var sidebar_tabs: Dictionary = {}
 var current_sidebar: String = "Clients"
 var overview_panel: VBoxContainer
+var pulse_status: Label
+var pulse_action: Button
+var pulse_target: String = "Overview"
+var opportunity_title: Label
+var opportunity_body: Label
+var opportunity_accept: Button
+var opportunity_decline: Button
 var enterprise_panel: VBoxContainer
 var enterprise_summary: Label
 var enterprise_sections: Dictionary = {}
@@ -240,6 +247,15 @@ func _ready() -> void:
 		var value := label("--", 20, Color("#ffdda0") if key=="CASH" else INK)
 		panel.add_child(value)
 		stats[key] = value
+	var pulse_card := panel_box(root)
+	var pulse_row := HBoxContainer.new()
+	pulse_card.add_child(pulse_row)
+	pulse_row.add_child(label("OPERATIONS",12,BLUE))
+	pulse_status = label("",14,INK)
+	pulse_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pulse_row.add_child(pulse_status)
+	pulse_action = action("Inspect",func(): open_sidebar(pulse_target))
+	pulse_row.add_child(pulse_action)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 8)
@@ -502,6 +518,8 @@ func advance() -> void:
 		return
 	var previous_incident: String = sim.incident
 	var prior_scenario_state: String = sim.scenario_state
+	var previous_opportunities: int = sim.polish.completed
+	var previous_milestones: int = sim.enterprise.milestones.size()
 	sim.tick()
 	update_campaign_unlock()
 	if sim.scenario_state!=prior_scenario_state:
@@ -517,6 +535,10 @@ func advance() -> void:
 		if sim.cyber_active():
 			running = false
 			select_sidebar(true)
+	elif sim.polish.completed>previous_opportunities or sim.enterprise.milestones.size()>previous_milestones or sim.scenario_state=="won" and prior_scenario_state!="won":
+		audio.play_effect("milestone")
+	elif previous_incident!="None" and sim.incident=="None":
+		audio.play_effect("recovery")
 	elif sim.daily_profit > 0:
 		audio.play_effect("profit")
 	if sim.cash < 0 or sim.scenario_state=="failed":
@@ -615,6 +637,7 @@ func refresh() -> void:
 	refresh_analytics()
 	refresh_overview()
 	refresh_enterprise()
+	refresh_pulse()
 	if is_instance_valid(overhead_button):
 		overhead_button.modulate = Color("#e4c57b") if map_view.overhead_visible else Color.WHITE
 	refresh_soc()
@@ -638,7 +661,7 @@ func refresh() -> void:
 		var btn: Button = buy_buttons[key]
 		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer","router":"Router","switch":"Switch","balancer":"Balancer","ups":"UPS","generator":"Generator","cooler":"Cooler","ids":"IDS","ips":"IPS","siem":"SIEM","gpu":"GPU","liquid":"Liquid","storage":"Storage"}
 		btn.text = "%s ×%d\n$%d" % [t(short_names[key]),sim.equipment[key],item.cost]
-		btn.tooltip_text = "%s  |  $%d  |  %d W  |  $%d/day" % [t(short_names[key]),item.cost,Simulation.WATTS[key],item.upkeep]
+		btn.tooltip_text = "%s\n%s" % [t(str(item.name)),t("Cost $%d · Upkeep $%d/day\nPower %d W") % [item.cost,item.upkeep,Simulation.WATTS[key]]] + "\n"+t(device_hint(key))
 		btn.disabled = not sim.can_buy(key) or not sim.valid_cell(sim.first_free())
 		btn.modulate = Color("#a5f5cc") if map_view.selected == key else Color.WHITE
 	for i in contract_buttons:
@@ -1045,7 +1068,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC18  /  Performance & Balance", 12, MUTED)
+	var version := label("v1.0 RC19  /  Fun & Polish", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1866,6 +1889,18 @@ func setup_overview(parent: VBoxContainer) -> void:
 	overview_chart.field = "profit"
 	overview_chart.period = 30
 	chart_card.add_child(overview_chart)
+	var opportunity := panel_box(overview_panel)
+	opportunity.add_child(label("Customer opportunities",17,BLUE))
+	opportunity_title = label("",15,GREEN)
+	opportunity_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	opportunity.add_child(opportunity_title)
+	opportunity_body = label("",12,MUTED)
+	opportunity_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	opportunity.add_child(opportunity_body)
+	opportunity_accept = action("Accept opportunity",func(): sim.polish.accept(sim); refresh())
+	opportunity.add_child(opportunity_accept)
+	opportunity_decline = action("Decline",func(): sim.polish.dismiss(sim); refresh())
+	opportunity.add_child(opportunity_decline)
 	overview_panel.add_child(action("Company analytics",func(): open_sidebar("Stats")))
 	overview_panel.hide()
 
@@ -2217,3 +2252,54 @@ func show_region_builder(region: String) -> void:
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered(Vector2i(780,580))
+
+func refresh_pulse() -> void:
+	if not is_instance_valid(pulse_status):
+		return
+	var text_key: String = "Systems stable · Ready for the next day"
+	var tint: Color = GREEN
+	pulse_target="Overview"
+	if sim.cash<0:
+		text_key="Company insolvent · Load a save"
+		tint=RED
+	elif not sim.infected.is_empty() or sim.cyber_active():
+		text_key="Security emergency · Isolate and recover"
+		tint=RED
+		pulse_target="SOC"
+	elif sim.power_factor()<0.99:
+		text_key="Power bottleneck · Add backup generation"
+		tint=RED
+	elif sim.thermal_factor()<0.99:
+		text_key="Cooling bottleneck · Expand cooling"
+		tint=AMBER
+	elif sim.capacity()<sim.traffic:
+		text_key="Capacity bottleneck · Add connected racks"
+		tint=AMBER
+	elif sim.polish.index>=0:
+		text_key="Customer opportunity · Review in Overview"
+		tint=BLUE
+	elif not sim.research_job.is_empty():
+		text_key="Research underway · Check the lab"
+		pulse_target="Lab"
+		tint=BLUE
+	pulse_status.text=t(text_key)
+	pulse_status.add_theme_color_override("font_color",tint)
+	pulse_action.text=t(pulse_target)
+	var offer: Dictionary = sim.polish.current()
+	opportunity_title.text = t("No active opportunity") if offer.is_empty() else t(str(offer.name))
+	if not sim.polish.last_result.is_empty():
+		opportunity_title.text=t(sim.polish.last_result)
+	opportunity_body.text = t("Completed: %d · Next offer day %d") % [sim.polish.completed,sim.polish.next_day] if offer.is_empty() else t(str(offer.brief))+"\n"+t("%d RPS · %.0f%% uptime · %d days · Bonus $%d") % [int(offer.capacity),float(offer.sla),sim.polish.remaining,int(offer.reward)]
+	opportunity_accept.disabled=offer.is_empty() or sim.polish.active or not sim.polish.eligible(sim)
+	opportunity_decline.disabled=offer.is_empty()
+	opportunity_accept.text=t("In progress" if sim.polish.active else "Accept opportunity")
+
+func device_hint(key: String) -> String:
+	match key:
+		"server","database","network": return "Connect to the network to increase service capacity."
+		"gpu": return "Supplies AI training, inference and GPU rental."
+		"storage": return "Supplies object storage capacity."
+		"cooler","liquid": return "Reduces heat-related capacity loss."
+		"generator","ups": return "Supports service during power failures."
+		"firewall","ddos","ids","ips","siem","backup","security": return "Improves security or incident recovery."
+	return "Connect to the network to support service delivery."

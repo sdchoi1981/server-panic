@@ -43,3 +43,7 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 - Derived network graph and equipment atlas caching; steady map redraw capped at 30 Hz (zoom remains responsive); unchanged crew controls reused; hidden maps stop processing. No hardware FPS or RAM claim until measured.
 - Enterprise workload cannot exceed available shared capacity; storage/database local power constraints; final outage day preserved for DR; market share requires actual delivered workload. Rival growth bounded and four lifetime enterprise milestones tracked.
 - Save v12 preserves RNG seed/state as strings for exact 64-bit JSON round trips, copies journal entries, and checks staged JSON before replacing a save. Older saves supported. Long-run and regression CI added.
+
+## RC19 Fun & Polish
+- Contextual operations status strip, actionable panel shortcuts, equipment guidance, animated build rings and rack activity, rank marks, recovery and achievement sound cues.
+- Optional short customer opportunities in sandbox/endless; accept, maintain capacity and uptime for several days, collect a one-time bonus. Campaign routes remain unaffected. Four-language UI. RNG save precision fix uses exact 32-bit words; legacy string fallback retained. Runtime visual and human playtest verification pending.

@@ -3,6 +3,8 @@ extends RefCounted
 const ScenarioCatalog = preload("res://src/scenario_catalog.gd")
 const Enterprise = preload("res://src/enterprise.gd")
 var enterprise = Enterprise.new()
+const Polish = preload("res://src/polish.gd")
+var polish = Polish.new()
 var scenario_id: String = ""
 var scenario_state: String = "active"
 var scenario_event_started: bool = false
@@ -910,14 +912,15 @@ func tick() -> void:
 		response_guard = 0
 	update_victory()
 	update_scenario()
+	polish.tick(self)
 	if cash < 0:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "enterprise":enterprise.snapshot(), "scenario_id":scenario_id, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
+	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(), "scenario_id":scenario_id, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
 
 func restore(data: Dictionary) -> bool:
-	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
+	if not int(data.get("version",0)) in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
 		return false
 	for key in EQUIPMENT:
 		if not data.equipment.has(key) and (not key in Enterprise.DEVICES or int(data.get("version",1))>=11) and (int(data.get("version",1)) >= 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
@@ -1096,9 +1099,14 @@ func restore(data: Dictionary) -> bool:
 	scenario_failure = str(data.get("scenario_failure","")) if scenario_state=="failed" else ""
 	enterprise = Enterprise.new()
 	enterprise.restore(data.get("enterprise",{}))
-	if str(data.get("rng_seed","")).is_valid_int() and str(data.get("rng_state","")).is_valid_int():
-		rng.seed = int(data.rng_seed)
-		rng.state = int(data.rng_state)
+	polish=Polish.new()
+	polish.restore(data.get("polish",{}))
+	if valid_rng_parts(data.get("rng_seed_parts")) and valid_rng_parts(data.get("rng_state_parts")):
+		rng.seed = rng_from_parts(data.rng_seed_parts)
+		rng.state = rng_from_parts(data.rng_state_parts)
+	elif str(data.get("rng_seed","")).is_valid_int() and str(data.get("rng_state","")).is_valid_int():
+		rng.seed = str(data.rng_seed).to_int()
+		rng.state = str(data.rng_state).to_int()
 	_network_input.clear()
 	return true
 
@@ -1210,3 +1218,13 @@ func sell_region_module(region: String, cell: int) -> bool:
 		return false
 	cash += floori(float(Enterprise.MODULES[key].cost)*0.6)
 	return true
+
+# JSON numbers are doubles; two unsigned 32-bit words are exactly representable.
+static func rng_parts(value: int) -> Array:
+	return [(value>>32)&0xffffffff,value&0xffffffff]
+
+static func valid_rng_parts(value) -> bool:
+	return value is Array and value.size()==2 and float(value[0])>=0 and float(value[0])<=4294967295.0 and float(value[1])>=0 and float(value[1])<=4294967295.0
+
+static func rng_from_parts(value: Array) -> int:
+	return (int(value[0])<<32)|int(value[1])

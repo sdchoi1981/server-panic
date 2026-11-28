@@ -114,7 +114,13 @@ func _initialize() -> void:
 	if not check(not "later" in str(frozen.logs),"snapshot journal detached"):
 		return
 	var copy = Simulation.new()
-	if not check(copy.restore(JSON.parse_string(JSON.stringify(frozen,"",false,true))) and copy.rng.state==seeded.rng.state and copy.rng.randi()==seeded.rng.randi(),"exact RNG continuation"):
+	if not check(copy.restore(JSON.parse_string(JSON.stringify(frozen,"",false,true))),"JSON restore"):
+		return
+	if not check(copy.rng.state==seeded.rng.state,"RNG state restored: %s vs %s" % [str(copy.rng.state),str(seeded.rng.state)]):
+		return
+	var expected_next: int = seeded.rng.randi()
+	var actual_next: int = copy.rng.randi()
+	if not check(actual_next==expected_next,"exact RNG continuation"):
 		return
 	var path := "user://rc18_recovery_test.json"
 	for suffix in ["",".bak",".tmp"]:

@@ -59,6 +59,7 @@ const EXTRA_ART = preload("res://assets/art/infrastructure.svg")
 const EXTRA_KEYS = ["router","switch","balancer","ups","generator","cooler"]
 const ART_KEYS = ["server", "database", "cache", "network", "firewall", "ddos", "backup", "security"]
 var floating_effects: Array = []
+var construction_pulses: Array = []
 const COLORS = {"server": Color("#4ca7d8"), "database": Color("#a48ee3"), "network": Color("#4ad9bc"), "cache": Color("#e9bd73"), "firewall": Color("#ff8b79"), "ddos": Color("#ee687c"), "backup": Color("#8bb5d1"), "security": Color("#85cf93")}
 const ICONS = {
 	"server": preload("res://assets/lucide/server.svg"),
@@ -101,6 +102,9 @@ func _process(delta: float) -> void:
 			if model.incident=="None":
 				recovery_until = phase+3.0
 			previous_incident = model.incident
+	for i in range(construction_pulses.size()-1,-1,-1):
+		if phase-float(construction_pulses[i].start)>0.85:
+			construction_pulses.remove_at(i)
 	for i in range(floating_effects.size()-1, -1, -1):
 		if phase - float(floating_effects[i].start) > 1.6:
 			floating_effects.remove_at(i)
@@ -318,7 +322,8 @@ func _gui_input(event: InputEvent) -> void:
 				elif not selected.is_empty():
 					if model.buy_at(selected, cell):
 						message = "Installed! Place another or right-click to cancel."
-						show_effect(cell, "BUILT!", Color("#12875b"))
+						show_effect(cell, "+ "+str(model.EQUIPMENT[selected].name), Color("#62e6a4"))
+						construction_pulses.append({"cell":cell,"start":phase})
 						built.emit()
 					else:
 						message = "Cannot build: occupied, insufficient funds, or equipment limit."
@@ -397,6 +402,12 @@ func _draw() -> void:
 		var caption := "$%d" % model.room_cost(rect)
 		draw_string_outline(font,project_cell(hover.x+0.5,hover.y+0.5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,4,Color("#243b50"))
 		draw_string(font,project_cell(hover.x+0.5,hover.y+0.5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
+	for pulse in construction_pulses:
+		var age: float = clampf((phase-float(pulse.start))/0.85,0.0,1.0)
+		var c: Vector2i = pulse.cell
+		var point: Vector2 = project_cell(c.x+0.5,c.y+0.5)
+		var radius: float = tile.x*(0.25+age*0.8)
+		draw_arc(point,radius,0,TAU,32,Color(0.37,0.96,0.73,1.0-age),2.5,true)
 	var active: Dictionary = model.active_network()
 	var power_available: bool = model.power_factor()>0.0
 	for edge in model.links:
@@ -516,6 +527,11 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: 
 	elif not new_art and key=="cooler":
 		draw_detail_art(p+Vector2(-tile.x*0.28,tile.y*0.18),tile.x*0.38,2)
 	if new_art:
+		if key in ["gpu","storage","server","database","liquid"] and tile.x>=20.0:
+			for led_index in range(3):
+				var flicker: float = 0.3+0.7*absf(sin(phase*(2.0+led_index)+index))
+				var lamp := p+Vector2((0.10 if orientation==0 else -0.10)*tile.x,-tile.x*(0.60+led_index*0.13))
+				draw_circle(lamp,maxf(1.0,tile.x*0.028),Color(0.42,0.96,0.83,flicker))
 		var led := p+Vector2((0.30 if orientation==0 else -0.30)*tile.x,-tile.x*0.52)
 		var tint := Color("#78f3ce") if model.uptime>=85.0 else Color("#ff887d")
 		draw_circle(led,maxf(1.0,tile.x*0.035),tint)
@@ -595,6 +611,10 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walk
 	if not cinematic and idx<model.staff.size() and (tile.x>=34.0 or working):
 		var font := get_theme_default_font()
 		var name_text: String = model.staff[idx].name
+		var rank: int = int(model.staff[idx].get("rank",0))
+		if rank>0:
+			for star in range(rank):
+				draw_circle(p+Vector2((star-(rank-1)*0.5)*7.0,-side*0.83),2.5,Color("#ffd27a"))
 		var width := font.get_string_size(name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
 		draw_string_outline(font,p+Vector2(-width/2.0,11),name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,Color("#172637"))
 		draw_string(font,p+Vector2(-width/2.0,11),name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#edf7e9"))
