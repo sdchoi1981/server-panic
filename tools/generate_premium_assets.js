@@ -36,3 +36,12 @@ const tiles=canvas(512,64);for(let i=0;i<4;i++){let b=canvas(128,64),pal=[["#718
 return {"premium_equipment.svg":eq.svg(),"premium_furniture.svg":furniture.svg(),"premium_workers.svg":workers.svg(),"premium_city.svg":city.svg(),"premium_tiles.svg":tiles.svg()};
 }
 for(const [name,svg] of Object.entries(premium()))fs.writeFileSync('assets/art/'+name,svg);
+
+function architecture(){
+const r=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;let parts="";
+for(let i=0;i<8;i++){let night=i>=4,k=i%4,out="";for(let x=0;x<64;x++){let top=Math.floor(x/2),base=top+64;let w=night?"#536781":"#8ca7b3";out+=r(x,top,1,64,w)+r(x,top,1,3,night?"#819ab0":"#d5e4df")+r(x,base-5,1,5,"#283e53");if(x%16<2)out+=r(x,top+4,1,52,night?"#3c526c":"#607f92");if(x>=5&&x<59){if(k===0||k===2){out+=r(x,top+9,1,38,"#263e53")+r(x,top+12,1,30,night?"#dcaa66":"#659cad");if(k===2)out+=r(x,top+15,1,18,night?"#f8d38b":"#8ec3ca");if(x%16<2)out+=r(x,top+9,1,38,"#365a70");if(x%13===3)out+=r(x,top+15,1,16,night?"#ffe7aa":"#d4e7e0");out+=r(x,top+41,1,3,night?"#aa8058":"#45697c")}else if(k===1){out+=r(x,top+10,1,6,"#37576e")+r(x,top+12,1,2,gold());if(x%8<5)out+=r(x,top+45,1,3,"#cfa765")}else{out+=r(x,top+12,1,24,"#14283d")+r(x,top+15,1,18,"#23546a");if(x%10<6)out+=r(x,top+19+((x*3)%8),1,2,"#74eac5")}}out+=r(x,base-9,1,2,"#b9c6b6")}parts+=`<g transform="translate(${i*64} 0)">${out}</g>`}
+function gold(){return "#e9c179"}
+let logo=`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><defs><radialGradient id="g"><stop offset="0" stop-color="#fff6c5" stop-opacity=".94"/><stop offset=".16" stop-color="#ffe7a0" stop-opacity=".53"/><stop offset=".45" stop-color="#ffd080" stop-opacity=".19"/><stop offset="1" stop-color="#ffc56d" stop-opacity="0"/></radialGradient></defs><rect width="128" height="128" fill="url(#g)"/></svg>`;
+return {"premium_architecture.svg":`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="96" shape-rendering="crispEdges">${parts}</svg>`,"premium_glow.svg":logo}
+}
+for(const [name,svg] of Object.entries(architecture()))fs.writeFileSync('assets/art/'+name,svg);
