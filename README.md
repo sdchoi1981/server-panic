@@ -38,3 +38,8 @@ Raster floors, modular wall material, six staff rows (36 poses mirrored to four 
 - Enterprise navigation splits business, regions, market and people; dashboard shows cloud net profit, SLA, share and regional capacity, with per-product daily delivery results and rival market meters.
 - Regional construction uses an interactive depth-sorted isometric tile view, equipment preview, hover states, buy/sell interactions and dedicated suppression art. It remains a regional module grid rather than the full local campus editor (no regional manual cabling).
 - Four-language labels and 41 runtime capture cases. Existing campaign and save version maintained; per-product results are optional fields. Release packaging stays opt-in.
+
+## RC18 Performance & Balance
+- Derived network graph and equipment atlas caching; steady map redraw capped at 30 Hz (zoom remains responsive); unchanged crew controls reused; hidden maps stop processing. No hardware FPS or RAM claim until measured.
+- Enterprise workload cannot exceed available shared capacity; storage/database local power constraints; final outage day preserved for DR; market share requires actual delivered workload. Rival growth bounded and four lifetime enterprise milestones tracked.
+- Save v12 preserves RNG seed/state as strings for exact 64-bit JSON round trips, copies journal entries, and checks staged JSON before replacing a save. Older saves supported. Long-run and regression CI added.

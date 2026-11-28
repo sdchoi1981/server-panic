@@ -76,8 +76,13 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
+var _redraw_elapsed: float = 0.0
+
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	phase += delta
+	_redraw_elapsed += delta
 	if zoom_goal>0.0 and model!=null:
 		var next_zoom := lerpf(zoom,zoom_goal,1.0-exp(-delta*15.0))
 		if absf(next_zoom-zoom_goal)<0.004:
@@ -99,9 +104,18 @@ func _process(delta: float) -> void:
 	for i in range(floating_effects.size()-1, -1, -1):
 		if phase - float(floating_effects[i].start) > 1.6:
 			floating_effects.remove_at(i)
-	queue_redraw()
+	if _redraw_elapsed>=1.0/30.0 or zoom_goal>0.0:
+		_redraw_elapsed = 0.0
+		queue_redraw()
+
+static var _equipment_cache: Dictionary = {}
 
 static func equipment_art(key: String) -> AtlasTexture:
+	if not _equipment_cache.has(key):
+		_equipment_cache[key] = _make_equipment_art(key)
+	return _equipment_cache[key]
+
+static func _make_equipment_art(key: String) -> AtlasTexture:
 	if key=="suppression":
 		var suppression := AtlasTexture.new()
 		suppression.atlas = SUPPRESSION_ART
@@ -339,6 +353,7 @@ func _draw() -> void:
 		draw_incident_banner(font)
 		return
 	draw_room(n, tile)
+	var frame_heat: float = clampf((model.temperature()-24.0)/16.0,0.0,1.0) if heat_view else 0.0
 	for i in range(n):
 		for j in range(n):
 			var points := tile_points(i,j)
@@ -357,7 +372,7 @@ func _draw() -> void:
 				var border := points[3].lerp(points[0],0.10)
 				draw_line(border,points[0].lerp(points[1],0.90),Color("#cad4cb65"),1.0,false)
 			if heat_view:
-				var heat: float = clampf((model.temperature()-24.0)/16.0,0.0,1.0)
+				var heat: float = frame_heat
 				draw_colored_polygon(points,Color(0.98,0.36,0.20,heat*0.55) if heat>0.0 else Color("#64dcce35"))
 			var outline := points.duplicate()
 			outline.append(points[0])
@@ -383,13 +398,14 @@ func _draw() -> void:
 		draw_string_outline(font,project_cell(hover.x+0.5,hover.y+0.5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,4,Color("#243b50"))
 		draw_string(font,project_cell(hover.x+0.5,hover.y+0.5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
 	var active: Dictionary = model.active_network()
+	var power_available: bool = model.power_factor()>0.0
 	for edge in model.links:
 		var from_cell: Vector2i = model.parse_cell(edge[0])
 		var to_cell: Vector2i = model.parse_cell(edge[1])
 		var start := project_cell(from_cell.x+0.5,from_cell.y+0.5)
 		var finish := project_cell(to_cell.x+0.5,to_cell.y+0.5)
 		var mid := project_cell(to_cell.x+0.5,from_cell.y+0.5)
-		var live: bool = active.has(edge[0]) and active.has(edge[1]) and model.power_factor()>0.0
+		var live: bool = active.has(edge[0]) and active.has(edge[1]) and power_available
 		var cable_color := Color("#efba52") if live else Color("#657789")
 		draw_cable_segment(start,mid,tile,cable_color)
 		draw_cable_segment(mid,finish,tile,cable_color)

@@ -1,6 +1,7 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Lifetime cloud profit $%d · Milestones %d/4": ["누적 클라우드 순익 $%d · 업적 %d/4","累計クラウド純利益 $%d · 実績 %d/4","累计云净利 $%d · 成就 %d/4"],
  "Net cloud profit": ["클라우드 순이익","クラウド純利益","云业务净利"],
  "Service SLA": ["서비스 SLA","サービスSLA","服务SLA"],
  "Market share": ["시장 점유율","市場シェア","市场份额"],

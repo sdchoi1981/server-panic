@@ -362,24 +362,25 @@ func migrate_links() -> void:
 			connect_at(parse_cell(roots[0]),parse_cell(str(id)))
 
 func neighbors(id: String) -> Array[String]:
+	_ensure_network()
 	var result: Array[String] = []
-	for edge in links:
-		if edge[0] == id:
-			result.append(str(edge[1]))
-		elif edge[1] == id:
-			result.append(str(edge[0]))
+	result.assign(_network_adjacency.get(id,[]))
 	return result
 
 func reachable(root: String) -> Dictionary:
+	_ensure_network()
+	return _reachable_cached(root)
+
+func _reachable_cached(root: String) -> Dictionary:
 	# Network gear forwards requests; compute can reach its directly attached data services.
 	var seen: Dictionary = {}
 	seen[root] = true
 	var queue: Array[String] = [root]
 	while not queue.is_empty():
 		var id: String = queue.pop_front()
-		if not layout[id] in TRANSIT_KEYS and layout[id] != "server":
+		if not layout.has(id) or (not layout[id] in TRANSIT_KEYS and layout[id] != "server"):
 			continue
-		for next in neighbors(id):
+		for next in _network_adjacency.get(id,[]):
 			if layout[id] == "server" and not layout[next] in ["database","cache","backup"]:
 				continue
 			if not seen.has(next) and not next in isolated and not next in infected:
@@ -387,13 +388,47 @@ func reachable(root: String) -> Dictionary:
 				queue.append(next)
 	return seen
 
+var _network_input: Array = []
+var _network_active: Dictionary = {}
+var _network_counts: Dictionary = {}
+var _network_adjacency: Dictionary = {}
+var network_rebuilds: int = 0
+
+func _ensure_network() -> void:
+	if _network_input.size()==4 and _network_input[0]==layout and _network_input[1]==links and _network_input[2]==infected and _network_input[3]==isolated:
+		return
+	_network_input = [layout.duplicate(),links.duplicate(true),infected.duplicate(),isolated.duplicate()]
+	_network_adjacency.clear()
+	for edge in links:
+		var a: String = str(edge[0])
+		var b: String = str(edge[1])
+		if not layout.has(a) or not layout.has(b):
+			continue
+		if not _network_adjacency.has(a):
+			_network_adjacency[a] = []
+		if not _network_adjacency.has(b):
+			_network_adjacency[b] = []
+		_network_adjacency[a].append(b)
+		_network_adjacency[b].append(a)
+	_network_active = _calculate_active_network()
+	_network_counts = {}
+	for key in EQUIPMENT:
+		_network_counts[key] = 0
+	for id in _network_active:
+		_network_counts[layout[id]] += 1
+	network_rebuilds += 1
+
 func active_network() -> Dictionary:
+	_ensure_network()
+	return _network_active.duplicate()
+
+func _calculate_active_network() -> Dictionary:
 	# Only components containing an uplink, compute and database serve requests.
 	var active: Dictionary = {}
 	for id in layout:
 		if layout[id] != "network" or str(id) in isolated or str(id) in infected:
 			continue
-		var seen := reachable(str(id))
+		var seen := _reachable_cached(str(id))
 		var has_compute := false
 		var has_db := false
 		for node in seen:
@@ -405,12 +440,8 @@ func active_network() -> Dictionary:
 	return active
 
 func online_counts() -> Dictionary:
-	var counts: Dictionary = {}
-	for key in EQUIPMENT:
-		counts[key] = 0
-	for id in active_network():
-		counts[layout[id]] += 1
-	return counts
+	_ensure_network()
+	return _network_counts.duplicate()
 
 func network_capacity() -> float:
 	var online := online_counts()
@@ -801,7 +832,7 @@ func update_victory() -> void:
 		log_event("Milestone: regional cloud champion!")
 
 func tick() -> void:
-	if scenario_state=="failed":
+	if scenario_state=="failed" or cash<0:
 		return
 	day += 1
 	var scenario: Dictionary = ScenarioCatalog.find(scenario_id)
@@ -855,6 +886,7 @@ func tick() -> void:
 		log_event("Power shortage: capacity reduced.")
 	if thermal_factor() < 0.99:
 		log_event("Overheating: add cooling capacity.")
+	var had_outage: bool = incident_days>0
 	if incident_days > 0:
 		if scenario_event_started and not scenario.is_empty() and incident==str(scenario.get("event","")):
 			if uptime>=(85.0 if incident=="DDoS" else 90.0):
@@ -862,7 +894,7 @@ func tick() -> void:
 		incident_days -= 1
 	response_guard = maxi(0,response_guard-1)
 	var revenue := roundi(income() * uptime / 100.0 * (1.12 if difficulty=="Relaxed" else (0.92 if difficulty=="Expert" else 1.0)))
-	var business: Dictionary = enterprise.tick(self,online)
+	var business: Dictionary = enterprise.tick(self,online,had_outage)
 	revenue += int(business.revenue)
 	var expenses := upkeep() + loss + auto_cost + int(business.cost)
 	daily_profit = revenue - expenses
@@ -882,10 +914,10 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 11, "enterprise":enterprise.snapshot(), "scenario_id":scenario_id, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs}
+	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "enterprise":enterprise.snapshot(), "scenario_id":scenario_id, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
 
 func restore(data: Dictionary) -> bool:
-	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
+	if not data.get("version") in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
 		return false
 	for key in EQUIPMENT:
 		if not data.equipment.has(key) and (not key in Enterprise.DEVICES or int(data.get("version",1))>=11) and (int(data.get("version",1)) >= 4 or key in ["server","database","cache","network","firewall","ddos","backup","security"]):
@@ -909,7 +941,7 @@ func restore(data: Dictionary) -> bool:
 	incident = str(data.get("incident", "None"))
 	incident_days = maxi(0, int(data.get("incident_days", 0)))
 	daily_profit = int(data.get("daily_profit", 0))
-	logs = data.get("logs", []) if data.get("logs", []) is Array else []
+	logs = data.get("logs", []).slice(-12).duplicate() if data.get("logs", []) is Array else []
 	grid_size = clampi(int(data.get("grid_size", 5)), 5, MAX_GRID)
 	var saved_layout = data.get("layout", {})
 	var valid_layout := saved_layout is Dictionary
@@ -1064,6 +1096,10 @@ func restore(data: Dictionary) -> bool:
 	scenario_failure = str(data.get("scenario_failure","")) if scenario_state=="failed" else ""
 	enterprise = Enterprise.new()
 	enterprise.restore(data.get("enterprise",{}))
+	if str(data.get("rng_seed","")).is_valid_int() and str(data.get("rng_state","")).is_valid_int():
+		rng.seed = int(data.rng_seed)
+		rng.state = int(data.rng_state)
+	_network_input.clear()
 	return true
 
 # Scenario presets are only applied to a fresh company, never to loaded saves.

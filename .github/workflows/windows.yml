@@ -43,6 +43,8 @@ jobs:
         run: timeout 90 godot --headless --path . --script res://tests/scenario_playthrough_test.gd
       - name: Enterprise tests
         run: timeout 60 godot --headless --path . --script res://tests/enterprise_test.gd
+      - name: Long-run and performance regression tests
+        run: timeout 120 godot --headless --path . --script res://tests/long_run_test.gd
       - name: Scene smoke test
         shell: bash
         run: |
