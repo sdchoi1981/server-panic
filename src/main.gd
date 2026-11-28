@@ -10,12 +10,12 @@ const SaveService = preload("res://src/save_service.gd")
 const AUTO_PATH = "user://autosave.json"
 const SETTINGS_PATH = "user://settings.cfg"
 const SAVE_PATH = "user://server_panic_v1.json"
-const INK = Color("#293b56")
-const MUTED = Color("#58788e")
-const GREEN = Color("#168362")
-const RED = Color("#c13e52")
+const INK = Color("#e2f0f4")
+const MUTED = Color("#abc0cc")
+const GREEN = Color("#73dfb0")
+const RED = Color("#ff9294")
 const AMBER = Color("#e6aa38")
-const BLUE = Color("#476b9b")
+const BLUE = Color("#8edbd6")
 var sim = Simulation.new()
 var running := false
 var speed := 1.0
@@ -52,6 +52,16 @@ var zone_buttons: Dictionary = {}
 var tutorial_banner: Label
 var font_regular: Font
 var game_theme: Theme
+var save_slot: int = 0
+var new_difficulty: String = "Standard"
+var fullscreen: bool = false
+var window_choice: int = 0
+var journal_toggle: Button
+var journal_open: bool = false
+var victory_label: Label
+var settings_layer: Control
+var music_volume: float = 0.65
+var effects_volume: float = 0.8
 var staff_panel: VBoxContainer
 var staff_list: VBoxContainer
 var staff_summary: Label
@@ -85,7 +95,7 @@ func _ready() -> void:
 	audio = CozyAudio.new()
 	add_child(audio)
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("#28394e")
+	backdrop.color = Color("#14232f")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
@@ -100,7 +110,7 @@ func _ready() -> void:
 	margin.add_child(root)
 	var header_panel := panel_box(root)
 	var header_style := (header_panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	header_style.bg_color = Color("#eaf1f6")
+	header_style.bg_color = Color("#263f50")
 	(header_panel.get_parent() as PanelContainer).add_theme_stylebox_override("panel",header_style)
 	var header := HBoxContainer.new()
 	header_panel.add_child(header)
@@ -108,17 +118,17 @@ func _ready() -> void:
 	mascot.texture = MASCOT
 	mascot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mascot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mascot.custom_minimum_size = Vector2(64, 48)
+	mascot.custom_minimum_size = Vector2(52, 40)
 	header.add_child(mascot)
 	var brand_box := VBoxContainer.new()
 	brand_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brand_box.add_theme_constant_override("separation", 0)
 	header.add_child(brand_box)
-	var brand := label("DATA CENTER TYCOON", 26, BLUE)
-	brand.add_theme_color_override("font_outline_color", Color.WHITE)
-	brand.add_theme_constant_override("outline_size", 5)
+	var brand := label("DATA CENTER TYCOON", 23, BLUE)
+	brand.add_theme_color_override("font_outline_color", Color("#14232f"))
+	brand.add_theme_constant_override("outline_size", 2)
 	brand_box.add_child(brand)
-	brand_box.add_child(label("BUILD  •  MANAGE  •  GROW", 12, MUTED))
+	
 	pause_button = action("START", toggle_running)
 	header.add_child(pause_button)
 	header.add_child(action("NEXT DAY", advance))
@@ -126,9 +136,10 @@ func _ready() -> void:
 	header.add_child(speed_button)
 	header.add_child(action("SAVE", save_game))
 	header.add_child(action("LOAD", load_game))
+	header.add_child(action("Settings", show_settings))
 	header.add_child(action("MENU", show_title))
 	var metrics := HBoxContainer.new()
-	metrics.add_theme_constant_override("separation", 10)
+	metrics.add_theme_constant_override("separation", 6)
 	root.add_child(metrics)
 	for key in ["DAY", "CASH", "DAILY PROFIT", "TRAFFIC", "AVAILABILITY", "REPUTATION"]:
 		var panel := panel_box(metrics)
@@ -136,9 +147,9 @@ func _ready() -> void:
 		panel.add_child(metric_title)
 		var accent := ColorRect.new()
 		accent.color = Color("#91c8bb") if key in ["CASH","DAILY PROFIT"] else Color("#9aafd9")
-		accent.custom_minimum_size.y = 3
+		accent.custom_minimum_size.y = 2
 		panel.add_child(accent)
-		var value := label("--", 25, INK)
+		var value := label("--", 23, INK)
 		panel.add_child(value)
 		stats[key] = value
 	var body := HBoxContainer.new()
@@ -165,7 +176,8 @@ func _ready() -> void:
 	map_view.changed.connect(refresh)
 	map_view.built.connect(func(): audio.play_effect("build"))
 	map_view.model = sim
-	map_view.custom_minimum_size = Vector2(600, 210)
+	map_view.locale = locale
+	map_view.custom_minimum_size = Vector2(600, 270)
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle.add_child(map_view)
 	build_hint = label("", 13, MUTED)
@@ -187,11 +199,11 @@ func _ready() -> void:
 	middle.add_child(utility_status)
 	var side_scroll := ScrollContainer.new()
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side_scroll.custom_minimum_size.x = 340
+	side_scroll.custom_minimum_size.x = 318
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(side_scroll)
 	var right := panel_box(side_scroll)
-	right.custom_minimum_size.x = 305
+	right.custom_minimum_size.x = 280
 	var side_tabs := HBoxContainer.new()
 	right.add_child(side_tabs)
 	var second_tabs := HBoxContainer.new()
@@ -200,7 +212,7 @@ func _ready() -> void:
 		var key: String = tab
 		var button := action(key,func(): open_sidebar(key))
 		button.add_theme_font_size_override("font_size",14)
-		button.custom_minimum_size.x = 58
+		button.custom_minimum_size.x = 54
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		(second_tabs if key in ["Goals","Rooms"] else side_tabs).add_child(button)
 		sidebar_tabs[key] = button
@@ -249,13 +261,13 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(105, 88)
+		btn.custom_minimum_size = Vector2(105, 84)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 64)
+		btn.add_theme_constant_override("icon_max_width", 70)
 		btn.add_theme_font_size_override("font_size", 13)
 		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
 		shop.add_child(btn)
@@ -263,16 +275,20 @@ func _ready() -> void:
 		btn.visible = k in SHOP_GROUPS[shop_category]
 	var bottom := panel_box(root)
 	log_panel = bottom.get_parent() as Control
-	bottom.add_child(label("Company journal", 16, BLUE))
+	journal_toggle = action("",func(): journal_open = not journal_open; update_journal())
+	bottom.add_child(journal_toggle)
 	log_view = RichTextLabel.new()
-	log_view.custom_minimum_size.y = 39
+	log_view.custom_minimum_size.y = 60
 	log_view.fit_content = false
 	log_view.add_theme_color_override("default_color", INK)
 	log_view.scroll_following = true
 	bottom.add_child(log_view)
+	update_journal()
+	apply_audio()
+	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale"):
+	if args.has("--capture-preview") or args.has("--capture-showcase") or args.has("--capture-title") or args.has("--capture-ransomware") or args.has("--capture-team") or args.has("--capture-lab") or args.has("--capture-campus") or args.has("--capture-goals") or args.has("--capture-locale") or args.has("--capture-settings"):
 		capture_preview.call_deferred()
 	elif DisplayServer.get_name() != "headless":
 		show_title()
@@ -290,17 +306,17 @@ func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#fbfaf5")
-	style.border_color = Color("#a8bbc9")
+	style.bg_color = Color("#213747")
+	style.border_color = Color("#456477")
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(12)
-	style.shadow_color = Color("#18273745")
+	style.set_corner_radius_all(9)
+	style.shadow_color = Color("#0a162580")
 	style.shadow_size = 7
 	style.shadow_offset = Vector2(0, 3)
 	style.content_margin_left = 14
 	style.content_margin_right = 14
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
+	style.content_margin_top = 5
+	style.content_margin_bottom = 5
 	panel.add_theme_stylebox_override("panel", style)
 	parent.add_child(panel)
 	var content := VBoxContainer.new()
@@ -316,20 +332,21 @@ func action(value: String, callback: Callable) -> Button:
 	btn.custom_minimum_size = Vector2(64, 34)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#d4e9ee") if state == "hover" else Color("#e5edf2")
+		style.bg_color = Color("#416578") if state == "hover" else Color("#2b485a")
 		if state == "pressed":
-			style.bg_color = Color("#c6d8f5")
+			style.bg_color = Color("#397f83")
 		if state == "disabled":
-			style.bg_color = Color("#e5ebef")
-		style.border_color = Color("#c5d4e9")
+			style.bg_color = Color("#263744")
+		style.border_color = Color("#53768a")
 		style.set_border_width_all(1)
-		style.set_corner_radius_all(8)
+		style.border_width_bottom = 3
+		style.set_corner_radius_all(7)
 		style.content_margin_left = 9
 		style.content_margin_right = 9
 		btn.add_theme_stylebox_override(state, style)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		btn.add_theme_color_override(state, INK)
-	btn.add_theme_color_override("font_disabled_color", Color("#7b8b98"))
+	btn.add_theme_color_override("font_disabled_color", Color("#8295a1"))
 	btn.pressed.connect(func(): audio.play_effect("click"))
 	btn.pressed.connect(callback)
 	return btn
@@ -348,7 +365,7 @@ func advance() -> void:
 	sim.tick()
 	sim.update_tutorial()
 	if autosave and sim.day%3==0:
-		if not SaveService.write_save(AUTO_PATH,sim.snapshot()):
+		if not SaveService.write_save(slot_path(true),sim.snapshot()):
 			sim.log_event("Autosave failed.")
 	map_view.show_profit(sim.daily_profit)
 	if sim.incident != "None" and previous_incident != sim.incident:
@@ -394,11 +411,11 @@ func contract_action(index: int) -> void:
 	refresh()
 
 func save_game() -> void:
-	sim.log_event("Game saved." if SaveService.write_save(SAVE_PATH,sim.snapshot()) else "Save failed.")
+	sim.log_event("Game saved." if SaveService.write_save(slot_path(false),sim.snapshot()) else "Save failed.")
 	refresh()
 
 func load_game() -> void:
-	load_from(SAVE_PATH)
+	load_from(slot_path(false))
 
 func load_from(path: String) -> void:
 	for data in SaveService.candidates(path):
@@ -418,6 +435,7 @@ func load_from(path: String) -> void:
 
 func new_game() -> void:
 	sim = Simulation.new()
+	sim.configure_difficulty(new_difficulty)
 	map_view.model = sim
 	map_view.floating_effects.clear()
 	map_view.cancel_selection()
@@ -466,7 +484,10 @@ func refresh() -> void:
 	if sim.cash < 0:
 		status.text = t("INSOLVENT  /  Start a new company or load a save.")
 	status.add_theme_color_override("font_color", RED if sim.incident != "None" or sim.cash < 0 else INK)
-	log_view.text = "\n".join(PackedStringArray(sim.logs))
+	var translated_logs: PackedStringArray = []
+	for line in sim.logs:
+		translated_logs.append(L10N.log_line(str(line),locale))
+	log_view.text = "\n".join(translated_logs)
 	build_hint.text = t(map_view.message)
 	if not map_view.selected.is_empty() and map_view.message.begins_with("Place "):
 		build_hint.text = t("Place %s on a free tile.") % t(str(Simulation.EQUIPMENT[map_view.selected].name))
@@ -484,6 +505,7 @@ func capture_preview() -> void:
 	var campus_capture := OS.get_cmdline_user_args().has("--capture-campus")
 	var goals_capture := OS.get_cmdline_user_args().has("--capture-goals")
 	var locale_capture := OS.get_cmdline_user_args().has("--capture-locale")
+	var settings_capture := OS.get_cmdline_user_args().has("--capture-settings")
 	sim.rng.seed = 42
 	if showcase:
 		sim.buy_at("server", Vector2i(1,2))
@@ -526,6 +548,8 @@ func capture_preview() -> void:
 	if locale_capture:
 		open_sidebar("Goals")
 		refresh()
+	if settings_capture:
+		show_settings()
 	await get_tree().create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
 	if not title_capture and not hud_fits():
@@ -547,6 +571,8 @@ func capture_preview() -> void:
 		filename = "DataCenterTycoon-Goals.png"
 	elif locale_capture:
 		filename = "DataCenterTycoon-" + locale + ".png"
+	elif settings_capture:
+		filename = "DataCenterTycoon-Settings.png"
 	var result := preview.save_png("res://build/" + filename)
 	get_tree().quit(0 if result == OK else 1)
 
@@ -564,7 +590,7 @@ func show_title() -> void:
 	add_child(title_layer)
 	title_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
-	shade.color = Color("#e0efea")
+	shade.color = Color("#142b3a")
 	title_layer.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var title_margin := MarginContainer.new()
@@ -606,12 +632,12 @@ func show_title() -> void:
 	split.add_child(center)
 	var menu := panel_box(center)
 	menu.custom_minimum_size = Vector2(470, 0)
-	menu.add_theme_constant_override("separation", 7)
+	menu.add_theme_constant_override("separation", 5)
 	var art := TextureRect.new()
 	art.texture = CAMPUS_BRAND
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size = Vector2(320, 138)
+	art.custom_minimum_size = Vector2(320, 104)
 	menu.add_child(art)
 	var heading := label("DATA CENTER TYCOON", 36, BLUE)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -621,31 +647,47 @@ func show_title() -> void:
 	menu.add_child(sub)
 	menu.add_child(action("Continue current company", close_title))
 	menu.add_child(action("New company", func(): new_game(); close_title()))
+	var difficulty_picker := OptionButton.new()
+	for mode in Simulation.DIFFICULTIES:
+		difficulty_picker.add_item(t(mode))
+	difficulty_picker.select(Simulation.DIFFICULTIES.find(new_difficulty))
+	difficulty_picker.item_selected.connect(func(index: int): new_difficulty = Simulation.DIFFICULTIES[index]; write_settings())
+	style_option(difficulty_picker)
+	menu.add_child(difficulty_picker)
 	var load_btn := action("Load saved company", func(): load_game(); close_title())
-	load_btn.disabled = not SaveService.has_save(SAVE_PATH)
+	load_btn.disabled = not SaveService.has_save(slot_path(false))
 	menu.add_child(load_btn)
-	var auto_load := action("Load autosave",func(): load_from(AUTO_PATH); close_title())
-	auto_load.disabled = not SaveService.has_save(AUTO_PATH)
+	var auto_load := action("Load autosave",func(): load_from(slot_path(true)); close_title())
+	auto_load.disabled = not SaveService.has_save(slot_path(true))
 	menu.add_child(auto_load)
+	var slots := OptionButton.new()
+	for index in range(3):
+		slots.add_item(t("Save slot %d") % (index+1))
+	slots.select(save_slot)
+	slots.item_selected.connect(func(index: int): save_slot = index; write_settings(); load_btn.disabled = not SaveService.has_save(slot_path(false)); auto_load.disabled = not SaveService.has_save(slot_path(true)))
+	style_option(slots)
+	menu.add_child(slots)
 	var languages := OptionButton.new()
 	for name_text in ["English","한국어","日本語","简体中文"]:
 		languages.add_item(name_text)
 	languages.select(L10N.LANGS.find(locale))
 	languages.item_selected.connect(func(index: int): change_locale(L10N.LANGS[index]))
+	style_option(languages)
 	menu.add_child(languages)
 	auto_setting = action("",func(): autosave = not autosave; write_settings(); refresh_audio_buttons())
 	menu.add_child(auto_setting)
 	var toggles := HBoxContainer.new()
 	menu.add_child(toggles)
-	music_button = action("", func(): audio.toggle_music(); refresh_audio_buttons())
+	music_button = action("", func(): audio.toggle_music(); write_settings(); refresh_audio_buttons())
 	music_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toggles.add_child(music_button)
-	effects_button = action("", func(): audio.toggle_effects(); refresh_audio_buttons())
+	effects_button = action("", func(): audio.toggle_effects(); write_settings(); refresh_audio_buttons())
 	effects_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toggles.add_child(effects_button)
 	refresh_audio_buttons()
+	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v0.9  /  Growth & Release", 12, MUTED)
+	var version := label("v1.0 RC  /  Cloud Empire", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -822,6 +864,14 @@ func read_settings() -> void:
 	if config.load(SETTINGS_PATH)==OK:
 		locale = str(config.get_value("game","locale","en"))
 		autosave = bool(config.get_value("game","autosave",true))
+		save_slot = clampi(int(config.get_value("game","slot",0)),0,2)
+		new_difficulty = str(config.get_value("game","difficulty","Standard"))
+		fullscreen = bool(config.get_value("game","fullscreen",false))
+		window_choice = clampi(int(config.get_value("game","window",0)),0,2)
+		music_volume = clampf(float(config.get_value("game","music_volume",0.65)),0.0,1.0)
+		effects_volume = clampf(float(config.get_value("game","effects_volume",0.8)),0.0,1.0)
+	if not new_difficulty in Simulation.DIFFICULTIES:
+		new_difficulty = "Standard"
 	if not locale in L10N.LANGS:
 		locale = "en"
 	for argument in OS.get_cmdline_user_args():
@@ -832,6 +882,12 @@ func write_settings() -> void:
 	var config := ConfigFile.new()
 	config.set_value("game","locale",locale)
 	config.set_value("game","autosave",autosave)
+	config.set_value("game","slot",save_slot)
+	config.set_value("game","difficulty",new_difficulty)
+	config.set_value("game","fullscreen",fullscreen)
+	config.set_value("game","window",window_choice)
+	config.set_value("game","music_volume",music_volume)
+	config.set_value("game","effects_volume",effects_volume)
 	if config.save(SETTINGS_PATH)!=OK:
 		push_warning("Settings save failed.")
 
@@ -847,6 +903,7 @@ func change_locale(value: String) -> void:
 	if not value in L10N.LANGS:
 		return
 	locale = value
+	map_view.locale = locale
 	apply_font()
 	write_settings()
 	retranslate(self)
@@ -875,6 +932,10 @@ func setup_goals(parent: VBoxContainer) -> void:
 			sim.tutorial_skipped = true
 		refresh())
 	goals_panel.add_child(tutorial_button)
+	goals_panel.add_child(label("Cloud champion",20,BLUE))
+	victory_label = label("",13,INK)
+	victory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goals_panel.add_child(victory_label)
 	goals_panel.add_child(label("Growth missions",20,BLUE))
 	for i in range(Simulation.MISSIONS.size()):
 		var index: int = i
@@ -921,6 +982,7 @@ func populate_campus(model: Simulation) -> void:
 func refresh_goals() -> void:
 	if not is_instance_valid(tutorial_label):
 		return
+	victory_label.text = t("Champion achieved!") if sim.victory else t("9x9 facility · 4 clients · 3200 RPS · 80 reputation · 5 profitable days at 99% uptime") + "\n" + t("Stable days: %d/5") % mini(sim.stable_days,5)
 	var done: bool = sim.tutorial_step>=Simulation.TUTORIAL.size()
 	var message: String = t("Tutorial complete!") if done else "%d/%d · %s" % [sim.tutorial_step+1,Simulation.TUTORIAL.size(),t(Simulation.TUTORIAL[sim.tutorial_step])]
 	tutorial_label.text = message
@@ -965,3 +1027,93 @@ func refresh_rooms() -> void:
 		button.text = t(zone) + ("  %d" % count if zone!="Server" else "")
 		button.modulate = Color("#b7dcef") if map_view.zone_mode==zone else Color.WHITE
 	room_status.text = "%s +%d | %s +%d | %s +%d" % [t("Operations"),sim.zone_bonus("Operations"),t("Security"),sim.zone_bonus("Security"),t("Research"),sim.zone_bonus("Research")]
+
+func slot_path(auto: bool) -> String:
+	if save_slot==0:
+		return AUTO_PATH if auto else SAVE_PATH
+	return "user://slot_%d_%s.json" % [save_slot+1,"auto" if auto else "manual"]
+
+func update_journal() -> void:
+	log_view.visible = journal_open
+	journal_toggle.text = t("Company journal") + ("  −" if journal_open else "  +")
+
+func style_option(option: OptionButton) -> void:
+	for state in ["normal","hover","pressed","disabled"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#345466") if state=="hover" else Color("#2b485a")
+		style.border_color = Color("#53768a")
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(7)
+		style.content_margin_left = 10
+		style.content_margin_right = 10
+		option.add_theme_stylebox_override(state,style)
+	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		option.add_theme_color_override(state,INK)
+
+func apply_window() -> void:
+	if DisplayServer.get_name()=="headless":
+		return
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture-"):
+			return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+	if not fullscreen:
+		var sizes := [Vector2i(1280,800),Vector2i(1440,900),Vector2i(1920,1200)]
+		var screen_size := DisplayServer.screen_get_usable_rect().size
+		var desired: Vector2i = sizes[window_choice]
+		var scale_factor := minf(1.0,minf(float(screen_size.x)/desired.x,float(screen_size.y)/desired.y))
+		DisplayServer.window_set_size(Vector2i(Vector2(desired)*scale_factor))
+
+func apply_audio() -> void:
+	audio.music.volume_db = linear_to_db(maxf(0.001,music_volume))-18.0
+	audio.effects.volume_db = linear_to_db(maxf(0.001,effects_volume))-10.0
+
+func show_settings() -> void:
+	if is_instance_valid(settings_layer):
+		return
+	running = false
+	refresh()
+	settings_layer = Control.new()
+	add_child(settings_layer)
+	settings_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color("#0b1724dd")
+	settings_layer.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	settings_layer.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var menu := panel_box(center)
+	menu.custom_minimum_size.x = 460
+	menu.add_theme_constant_override("separation",12)
+	menu.add_child(label("Settings",28,BLUE))
+	var screen := CheckButton.new()
+	screen.text = t("Fullscreen")
+	screen.button_pressed = fullscreen
+	screen.toggled.connect(func(value: bool): fullscreen = value; apply_window(); write_settings())
+	menu.add_child(screen)
+	var resolution := OptionButton.new()
+	for value in ["1280 × 800","1440 × 900","1920 × 1200"]:
+		resolution.add_item(value)
+	resolution.select(window_choice)
+	resolution.item_selected.connect(func(index: int): window_choice = index; apply_window(); write_settings())
+	style_option(resolution)
+	menu.add_child(label("Window size",15,MUTED))
+	menu.add_child(resolution)
+	for key in ["Music volume","Effects volume"]:
+		var music: bool = key=="Music volume"
+		menu.add_child(label(key,15,MUTED))
+		var slider := HSlider.new()
+		slider.min_value = 0.0
+		slider.max_value = 1.0
+		slider.step = 0.05
+		slider.value = music_volume if music else effects_volume
+		slider.value_changed.connect(func(value: float):
+			if music:
+				music_volume = value
+			else:
+				effects_volume = value
+			apply_audio()
+			write_settings())
+		menu.add_child(slider)
+	menu.add_child(action("Close",func(): settings_layer.hide(); settings_layer.queue_free(); settings_layer = null))
