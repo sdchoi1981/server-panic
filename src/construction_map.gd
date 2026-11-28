@@ -485,7 +485,7 @@ func _draw() -> void:
 		var illustrated: bool = (Rc11Art.EQUIPMENT.has(selected) and Rc11Art.texture()!=null) or selected in Rc12Art.EQUIPMENT or selected in ENTERPRISE_KEYS
 		var ghost_size := tile.x*(1.76 if illustrated else 2.05)
 		var ghost := equipment_art(selected)
-		var allowed: bool = model.can_buy(selected) and model.room_index(hover)<0
+		var allowed: bool = model.can_buy(selected) and model.equipment_allowed(hover)
 		var preview_color := Color("#75e8c6") if allowed else Color("#ff8c83")
 		draw_texture_rect(ghost,Rect2(p-Vector2(ghost_size*0.5,ghost_size*(0.95 if illustrated else 0.91)),Vector2.ONE*ghost_size),false,Color(1.0,1.0,1.0,0.58) if allowed else Color(1.0,0.48,0.48,0.50))
 		var price_text := "$%d" % int(model.EQUIPMENT[selected].cost)
@@ -546,17 +546,7 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: 
 		draw_detail_art(p+Vector2(tile.x*0.29,tile.y*0.25),tile.x*0.44,5)
 	elif not new_art and key=="cooler":
 		draw_detail_art(p+Vector2(-tile.x*0.28,tile.y*0.18),tile.x*0.38,2)
-	if new_art:
-		if key in ["gpu","storage","server","database","liquid"] and tile.x>=20.0:
-			for led_index in range(3):
-				var flicker: float = 0.3+0.7*absf(sin(phase*(2.0+led_index)+index))
-				var lamp := p+Vector2((0.10 if orientation==0 else -0.10)*tile.x,-tile.x*(0.60+led_index*0.13))
-				draw_circle(lamp,maxf(1.0,tile.x*0.028),Color(0.42,0.96,0.83,flicker))
-		var led := p+Vector2((0.30 if orientation==0 else -0.30)*tile.x,-tile.x*0.52)
-		var tint := Color("#78f3ce") if model.uptime>=85.0 else Color("#ff887d")
-		draw_circle(led,maxf(1.0,tile.x*0.035),tint)
-		if is_night():
-			glow_at(led,tile.x*0.40,Color(tint.r,tint.g,tint.b,0.35))
+
 	var alert: bool = (model.incident == "DDoS" and key == "network") or (model.incident in ["Ransomware","Data breach"] and key == "database") or (model.uptime < 85.0 and key == "server")
 	if (model.power_factor()<0.99 or model.thermal_factor()<0.99) and key in ["server","database"]:
 		alert = true
