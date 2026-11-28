@@ -555,12 +555,15 @@ func refresh() -> void:
 	apply_audio()
 	if is_instance_valid(focus_button):
 		focus_button.tooltip_text = t("Exit focus" if campus_focus_active else "Focus")
+		focus_button.modulate = Color("#a8efca") if campus_focus_active else Color.WHITE
 	if is_instance_valid(shop_toggle):
 		shop_toggle.text = t("Hide equipment" if shop_row.visible else "Show equipment")
 	refresh_inspector()
 	if is_instance_valid(exterior_button):
 		exterior_button.tooltip_text = t("Interior" if map_view.exterior else "Exterior")
 		light_button.tooltip_text = t(["Auto light","Daylight","Night"][map_view.lighting_mode])
+		light_button.modulate = Color("#f5d6a0") if map_view.lighting_mode==2 else Color.WHITE
+		exterior_button.modulate = Color("#a8efca") if map_view.exterior else Color.WHITE
 	refresh_mode_buttons()
 	sim.update_tutorial()
 	refresh_goals()
@@ -585,8 +588,8 @@ func refresh() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var btn: Button = buy_buttons[key]
 		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer","router":"Router","switch":"Switch","balancer":"Balancer","ups":"UPS","generator":"Generator","cooler":"Cooler","ids":"IDS","ips":"IPS","siem":"SIEM"}
-		btn.text = "×%d\n$%d" % [sim.equipment[key], item.cost]
-		btn.tooltip_text = "%s  |  $%d  |  %d W" % [t(short_names[key]),item.cost,Simulation.WATTS[key]]
+		btn.text = "%s ×%d\n$%d" % [t(short_names[key]),sim.equipment[key],item.cost]
+		btn.tooltip_text = "%s  |  $%d  |  %d W  |  $%d/day" % [t(short_names[key]),item.cost,Simulation.WATTS[key],item.upkeep]
 		btn.disabled = not sim.can_buy(key) or not sim.valid_cell(sim.first_free())
 		btn.modulate = Color("#a5f5cc") if map_view.selected == key else Color.WHITE
 	for i in contract_buttons:
