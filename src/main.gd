@@ -2398,7 +2398,7 @@ func capture_checkpoint(stage: String, panel: String, outside: bool = false) -> 
 	var filename: String = "%s-%s-D%03d.png" % [playthrough_id,stage,sim.day]
 	if img==null or img.is_empty() or img.save_png("res://build/playthrough/"+filename)!=OK:
 		return false
-	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside})
+	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal})
 	print("PLAYTHROUGH %s %s day=%d state=%s cash=%d" % [playthrough_id,stage,sim.day,sim.scenario_state,sim.cash])
 	return true
 
@@ -2519,6 +2519,24 @@ func capture_playthrough() -> void:
 	for i in range(3):
 		sim.tick()
 	if not await capture_checkpoint("02-built","Overview"):
+		get_tree().quit(1)
+		return
+	# Actual premium bid lifecycle, independent of the earlier growth route.
+	playthrough_id="premium-bid"
+	if not reset_playthrough("endless","Relaxed"):
+		get_tree().quit(1)
+		return
+	while sim.day<5:
+		sim.tick()
+	if not await capture_checkpoint("01-offer","Clients") or not sim.business_depth.accept(sim):
+		get_tree().quit(1)
+		return
+	if not await capture_checkpoint("02-active","Clients"):
+		get_tree().quit(1)
+		return
+	while sim.business_depth.active>=0 and sim.cash>=0:
+		sim.tick()
+	if not await capture_checkpoint("03-result","Clients"):
 		get_tree().quit(1)
 		return
 	var manifest := FileAccess.open("res://build/playthrough/manifest.json",FileAccess.WRITE)
