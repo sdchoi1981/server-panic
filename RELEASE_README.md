@@ -1,4 +1,4 @@
-# Data Center Tycoon — 1.0 RC5 / Pixel Edition
+# Data Center Tycoon — 1.0 RC6 / Premium Pixel Edition
 
 Windows x64 release candidate, built using Godot 4.3. Extract the entire ZIP before launching DataCenterTycoon.exe. Verify SHA256SUMS.txt if desired. No installer required.
 
@@ -23,3 +23,6 @@ Executable, screenshots, asset notices, README and executable SHA-256 checksum. 
 
 ## Pixel Edition art
 Regenerate original art using `node tools/generate_pixel_assets.js` from the repository root. The concept images are not playable screenshots; the actual game is rendered from separate assets and simulation state. No gameplay model or save schema changes. The 20 actual capture scenarios include expanded campus and night exterior views. CI and manual playtest are release gates.
+
+## Premium Pixel Edition
+The Focus button hides the management sidebar and collapses the equipment shop; Exit focus restores the previous shop visibility. Selecting an installed device returns to management view for its details. The title shows a live rendered campus, not a static concept image. Regenerate RC6 art with `node tools/generate_premium_assets.js` from repository root. Existing simulation, navigation, sound, localization and v9 saved company format are retained. CI includes 21 actual captures, including the new night focus view. Visual comparison to the concept and manual Windows playtest are still required.
