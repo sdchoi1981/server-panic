@@ -41,3 +41,9 @@ The isolated RC7 diorama remains. A narrower icon-first construction rail, compa
 - Operations overview: capacity, power, cooling, availability, finance, payroll, contracts, research, incident and profit history. Existing detailed tabs remain accessible.
 - Default camera fit reserves more vertical space for the taller architecture. Zoom can still intentionally crop for close inspection; reset fits the facility.
 - CI requires 28 real captures including Architecture, ArchitectureExterior and Overview. New framing and overlay nonmutation tests supplement previous tests. Visual inspection and manual Windows testing are pending.
+
+## RC10 Visual Master Edition
+- Original double-resolution equipment (17 types), furniture (6 types), and 144 directional worker animation frames (3 roles × 4 variants × 6 frames × 2 directions); generated SVG pixel-style atlases, rasterized by Godot at import. Old atlases are retained.
+- New structural roof sections and facade piers, continuous live SOC wall display, zone-specific floor tint and light, stronger contact/directional shadows, deduplicated ceiling tray segments and supports. Existing simulation remains authoritative; decorations do not affect pathfinding or cost.
+- Night title presentation, framed HUD metrics, grouped live overview, larger camera framing. Existing saves, menu actions and localization retained.
+- CI captures 32 PNG scenarios, including MasterDay, MasterNight, MasterClean (trays hidden), MasterDetail (zoom). Atlas, camera, simulation, navigation, save and overhead-mode checks remain required. Actual visual review and manual Windows playtest pending.
