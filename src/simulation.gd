@@ -378,7 +378,7 @@ func _reachable_cached(root: String) -> Dictionary:
 	var queue: Array[String] = [root]
 	while not queue.is_empty():
 		var id: String = queue.pop_front()
-		if not layout[id] in TRANSIT_KEYS and layout[id] != "server":
+		if not layout.has(id) or (not layout[id] in TRANSIT_KEYS and layout[id] != "server"):
 			continue
 		for next in _network_adjacency.get(id,[]):
 			if layout[id] == "server" and not layout[next] in ["database","cache","backup"]:

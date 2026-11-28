@@ -6,7 +6,7 @@ static func write_save(path: String, snapshot: Dictionary) -> bool:
 	var file := FileAccess.open(temp,FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(snapshot))
+	file.store_string(JSON.stringify(snapshot,"",false,true))
 	file.flush()
 	var err := file.get_error()
 	file.close()
