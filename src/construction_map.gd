@@ -85,6 +85,9 @@ var graphics_quality: int = 1
 var redraw_count: int = 0
 var shadow_unit: PackedVector2Array = PackedVector2Array()
 var visual_active: Dictionary = {}
+var _drawing_projection: bool=false
+var _frame_tile: Vector2=Vector2.ZERO
+var _frame_origin: Vector2=Vector2.ZERO
 var visual_power: float = 1.0
 var visual_thermal: float = 1.0
 var visual_utilization: float = 0.0
@@ -265,6 +268,8 @@ func origin() -> Vector2:
 	return (Vector2(size.x * (0.665 if cinematic else 0.5), (size.y - float(model.grid_size) * tile.y * 2.0) * 0.5 + tile.x * 0.39) + pan).round()
 
 func project_cell(x: float, y: float) -> Vector2:
+	if _drawing_projection:
+		return _frame_origin+Vector2((x-y)*_frame_tile.x,(x+y)*_frame_tile.y)
 	var tile := tile_size()
 	return origin() + Vector2((x - y) * tile.x, (x + y) * tile.y)
 
@@ -358,6 +363,16 @@ func tile_points(x: int, y: int) -> PackedVector2Array:
 	return PackedVector2Array([project_cell(x,y), project_cell(x+1,y), project_cell(x+1,y+1), project_cell(x,y+1)])
 
 func _draw() -> void:
+	if model==null:
+		draw_stage()
+		return
+	_frame_tile=tile_size()
+	_frame_origin=origin()
+	_drawing_projection=true
+	_draw_scene()
+	_drawing_projection=false
+
+func _draw_scene() -> void:
 	redraw_count+=1
 	draw_stage()
 	if model == null:
@@ -395,9 +410,9 @@ func _draw() -> void:
 			draw_floor_detail(Vector2i(i,j),tile,zone)
 			if tile.x>=26.0 and zone=="Server" and not model.layout.has(model.cell_id(Vector2i(i,j))) and (i+j)%4==0:
 				draw_service_grate(Vector2i(i,j),tile)
-			if not heat_view:
+			if not heat_view and (graphics_quality>0 or zone!="Server"):
 				draw_floor_light(Vector2i(i,j),tile,zone)
-			if zone=="Server":
+			if zone=="Server" and graphics_quality>0:
 				draw_aisle_markings(Vector2i(i,j),tile,font)
 			if zone=="Server" and model.layout.has(model.cell_id(Vector2i(i,j))):
 				var border := points[3].lerp(points[0],0.10)
@@ -452,7 +467,7 @@ func _draw() -> void:
 		var cable_color := Color("#efba52") if live else Color("#657789")
 		draw_cable_segment(start,mid,tile,cable_color)
 		draw_cable_segment(mid,finish,tile,cable_color)
-		if live:
+		if live and graphics_quality>0:
 			var t := fposmod(phase*lerpf(0.35,2.0,clampf(visual_utilization,0.0,1.0))+float(from_cell.x)*0.1,1.0)
 			var packet := start.lerp(mid,t*2.0) if t<0.5 else mid.lerp(finish,(t-0.5)*2.0)
 			draw_rect(Rect2(packet.round()-Vector2(2,2),Vector2(4,4)),Color("#ef687e") if model.incident=="DDoS" else Color("#78f5c3"))
@@ -748,7 +763,7 @@ func draw_soft_shadow(p: Vector2, rx: float, ry: float) -> void:
 		for i in range(32):
 			var angle := TAU*float(i)/32.0
 			shadow_unit.append(Vector2(cos(angle),sin(angle)))
-	var layers: int = 1 if graphics_quality==0 else (3 if graphics_quality==1 else 4)
+	var layers: int = 1 if graphics_quality==0 else (2 if graphics_quality==1 else 4)
 	for layer in range(layers,0,-1):
 		var points := PackedVector2Array()
 		var spread := 1.0+float(layer)*0.12
@@ -760,6 +775,8 @@ func draw_stage() -> void:
 	var night := model!=null and is_night()
 	draw_texture_rect_region(STAGE_ART,Rect2(Vector2.ZERO,size),Rect2(0,512 if night else 0,1024,512))
 	# A restrained presentation grid, not an outdoor environment.
+	if graphics_quality==0:
+		return
 	var spacing := 48.0
 	var grid_color := Color("#b3d9d504") if not night else Color("#8eafce03")
 	for i in range(-ceili(size.y/spacing)-1,ceili(size.x/spacing)+2):
@@ -872,6 +889,8 @@ func draw_lighting(n: int,tile: Vector2) -> void:
 	if not is_night():
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#0b1c3325"))
+	if graphics_quality==0:
+		return
 	for i in range(n):
 		var p := project_cell(i+0.5,0)-Vector2(0,tile.x*0.73)
 		glow_at(p,tile.x*1.6,Color(0.65,0.90,1.0,0.52))
