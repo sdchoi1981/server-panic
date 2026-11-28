@@ -1,5 +1,6 @@
 extends Control
 
+const TOOLBAR_ART = preload("res://assets/art/rc2_toolbar.svg")
 const HistoryChart = preload("res://src/history_chart.gd")
 const Simulation = preload("res://src/simulation.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
@@ -178,13 +179,13 @@ func _ready() -> void:
 	var room_title := label("Facility", 19, BLUE)
 	room_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tools.add_child(room_title)
-	tools.add_child(action("MOVE", func(): map_view.select_move()))
-	tools.add_child(action("CABLE", func(): map_view.select_wire()))
-	tools.add_child(action("HEAT", func(): map_view.heat_view = not map_view.heat_view))
-	tools.add_child(action("ISOLATE", func(): map_view.select_isolate()))
-	expand_button = action("EXPAND $3500", expand_room)
+	tools.add_child(tool_action("MOVE",0,func(): map_view.select_move()))
+	tools.add_child(tool_action("CABLE",1,func(): map_view.select_wire()))
+	tools.add_child(tool_action("HEAT",2,func(): map_view.heat_view = not map_view.heat_view))
+	tools.add_child(tool_action("ISOLATE",3,func(): map_view.select_isolate()))
+	expand_button = tool_action("EXPAND $3500",4,expand_room)
 	tools.add_child(expand_button)
-	tools.add_child(action("RESET VIEW", func(): map_view.reset_camera()))
+	tools.add_child(tool_action("RESET VIEW",5,func(): map_view.reset_camera()))
 	tools.add_child(action("+",func(): map_view.zoom = minf(2.5,map_view.zoom*1.12)))
 	tools.add_child(action("−",func(): map_view.zoom = maxf(0.65,map_view.zoom/1.12)))
 	
@@ -193,7 +194,7 @@ func _ready() -> void:
 	map_view.built.connect(func(): audio.play_effect("build"))
 	map_view.model = sim
 	map_view.locale = locale
-	map_view.custom_minimum_size = Vector2(600, 270)
+	map_view.custom_minimum_size = Vector2(600, 235)
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle.add_child(map_view)
 	build_hint = label("", 13, MUTED)
@@ -227,6 +228,8 @@ func _ready() -> void:
 	for tab in ["Clients","SOC","Team","Lab","Goals","Rooms","Stats"]:
 		var key: String = tab
 		var button := action(key,func(): open_sidebar(key))
+		if key=="Stats" or key=="Rooms":
+			button.icon = toolbar_icon(6 if key=="Stats" else 7)
 		button.add_theme_font_size_override("font_size",14)
 		button.custom_minimum_size.x = 54
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1244,4 +1247,18 @@ func refresh_analytics() -> void:
 	for row in rows:
 		total += int(row.profit)
 		mean += float(row.uptime)
-	analytics_summary.text = t("Revenue") + " $%d\n" % int(latest.revenue) + t("Expenses") + " $%d\n" % int(latest.expenses) + t("Period profit") + " $%d\n" % total + t("Average uptime") + " %.1f%% (%dd)" % [mean/rows.size(),rows.size()]
+	analytics_summary.text = t("Revenue") + " $%d\n" % int(latest.revenue) + t("Expenses") + " $%d\n" % int(latest.expenses) + t("Period profit") + " (30d) $%d\n" % total + t("Average uptime") + " %.1f%% (%dd)" % [mean/rows.size(),rows.size()]
+
+func toolbar_icon(index: int) -> AtlasTexture:
+	var texture := AtlasTexture.new()
+	texture.atlas = TOOLBAR_ART
+	texture.region = Rect2(index*32,0,32,32)
+	return texture
+
+func tool_action(value: String,index: int,callback: Callable) -> Button:
+	var button := action(value,callback)
+	button.icon = toolbar_icon(index)
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width",20)
+	button.add_theme_font_size_override("font_size",13)
+	return button
