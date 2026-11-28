@@ -130,8 +130,28 @@ func door_cell(room: Dictionary) -> Vector2i:
 	var rect := room_rect(room)
 	return Vector2i(rect.end.x-1,rect.position.y+floori(rect.size.y/2.0))
 
+func furniture_at(cell: Vector2i) -> int:
+	if not valid_cell(cell) or layout.has(cell_id(cell)):
+		return -1
+	var kind := zone_at(cell)
+	if kind=="Server":
+		return -1
+	var index := room_index(cell)
+	if index>=0:
+		var rect := room_rect(rooms[index])
+		# Furnish the far wall, keeping at least one continuous aisle to the door.
+		if cell.x!=rect.position.x or cell==door_cell(rooms[index]):
+			return -1
+	elif (cell.x+cell.y)%3!=0:
+		return -1
+	match kind:
+		"Office": return 5 if cell.y%3==2 else 0
+		"SOC": return 1
+		"Break": return [2,3,4][cell.y%3]
+	return -1
+
 func walkable(cell: Vector2i) -> bool:
-	return valid_cell(cell) and not layout.has(cell_id(cell))
+	return valid_cell(cell) and not layout.has(cell_id(cell)) and furniture_at(cell)<0
 
 func can_walk(a: Vector2i,b: Vector2i) -> bool:
 	if not walkable(a) or not walkable(b) or absi(a.x-b.x)+absi(a.y-b.y)!=1:
