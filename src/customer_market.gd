@@ -32,7 +32,7 @@ var last_result: String = ""
 var last_tick_day: int = 0
 
 func allowed(model) -> bool:
-	return model.scenario_id in ["","endless"] and model.scenario_state!="failed"
+	return not model.startup.active() and model.scenario_id in ["","endless"] and model.scenario_state!="failed"
 
 func activate(model) -> bool:
 	if enabled or not allowed(model):
