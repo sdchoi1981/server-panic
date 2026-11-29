@@ -32,6 +32,9 @@ var running := false
 var speed := 1.0
 var elapsed := 0.0
 var stats: Dictionary = {}
+var metric_titles: Dictionary = {}
+var founder_offer: Label
+var founder_checklist: Label
 var buy_buttons: Dictionary = {}
 var contract_buttons: Dictionary = {}
 var log_view: RichTextLabel
@@ -314,7 +317,8 @@ func _ready() -> void:
 		metric_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		metric_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		metric_row.add_child(metric_icon)
-		var metric_title := label(key, 12, MUTED)
+		var metric_title := label(key, 13, MUTED)
+		metric_titles[key]=metric_title
 		metric_row.add_child(metric_title)
 		var accent := ColorRect.new()
 		accent.color = Color("#f6c760") if key in ["CASH","DAILY PROFIT"] else Color("#469bb9")
@@ -327,12 +331,13 @@ func _ready() -> void:
 	var pulse_card := panel_box(root)
 	var pulse_row := HBoxContainer.new()
 	pulse_card.add_child(pulse_row)
-	pulse_row.add_child(label("OPERATIONS",12,BLUE))
+	pulse_row.add_child(label("NEXT STEP",13,BLUE))
 	pulse_status = label("",14,INK)
 	pulse_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pulse_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	pulse_row.add_child(pulse_status)
-	pulse_action = action("Inspect",func(): open_sidebar(pulse_target))
+	pulse_action = action("Inspect",business_next_action)
+	pulse_action.custom_minimum_size.y=36
 	pulse_row.add_child(pulse_action)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -608,9 +613,10 @@ func action(value: String, callback: Callable) -> Button:
 
 func _process(delta: float) -> void:
 	if running:
+		var interval: float=12.0 if sim.startup.active() else 3.0
 		elapsed += delta * speed
-		if elapsed >= 3.0:
-			elapsed -= 3.0
+		if elapsed >= interval:
+			elapsed -= interval
 			advance()
 
 func advance() -> void:
@@ -687,7 +693,7 @@ func advance() -> void:
 	refresh()
 
 func toggle_running() -> void:
-	if sim.cash >= 0 and sim.scenario_state!="failed":
+	if sim.cash >= 0 and sim.scenario_state!="failed" and sim.startup.can_advance(sim):
 		running = not running
 	refresh()
 
@@ -889,6 +895,7 @@ func refresh() -> void:
 	refresh_build_hint()
 	expand_button.disabled = sim.cash < Simulation.EXPANSION_COST or sim.grid_size >= Simulation.MAX_GRID
 	refresh_founder()
+	refresh_business_hud()
 	map_view.queue_redraw()
 
 func capture_preview() -> void:
@@ -1230,13 +1237,14 @@ func show_title() -> void:
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(heading)
 	heading.hide()
-	var sub := label("Build a tiny data center. Grow a big dream.", 17, MUTED)
+	var sub := label("Win customers. Build your empire.", 18, GREEN)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(sub)
 	var start_button := action("Play demo chapter" if demo_mode else "New game", func(): new_game(); close_title())
 	start_button.name="PrimaryNewGame"
 	start_button.add_theme_color_override("font_color",Color("#ffdb83"))
-	start_button.custom_minimum_size.y = 44
+	start_button.custom_minimum_size.y = 52
+	start_button.add_theme_font_size_override("font_size",20)
 	start_button.add_theme_stylebox_override("normal",premium_frame(Color("#426d60"),Color("#f0ce82"),true))
 	menu.add_child(start_button)
 	if not demo_mode:
@@ -1258,6 +1266,12 @@ func show_title() -> void:
 		var sandbox_button:=action("Sandbox",func(): new_game("",true); close_title())
 		sandbox_button.name="SandboxGame"
 		menu.add_child(sandbox_button)
+	var advanced:=VBoxContainer.new()
+	advanced.name="TitleAdvanced"
+	advanced.add_theme_constant_override("separation",5)
+	menu.add_child(action("Game options",func(): advanced.visible=not advanced.visible))
+	menu.add_child(advanced)
+	advanced.hide()
 	var difficulty_picker := OptionButton.new()
 	for mode in Simulation.DIFFICULTIES:
 		difficulty_picker.add_item(t(mode))
@@ -1265,13 +1279,13 @@ func show_title() -> void:
 	difficulty_picker.set_meta("options_l10n",Simulation.DIFFICULTIES)
 	difficulty_picker.item_selected.connect(func(index: int): new_difficulty = Simulation.DIFFICULTIES[index]; write_settings())
 	style_option(difficulty_picker)
-	menu.add_child(difficulty_picker)
+	advanced.add_child(difficulty_picker)
 	var load_btn := action("Load saved company", func(): load_selected(false))
 	load_btn.disabled = not SaveService.has_save(slot_path(false,chosen_slot))
-	menu.add_child(load_btn)
+	advanced.add_child(load_btn)
 	var auto_load := action("Load autosave",func(): load_selected(true))
 	auto_load.disabled = not SaveService.has_save(slot_path(true,chosen_slot))
-	menu.add_child(auto_load)
+	advanced.add_child(auto_load)
 	var slots := OptionButton.new()
 	for index in range(3):
 		slots.add_item(t("Save slot %d") % (index+1))
@@ -1279,7 +1293,7 @@ func show_title() -> void:
 	slots.set_meta("slot_options",true)
 	slots.item_selected.connect(func(index: int): chosen_slot = index; load_btn.disabled = not SaveService.has_save(slot_path(false,chosen_slot)); auto_load.disabled = not SaveService.has_save(slot_path(true,chosen_slot)); title_continue.disabled=not (session_started and chosen_slot==save_slot) and not has_continue_save(chosen_slot))
 	style_option(slots)
-	menu.add_child(slots)
+	advanced.add_child(slots)
 	var languages := OptionButton.new()
 	for name_text in ["English","한국어","日本語","简体中文"]:
 		languages.add_item(name_text)
@@ -1287,10 +1301,11 @@ func show_title() -> void:
 	languages.item_selected.connect(func(index: int): change_locale(L10N.LANGS[index]))
 	style_option(languages)
 	menu.add_child(languages)
+	menu.move_child(languages,advanced.get_index()-1)
 	auto_setting = action("",func(): autosave = not autosave; write_settings(); refresh_audio_buttons())
-	menu.add_child(auto_setting)
+	advanced.add_child(auto_setting)
 	var toggles := HBoxContainer.new()
-	menu.add_child(toggles)
+	advanced.add_child(toggles)
 	music_button = action("", func(): audio.toggle_music(); music_enabled = audio.music_enabled; write_settings(); refresh_audio_buttons())
 	music_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	toggles.add_child(music_button)
@@ -1300,7 +1315,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC49  /  Equipment Evolution", 12, MUTED)
+	var version := label("v1.0 RC50  /  Customer First", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -3424,6 +3439,16 @@ func refresh_customer_market() -> void:
 	market_offer.text=t("Next tender: day %d") % market.next_day if item.is_empty() else t(str(item.name))+"\n"+t("%d RPS · %.0f%% SLA · %d days") % [int(item.load),float(item.sla),int(item.term)]+"\n"+t("Required reputation %d · Security %d · GPU %d") % [int(item.rep),int(item.security),int(item.gpu)]
 	if sim.strategy.enabled and not item.is_empty():
 		market_offer.text+="\n"+t("Tender expires on day %d · Specialization bid points %+d") % [market.next_day+3,sim.strategy.bid_bonus(market.offer)]
+	if sim.startup.enabled and not sim.startup.active() and not item.is_empty():
+		var standard: Dictionary=market.quote(sim,1)
+		var checks: PackedStringArray=[]
+		checks.append(("✓ " if standard.capacity_ready else "○ ")+t("Enough capacity for the order"))
+		checks.append(("✓ " if standard.ready else "○ ")+t("Required security and AI equipment"))
+		checks.append(("✓ " if sim.reputation>=float(item.rep) else "○ ")+t("Required reputation"))
+		market_offer.text=t("Customer order")+" · "+t(str(item.name))+"\n"+t("Daily income $%d") % int(standard.fee)+"\n"+t("Contract length %d days") % int(item.term)+"\n"+"\n".join(checks)
+		market_offer.tooltip_text=t("%d RPS · %.0f%% SLA · %d days") % [int(item.load),float(item.sla),int(item.term)]+"\n"+t("Required reputation %d · Security %d · GPU %d") % [int(item.rep),int(item.security),int(item.gpu)]
+	else:
+		market_offer.tooltip_text=""
 	for tier in range(3):
 		var btn: Button=market_bid_buttons[tier]
 		btn.visible=not item.is_empty()
@@ -3431,6 +3456,8 @@ func refresh_customer_market() -> void:
 			continue
 		var q: Dictionary=market.quote(sim,tier)
 		btn.text=t(["Budget","Standard","Premium"][tier])+" · $%d/day" % int(q.fee)+"\n"+t("Bid %d/%d · %s") % [int(q.score),int(q.threshold),t("Likely win" if q.wins else ("Likely loss" if q.eligible else "Not eligible"))]
+		if sim.startup.enabled and not sim.startup.active():
+			btn.text=t(["Budget","Standard","Premium"][tier])+" · $%d/day\n" % int(q.fee)+t("Likely win" if q.wins else ("Risky offer" if q.eligible else "Not eligible"))
 		btn.disabled=not q.eligible
 		btn.tooltip_text=t("Peak demand %d RPS · Daily penalty $%d") % [int(q.peak),int(q.penalty)]
 		if int(q.rival.index)>=0:
@@ -3876,7 +3903,21 @@ func capture_video() -> void:
 	if not await video_stage("16 / FOUNDER — empty facility and lease choice","Overview",3.0):
 		get_tree().quit(1)
 		return
-	if not sim.startup.rent(sim,0,"Northstar Hosting") or not sim.startup.build_kit(sim) or not sim.startup.first_contract(sim):
+	founder_name.text="Northstar Hosting"
+	founder_buttons[0].pressed.emit()
+	if sim.startup.stage!=1:
+		get_tree().quit(1)
+		return
+	refresh()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var order_image:=get_viewport().get_texture().get_image()
+	if order_image.save_png("res://build/video/first-customer-order.png")!=OK:
+		get_tree().quit(1)
+		return
+	pulse_action.pressed.emit()
+	pulse_action.pressed.emit()
+	if sim.startup.stage!=2:
 		get_tree().quit(1)
 		return
 	if not await video_stage("17 / FIRST SALE — contract and installation payment","Overview",3.0):
@@ -3886,18 +3927,22 @@ func capture_video() -> void:
 	if not await video_stage("18 / LAUNCH ALERT — capacity or traffic shaping","Overview",3.0):
 		get_tree().quit(1)
 		return
-	if not sim.startup.choose_launch(sim,1):
+	founder_buttons[1].pressed.emit()
+	if sim.startup.launch_choice!=1:
 		get_tree().quit(1)
 		return
 	advance()
 	advance()
-	if not sim.startup.hire(sim) or not sim.startup.upgrade(sim):
+	pulse_action.pressed.emit()
+	founder_upgrade.pressed.emit()
+	if sim.startup.stage!=5 or sim.startup.upgrade_cost(sim)!=0:
 		get_tree().quit(1)
 		return
 	if not await video_stage("19 / TENDER — compare margin and rival score","Overview",3.0):
 		get_tree().quit(1)
 		return
-	if not sim.startup.bid(sim,0) or sim.startup.stage!=6:
+	founder_buttons[0].pressed.emit()
+	if sim.startup.stage!=6:
 		get_tree().quit(1)
 		return
 	for i in range(3):
@@ -4061,7 +4106,7 @@ func setup_founder(parent: VBoxContainer) -> void:
 	founder_wrapper=VBoxContainer.new()
 	parent.add_child(founder_wrapper)
 	var card:=panel_box(founder_wrapper)
-	card.add_child(label("Founder journey",20,GREEN))
+	card.add_child(label("Your business",22,GREEN))
 	founder_heading=label("",19,BLUE)
 	founder_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(founder_heading)
@@ -4074,6 +4119,12 @@ func setup_founder(parent: VBoxContainer) -> void:
 	founder_body=label("",14,INK)
 	founder_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(founder_body)
+	founder_offer=label("",17,Color("#ffdda0"))
+	founder_offer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(founder_offer)
+	founder_checklist=label("",13,GREEN)
+	founder_checklist.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(founder_checklist)
 	founder_result=label("",13,GREEN)
 	founder_result.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(founder_result)
@@ -4088,6 +4139,8 @@ func setup_founder(parent: VBoxContainer) -> void:
 		btn.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		card.add_child(btn)
 		founder_buttons.append(btn)
+		if i==0:
+			btn.add_theme_stylebox_override("normal",premium_frame(Color("#376c59"),Color("#b5e5b1"),true))
 	founder_auto_wire=CheckButton.new()
 	founder_auto_wire.button_pressed=true
 	founder_auto_wire.text=t("Auto-connect new equipment")
@@ -4149,17 +4202,22 @@ func refresh_founder() -> void:
 	if not f.enabled:
 		return
 	if active:
-		pause_button.disabled=true
-		next_day_button.disabled=not f.can_advance(sim) or sim.cash<0
+		pause_button.disabled=not f.can_advance(sim) or sim.cash<0
+		next_day_button.disabled=pause_button.disabled
 		expand_button.disabled=expand_button.disabled or f.stage<5
 		for tab in sidebar_tabs:
 			if tab in ["Enterprise","Lab","Strategy","Stats"]:
 				sidebar_tabs[tab].hide()
-		pulse_status.text=t(f.TITLES[f.stage])
-		pulse_action.text=t("Overview")
+		pulse_status.text=t(["Open your first office","A customer is waiting","Earn your first daily income","Keep your first customer happy","Build your team","Win a bigger customer","Grow a profitable company"][f.stage])
+		pulse_action.text=t(["Choose an office","Prepare the order","Run a day","Review the launch","Hire an employee","Review the offer","Run a day"][f.stage])
+		pulse_status.add_theme_color_override("font_color",Color("#ffdda0"))
 		pulse_target="Overview"
 		operations_tip.text=t("Follow the founder journey in Overview.")
 	founder_heading.text="%d/7 · %s" % [mini(f.stage+1,7),t(f.TITLES[f.stage])]
+	founder_offer.text=""
+	founder_checklist.text=""
+	founder_offer.visible=f.stage in [1,2,3,5,6,7]
+	founder_checklist.visible=f.stage in [1,5,6]
 	founder_meter.value=f.stage
 	founder_name.visible=f.stage==0
 	founder_auto_wire.visible=active and f.stage in [1,3,5,6]
@@ -4183,15 +4241,23 @@ func refresh_founder() -> void:
 				var item: Dictionary=f.RENT[i]
 				set_founder_button(i,t(str(item.name))+" · $%d\n$%d/day · %d×%d" % [item.deposit,item.daily,item.grid,item.grid],sim.cash>=int(item.deposit))
 		1:
-			founder_body.text=t("Your first customer is waiting! Install the starter kit and earn $720/day plus $1000 upfront.")+"\n"+cap+"\n"+funds
+			founder_body.text=t("Prepare the order, then sign the contract.")
+			founder_offer.text=t("Customer order")+" · "+t("Local web hosting")+"\n"+t("Daily income $%d · Upfront $%d") % [int(Simulation.CONTRACTS[0].income),1000]
+			var checks: PackedStringArray=[]
+			for key in ["server","database","network"]:
+				checks.append(("✓ " if int(sim.equipment[key])>0 else "○ ")+t(str(Simulation.EQUIPMENT[key].name)))
+			checks.append(("✓ " if f.first_ready(sim) else "○ ")+t("Ready to serve the customer"))
+			founder_checklist.text="\n".join(checks)
 			set_founder_button(0,t("Install starter kit")+" · $%d" % f.kit_cost(sim),sim.cash>=f.kit_cost(sim) and f.kit_cost(sim)>0)
 			set_founder_button(1,t("Sign first customer"),f.first_ready(sim))
 			set_founder_button(2,t("Build manually"))
 		2:
 			founder_body.text=t("Your first customer is live! Run a day to collect revenue.")+"\n"+cap+"\n"+funds
+			founder_offer.text=t("Contract signed")+" · +$1000\n"+t("Daily income $%d") % sim.income()
 			set_founder_button(0,t("Run first service day"))
 		3:
 			founder_body.text=t("A busy launch is coming! Upgrade or pay to reduce traffic. Keep 95% uptime for two days to earn $700.")+"\n"+cap+"\n"+funds
+			founder_offer.text=t("Customer event")+" · "+t("Launch bonus $%d") % 700
 			if f.launch_choice<0:
 				set_founder_button(0,t("Handle the rush")+" · $0")
 				founder_buttons[0].tooltip_text=t("More traffic, more risk. Add capacity first.")
@@ -4204,7 +4270,10 @@ func refresh_founder() -> void:
 			founder_body.text=t("Hire an operator to reduce wear and unlock the next contract.")+"\n"+funds
 			set_founder_button(0,t("Hire operator")+" · $600",sim.cash>=600 or not sim.staff.is_empty())
 		5:
-			founder_body.text=t("A shop wants to become your customer! Choose a price before day %d.") % f.bid_deadline+"\n"+cap+"\n"+funds
+			founder_body.text=t("A shop wants to become your customer! Choose a price before day %d.") % f.bid_deadline
+			founder_offer.text=t("Customer order")+" · "+t("Online retailer")+"\n"+t("Installation payment $%d") % 1500
+			var q0: Dictionary=f.quote(sim,0)
+			founder_checklist.text=("✓ " if sim.capacity()>=float(q0.peak)*0.90 else "○ ")+t("Enough capacity for the order")+"\n"+("✓ " if not sim.staff.is_empty() else "○ ")+t("Employee hired")
 			for i in range(3):
 				var q: Dictionary=f.quote(sim,i)
 				var chance: String=t("Likely win" if q.wins else ("Risky offer" if q.eligible else "Upgrade first"))
@@ -4213,9 +4282,12 @@ func refresh_founder() -> void:
 			set_founder_button(3,t("Advance tender day"))
 		6:
 			founder_body.text=t("Earn a profit and keep 95% uptime for three days in a row.")+"\n"+t("Stable profitable days %d/3") % f.profitable_days+"\n"+today+"\n"+cap+"\n"+funds
+			founder_offer.text=t("Daily income $%d") % sim.income()
+			founder_checklist.text=t("Profitable days %d / 3") % f.profitable_days
 			set_founder_button(0,t("Run service day"))
 		7:
 			founder_body.text=f.company+"\n"+t("Regional provider unlocked! $2200 growth grant.")+"\n"+t("Advanced customers, strategy and facility design are now available.")
+			founder_offer.text=t("New chapter unlocked")+" · +$2200"
 			set_founder_button(0,t("Explore customer market"))
 
 func has_continue_save(slot: int) -> bool:
@@ -4239,3 +4311,41 @@ func continue_company() -> void:
 			return
 	if is_instance_valid(title_continue):
 		title_continue.tooltip_text=t("No valid saved game.")
+
+# Customer-first presentation only; all money and contract checks use the simulation.
+func business_next_action() -> void:
+	if not sim.startup.active():
+		open_sidebar(pulse_target)
+		return
+	open_sidebar("Overview")
+	var f=sim.startup
+	match f.stage:
+		1:
+			if f.first_ready(sim):
+				founder_action(1)
+			elif f.kit_cost(sim)>0 and sim.cash>=f.kit_cost(sim):
+				founder_action(0)
+		2,6:
+			advance()
+		3:
+			if f.launch_choice>=0:
+				advance()
+		4:
+			founder_action(0)
+
+func refresh_business_hud() -> void:
+	var founder: bool=sim.startup.enabled
+	metric_titles["TRAFFIC"].text=t("CUSTOMERS" if founder else "TRAFFIC")
+	metric_titles["AVAILABILITY"].text=t("SERVICE HEALTH" if founder else "AVAILABILITY")
+	metric_titles["REPUTATION"].text=t("REPUTATION")
+	if not founder:
+		return
+	stats["TRAFFIC"].text=str(sim.contracts.size()+sim.customer_market.leases.size())
+	stats["TRAFFIC"].tooltip_text=t("Traffic %d / Capacity %d") % [roundi(sim.traffic),roundi(sim.capacity())]
+	if sim.startup.active() and sim.startup.stage==1:
+		if sim.startup.first_ready(sim):
+			pulse_action.text=t("Sign first customer")
+		elif sim.startup.kit_cost(sim)>0 and sim.cash>=sim.startup.kit_cost(sim):
+			pulse_action.text=t("Install starter kit")
+	if sim.startup.active() and sim.startup.stage==3 and sim.startup.launch_choice>=0:
+		pulse_action.text=t("Run a day")
