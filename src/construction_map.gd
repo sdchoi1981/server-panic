@@ -472,8 +472,8 @@ func _draw_scene() -> void:
 			if heat_view:
 				var heat: float = frame_heat
 				var id: String = model.cell_id(Vector2i(i,j))
-				if local_heat.has(id):
-					var factor: float=float(local_heat[id])
+				if local_heat.has(id) or design_frame.get("cells",{}).has(id):
+					var factor: float=float(local_heat.get(id,1.0))*float(design_frame.get("cells",{}).get(id,{}).get("heat",1.0))
 					heat=maxf(heat,clampf((factor-0.85)/0.60,0.0,1.0))
 					draw_colored_polygon(points,Color(0.98,0.36,0.20,0.25+heat*0.60) if factor>1.10 else (Color("#62d5c278") if factor<0.95 else Color("#e4bc6270")))
 				else:
@@ -1674,9 +1674,9 @@ func draw_topology(font: Font) -> void:
 	var cw: float=minf(240.0,w*0.60)
 	var top:=Rect2(cx-cw*0.5,46,cw,52)
 	var middle:=Rect2(cx-cw*0.5,124,cw,52)
-	topology_box(top,L10N.phrase("Backbone / uplinks",locale),"%d active devices" % int(m.cores),Color("#8fc5df"),font)
-	topology_box(middle,L10N.phrase("ToR switches",locale),"%d active devices" % int(m.switches),Color("#81c8b8"),font)
-	if int(m.cores)>0 and int(m.switches)>0:
+	topology_box(top,L10N.phrase("Backbone / uplinks",locale),"%d available devices" % int(m.cores),Color("#8fc5df"),font)
+	topology_box(middle,L10N.phrase("ToR switches",locale),"%d available devices" % int(m.switches),Color("#81c8b8"),font)
+	if int(m.tor_links)>0:
 		draw_line(Vector2(cx,98),Vector2(cx,124),Color("#8fc5df"),3.0,true)
 	var box_w: float=(w-42.0)/3.0
 	var step_y: float=maxf(66.0,minf(100.0,(h-205.0)*0.48))
