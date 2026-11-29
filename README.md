@@ -142,3 +142,6 @@ Graduated founder companies receive optional, lease-specific customer requests f
 
 ## RC54 Business Empire
 Five permanent founder company ranks (startup, regional, enterprise, cloud, global). Each promotion is an explicit once-only grant gated by real facility size, market wins, staff, reputation, completed leases, event successes and connected GPU strength. The existing facility-based equipment unlocks remain unchanged. Shows a live checklist and actual rival bid totals. Legacy saves begin with unclaimed ranks. Single-site progression only; no multi-site relocation or additional asset overhaul. No release packaging. Human playtest pending.
+
+## RC55 Premium Edition
+Refines the title, business identity HUD, equipment benefit/price strip, keyboard shortcuts (Space, N, B, G, F8 and F9), framed real milestone celebrations with particles, isometric delivery crates and staff activity indicators. Original layered music and separate contract, promotion and upgrade cues retain existing volume and accessibility settings. Includes regression checks. Existing assets and simulation retained; not a full art replacement, not human playtested, and no release packaging.
