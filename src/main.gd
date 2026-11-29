@@ -43,6 +43,7 @@ var founder_details: VBoxContainer
 var furniture_buttons: Dictionary={}
 var business_rank_label: Label
 var business_rank_meter: ProgressBar
+var business_rank_claim: Button
 var celebration: Label
 var celebration_tween: Tween
 var celebration_model: int=0
@@ -1360,7 +1361,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC53  /  Customer Stories", 12, MUTED)
+	var version := label("v1.0 RC54  /  Business Empire", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -2733,6 +2734,10 @@ func refresh_pulse() -> void:
 		text_key="Customer renewal due · Review in Clients"
 		pulse_target="Clients"
 		tint=BLUE
+	elif sim.company_growth.ready(sim):
+		text_key="Your company is ready to grow!"
+		pulse_target="Overview"
+		tint=GREEN
 	elif sim.strategy.pending:
 		text_key="Story decision · Review in Strategy"
 		pulse_target="Strategy"
@@ -4238,6 +4243,14 @@ func setup_founder(parent: VBoxContainer) -> void:
 	business_rank_meter.custom_minimum_size.y=7
 	style_meter(business_rank_meter)
 	card.add_child(business_rank_meter)
+	business_rank_claim=action("Claim promotion",func():
+		var reward: int=sim.company_growth.promote(sim)
+		if reward>0:
+			show_celebration(t("Company level up!")+" · Lv.%d  +$%d" % [sim.company_growth.level,reward])
+			audio.play_effect("milestone")
+		refresh())
+	business_rank_claim.custom_minimum_size.y=40
+	card.add_child(business_rank_claim)
 	founder_body=label("",14,INK)
 	founder_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(founder_body)
@@ -4362,18 +4375,7 @@ func refresh_founder() -> void:
 	founder_heading.text="%d/7 · %s" % [mini(f.stage+1,7),t(f.TITLES[f.stage])]
 	founder_offer.text=""
 	founder_checklist.text=""
-	business_rank_label.visible=f.stage==7
-	business_rank_meter.visible=f.stage==7
-	if f.stage==7:
-		var goals: Array=[sim.grid_size>=7,sim.customer_market.won>=2,sim.staff.size()>=3]
-		var total: int=0
-		var checklist: PackedStringArray=[]
-		for index in range(goals.size()):
-			if goals[index]:
-				total+=1
-			checklist.append(("✓ " if goals[index] else "○ ")+t(["Expand to 7×7","Win 2 market contracts","Hire 3 employees"][index]))
-		business_rank_label.text=t("Next chapter: growing company")+"\n"+"\n".join(checklist)
-		business_rank_meter.value=total
+	refresh_company_growth()
 	founder_offer_card.visible=f.stage in [1,2,3,5,6,7]
 	founder_offer.visible=founder_offer_card.visible
 	founder_portrait.visible=f.stage in [1,3,5]
@@ -4480,6 +4482,8 @@ func continue_company() -> void:
 func business_next_action() -> void:
 	if not sim.startup.active():
 		open_sidebar(pulse_target)
+		if pulse_target=="Overview" and sim.company_growth.ready(sim):
+			focus_sidebar.ensure_control_visible.call_deferred(business_rank_claim)
 		if pulse_target=="Clients" and sim.customer_stories.pending() and story_card.is_visible_in_tree():
 			focus_sidebar.ensure_control_visible.call_deferred(story_card)
 		return
@@ -4602,3 +4606,42 @@ func refresh_customer_stories() -> void:
 	elif s.active():
 		var q: Dictionary=s.quote(s.choice)
 		story_body.text+="\n"+t("Days left %d · Reward $%d") % [s.remaining,int(q.reward)]+"\n"+t("Required service health %.0f%% for two days") % float(q.sla)
+
+func refresh_company_growth() -> void:
+	var growth=sim.company_growth
+	var visible_rank: bool=growth.allowed(sim)
+	business_rank_label.visible=visible_rank
+	business_rank_meter.visible=visible_rank
+	business_rank_claim.visible=visible_rank and growth.level<5
+	if not visible_rank:
+		return
+	var goals: Array=growth.goals(sim)
+	var done: int=0
+	var lines: PackedStringArray=[]
+	lines.append("Lv.%d · " % growth.level+t(growth.NAMES[growth.level-1]))
+	if goals.is_empty():
+		lines.append(t("All company ranks achieved!"))
+	else:
+		lines.append(t("Next rank")+": "+t(growth.NAMES[growth.level]))
+		for goal in goals:
+			var key: String=str(goal.key)
+			var target: int=int(goal.target)
+			var value: int=int(goal.value)
+			var desc: String=""
+			match key:
+				"grid": desc=t("Expand to %d×%d") % [target,target]
+				"wins": desc=t("Market contracts won")+" %d/%d" % [value,target]
+				"staff": desc=t("Employees")+" %d/%d" % [value,target]
+				"rep": desc=t("Reputation")+" %d/%d" % [value,target]
+				"completed": desc=t("Completed contracts")+" %d/%d" % [value,target]
+				"events": desc=t("Successful customer events")+" %d/%d" % [value,target]
+				"gpu": desc=t("Connected GPU capacity")+" %d/%d" % [value,target]
+			lines.append(("✓ " if goal.done else "○ ")+desc)
+			if goal.done:
+				done+=1
+	lines.append(t("Your wins %d · Rival wins %d") % [sim.customer_market.won,sim.market_economy.rival_wins[0]+sim.market_economy.rival_wins[1]+sim.market_economy.rival_wins[2]])
+	business_rank_label.text="\n".join(lines)
+	business_rank_meter.max_value=maxi(1,goals.size())
+	business_rank_meter.value=done if not goals.is_empty() else 1
+	business_rank_claim.disabled=not growth.ready(sim)
+	business_rank_claim.text=t("Claim promotion")+" · +$%d" % growth.reward()
