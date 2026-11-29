@@ -35,6 +35,15 @@ var stats: Dictionary = {}
 var metric_titles: Dictionary = {}
 var founder_offer: Label
 var founder_checklist: Label
+var founder_offer_card: PanelContainer
+var founder_portrait: TextureRect
+var founder_detail_toggle: Button
+var founder_details_open: bool=false
+var founder_details: VBoxContainer
+var celebration: Label
+var celebration_tween: Tween
+var celebration_model: int=0
+var celebration_stage: int=-1
 var buy_buttons: Dictionary = {}
 var contract_buttons: Dictionary = {}
 var log_view: RichTextLabel
@@ -329,15 +338,18 @@ func _ready() -> void:
 		panel.add_child(value)
 		stats[key] = value
 	var pulse_card := panel_box(root)
+	(pulse_card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",premium_frame(Color("#314e4b"),Color("#80bfa3"),false))
 	var pulse_row := HBoxContainer.new()
 	pulse_card.add_child(pulse_row)
 	pulse_row.add_child(label("NEXT STEP",13,BLUE))
-	pulse_status = label("",14,INK)
+	pulse_status = label("",18,INK)
 	pulse_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pulse_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	pulse_row.add_child(pulse_status)
 	pulse_action = action("Inspect",business_next_action)
-	pulse_action.custom_minimum_size.y=36
+	pulse_action.custom_minimum_size.y=38
+	pulse_action.add_theme_font_size_override("font_size",16)
+	pulse_action.add_theme_stylebox_override("normal",premium_frame(Color("#3e795d"),Color("#bce9a1"),true))
 	pulse_row.add_child(pulse_action)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -414,6 +426,16 @@ func _ready() -> void:
 	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_row.add_child(map_view)
+	celebration=label("",23,Color("#fff1b5"))
+	celebration.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	celebration.add_theme_color_override("font_outline_color",Color("#213b39"))
+	celebration.add_theme_constant_override("outline_size",6)
+	celebration.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	map_view.add_child(celebration)
+	celebration.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	celebration.offset_top=66
+	celebration.offset_bottom=103
+	celebration.hide()
 	build_hint = label("", 13, MUTED)
 	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var hint_row := HBoxContainer.new()
@@ -443,11 +465,11 @@ func _ready() -> void:
 	var side_scroll := ScrollContainer.new()
 	focus_sidebar = side_scroll
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side_scroll.custom_minimum_size.x = 292
+	side_scroll.custom_minimum_size.x = 350
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(side_scroll)
 	var right := panel_box(side_scroll)
-	right.custom_minimum_size.x = 272
+	right.custom_minimum_size.x = 326
 	var groups:=HBoxContainer.new()
 	right.add_child(groups)
 	for group in SIDEBAR_GROUPS:
@@ -522,15 +544,15 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(86, 92)
+		btn.custom_minimum_size = Vector2(86, 108)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 84)
-		btn.add_theme_font_size_override("font_size", 12)
-		btn.add_theme_stylebox_override("normal",premium_frame(Color("#2a3941"),Color("#46565d"),true))
+		btn.add_theme_constant_override("icon_max_width", 96)
+		btn.add_theme_font_size_override("font_size", 14)
+		btn.add_theme_stylebox_override("normal",premium_frame(Color("#344b4d"),Color("#6b8d87"),true))
 		btn.add_theme_stylebox_override("hover",premium_frame(Color("#38575b"),Color("#e4bc73"),true))
 		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
 		shop.add_child(btn)
@@ -744,6 +766,7 @@ func refresh_build_hint() -> void:
 func expand_room() -> void:
 	if sim.expand():
 		map_view.message = "Facility expanded. More floor tiles are available."
+		show_celebration(t("Facility expanded!")+" · %d×%d" % [sim.grid_size,sim.grid_size])
 	refresh()
 
 func contract_action(index: int) -> void:
@@ -896,6 +919,7 @@ func refresh() -> void:
 	expand_button.disabled = sim.cash < Simulation.EXPANSION_COST or sim.grid_size >= Simulation.MAX_GRID
 	refresh_founder()
 	refresh_business_hud()
+	refresh_living_milestone()
 	map_view.queue_redraw()
 
 func capture_preview() -> void:
@@ -1315,7 +1339,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC50  /  Customer First", 12, MUTED)
+	var version := label("v1.0 RC51  /  Living Tycoon", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -2063,6 +2087,7 @@ func upgrade_inspected() -> void:
 	if sim.upgrade_at(inspect_cell):
 		audio.play_effect("milestone")
 		map_view.show_effect(inspect_cell,"Lv.%d" % sim.equipment_level(sim.cell_id(inspect_cell)),GREEN)
+		show_celebration(t("Equipment upgraded!")+" · Lv.%d" % sim.equipment_level(sim.cell_id(inspect_cell)))
 		sale_armed=false
 	refresh()
 
@@ -2097,7 +2122,7 @@ func premium_frame(fill: Color,edge: Color,button: bool) -> StyleBoxFlat:
 	style.border_color = edge
 	style.set_border_width_all(1)
 	style.border_width_bottom = 2 if button else 1
-	style.set_corner_radius_all(4 if button else 6)
+	style.set_corner_radius_all(8 if button else 10)
 	style.anti_aliasing = true
 	style.shadow_color = Color("#081b2680")
 	style.shadow_size = 2 if not button else 0
@@ -4106,6 +4131,8 @@ func setup_founder(parent: VBoxContainer) -> void:
 	founder_wrapper=VBoxContainer.new()
 	parent.add_child(founder_wrapper)
 	var card:=panel_box(founder_wrapper)
+	(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",premium_frame(Color("#293f40"),Color("#658f83"),false))
+	card.add_theme_constant_override("separation",5)
 	card.add_child(label("Your business",22,GREEN))
 	founder_heading=label("",19,BLUE)
 	founder_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -4119,15 +4146,25 @@ func setup_founder(parent: VBoxContainer) -> void:
 	founder_body=label("",14,INK)
 	founder_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(founder_body)
-	founder_offer=label("",17,Color("#ffdda0"))
+	var offer_box:=panel_box(card)
+	founder_offer_card=offer_box.get_parent() as PanelContainer
+	founder_offer_card.add_theme_stylebox_override("panel",premium_frame(Color("#3b5146"),Color("#b6b879"),false))
+	var offer_row:=HBoxContainer.new()
+	offer_box.add_child(offer_row)
+	founder_portrait=TextureRect.new()
+	founder_portrait.custom_minimum_size=Vector2(54,54)
+	founder_portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	founder_portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	offer_row.add_child(founder_portrait)
+	founder_offer=label("",17,Color("#fff0b8"))
 	founder_offer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	card.add_child(founder_offer)
-	founder_checklist=label("",13,GREEN)
+	founder_offer.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	offer_row.add_child(founder_offer)
+	founder_checklist=label("",14,GREEN)
 	founder_checklist.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	card.add_child(founder_checklist)
+	offer_box.add_child(founder_checklist)
 	founder_result=label("",13,GREEN)
 	founder_result.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	card.add_child(founder_result)
 	founder_name=LineEdit.new()
 	founder_name.placeholder_text=t("Company name")
 	founder_name.max_length=32
@@ -4141,13 +4178,23 @@ func setup_founder(parent: VBoxContainer) -> void:
 		founder_buttons.append(btn)
 		if i==0:
 			btn.add_theme_stylebox_override("normal",premium_frame(Color("#376c59"),Color("#b5e5b1"),true))
+	founder_details_toggle=action("Technical details",func(): founder_details_open=not founder_details_open; refresh())
+	card.add_child(founder_details_toggle)
+	founder_details=VBoxContainer.new()
+	card.add_child(founder_details)
+	founder_details.add_child(founder_result)
 	founder_auto_wire=CheckButton.new()
 	founder_auto_wire.button_pressed=true
 	founder_auto_wire.text=t("Auto-connect new equipment")
-	card.add_child(founder_auto_wire)
+	founder_details.add_child(founder_auto_wire)
 	founder_wire=action("Connect installed equipment",func(): sim.startup.wire(sim); refresh())
-	card.add_child(founder_wire)
-	founder_upgrade=action("",func(): sim.startup.upgrade(sim); refresh())
+	founder_details.add_child(founder_wire)
+	founder_upgrade=action("",func():
+		var before: Dictionary=sim.layout.duplicate()
+		if sim.startup.upgrade(sim):
+			map_view.animate_new_equipment(before)
+			show_celebration(t("Capacity upgraded!"))
+		refresh())
 	card.add_child(founder_upgrade)
 	founder_wrapper.hide()
 
@@ -4160,6 +4207,7 @@ func set_founder_button(slot: int,caption: String,ready: bool=true) -> void:
 func founder_action(slot: int) -> void:
 	var f=sim.startup
 	var previous: int=f.stage
+	var before_layout: Dictionary=sim.layout.duplicate()
 	var ok: bool=false
 	match f.stage:
 		0: ok=f.rent(sim,slot,founder_name.text)
@@ -4179,6 +4227,9 @@ func founder_action(slot: int) -> void:
 		7:
 			open_sidebar("Clients")
 			return
+	if ok and previous==1 and slot==0:
+		map_view.animate_new_equipment(before_layout)
+		show_celebration(t("Equipment ready!"))
 	if ok and previous!=f.stage:
 		audio.play_effect("milestone")
 	if ok:
@@ -4216,7 +4267,12 @@ func refresh_founder() -> void:
 	founder_heading.text="%d/7 · %s" % [mini(f.stage+1,7),t(f.TITLES[f.stage])]
 	founder_offer.text=""
 	founder_checklist.text=""
-	founder_offer.visible=f.stage in [1,2,3,5,6,7]
+	founder_offer_card.visible=f.stage in [1,2,3,5,6,7]
+	founder_offer.visible=founder_offer_card.visible
+	founder_portrait.visible=f.stage in [1,3,5]
+	founder_portrait.texture=map_view.visitor_portrait(f.stage==5)
+	founder_details_toggle.visible=active
+	founder_details.visible=founder_details_open
 	founder_checklist.visible=f.stage in [1,5,6]
 	founder_meter.value=f.stage
 	founder_name.visible=f.stage==0
@@ -4227,7 +4283,7 @@ func refresh_founder() -> void:
 	founder_upgrade.text=t("Install capacity upgrade")+" · $%d" % f.upgrade_cost(sim)
 	founder_upgrade.disabled=sim.cash<f.upgrade_cost(sim)
 	founder_name.placeholder_text=t("Company name")
-	founder_result.text=t(f.result)
+	founder_result.text=t(f.result)+"\n"+t("Capacity %d / Needed %d") % [roundi(sim.capacity()),roundi(sim.demand())]+"\n"+t("Cash $%d · Upkeep $%d/day") % [sim.cash,sim.upkeep()]
 	for btn in founder_buttons:
 		btn.hide()
 		btn.tooltip_text=""
@@ -4256,7 +4312,7 @@ func refresh_founder() -> void:
 			founder_offer.text=t("Contract signed")+" · +$1000\n"+t("Daily income $%d") % sim.income()
 			set_founder_button(0,t("Run first service day"))
 		3:
-			founder_body.text=t("A busy launch is coming! Upgrade or pay to reduce traffic. Keep 95% uptime for two days to earn $700.")+"\n"+cap+"\n"+funds
+			founder_body.text=t("A busy launch is coming! Upgrade or pay to reduce traffic. Keep 95% uptime for two days to earn $700.")
 			founder_offer.text=t("Customer event")+" · "+t("Launch bonus $%d") % 700
 			if f.launch_choice<0:
 				set_founder_button(0,t("Handle the rush")+" · $0")
@@ -4281,7 +4337,7 @@ func refresh_founder() -> void:
 				founder_buttons[i].tooltip_text=t("Bid %d/%d · Net $%d/day") % [int(q.score),int(q.threshold),int(q.net)]
 			set_founder_button(3,t("Advance tender day"))
 		6:
-			founder_body.text=t("Earn a profit and keep 95% uptime for three days in a row.")+"\n"+t("Stable profitable days %d/3") % f.profitable_days+"\n"+today+"\n"+cap+"\n"+funds
+			founder_body.text=t("Earn a profit and keep 95% uptime for three days in a row.")+"\n"+today
 			founder_offer.text=t("Daily income $%d") % sim.income()
 			founder_checklist.text=t("Profitable days %d / 3") % f.profitable_days
 			set_founder_button(0,t("Run service day"))
@@ -4349,3 +4405,38 @@ func refresh_business_hud() -> void:
 			pulse_action.text=t("Install starter kit")
 	if sim.startup.active() and sim.startup.stage==3 and sim.startup.launch_choice>=0:
 		pulse_action.text=t("Run a day")
+
+func show_celebration(message: String) -> void:
+	if not is_instance_valid(celebration):
+		return
+	if celebration_tween!=null and celebration_tween.is_valid():
+		celebration_tween.kill()
+	celebration.text=message
+	celebration.modulate=Color.WHITE
+	celebration.show()
+	celebration_tween=create_tween()
+	celebration_tween.tween_interval(2.0)
+	celebration_tween.tween_property(celebration,"modulate:a",0.0,0.5)
+	celebration_tween.tween_callback(celebration.hide)
+
+func refresh_living_milestone() -> void:
+	var identity: int=sim.get_instance_id()
+	if identity!=celebration_model:
+		celebration_model=identity
+		celebration_stage=sim.startup.stage
+		founder_details_open=false
+		if celebration_tween!=null and celebration_tween.is_valid():
+			celebration_tween.kill()
+		celebration.hide()
+		return
+	var stage: int=sim.startup.stage
+	if sim.startup.enabled and stage>celebration_stage:
+		match stage:
+			1: show_celebration(t("Your company is open!"))
+			2: show_celebration(t("First customer!")+"  +$1000")
+			3: show_celebration(t("First service day complete!"))
+			4: show_celebration(t("Launch complete!"))
+			5: show_celebration(t("Welcome to the team!"))
+			6: show_celebration(t("New customer!")+"  +$1500")
+			7: show_celebration(t("Regional provider unlocked!")+"  +$2200")
+	celebration_stage=stage
