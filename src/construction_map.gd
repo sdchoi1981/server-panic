@@ -1708,7 +1708,7 @@ static func industrial_anchor(key: String) -> Vector2:
 	return Vector2(149,201.5) if key in ["ups","generator","cooler","liquid"] else Vector2(137,204.5)
 
 static func industrial_side(key: String,tile: Vector2) -> float:
-	return tile.x*(2.32 if key in ["ups","generator","cooler","liquid"] else 2.48)
+	return tile.x*(2.05 if key in ["ups","generator","cooler","liquid"] else 2.45)
 
 static func industrial_target(p: Vector2,key: String,tile: Vector2) -> Rect2:
 	var side: float=industrial_side(key,tile)
