@@ -1,6 +1,9 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Inspect affected equipment.": ["장애 장비를 점검하세요.","障害機器を点検してください。","请检查故障设备。"],
+ "Services operating normally.": ["서비스 정상 운영 중.","サービス正常稼働中。","服务正常运行。"],
+ "Expand capacity to restore SLA.": ["SLA 회복을 위해 처리 용량을 확충하세요.","SLA回復のため容量を増強してください。","扩充容量以恢复SLA。"],
  "Standby active": ["비상 대응 가동","緊急対応稼働","备用服务启动"],
  "$%d/day · %.0f%% SLA · %d RPS": ["$%d/일 · SLA %.0f%% · %d RPS","$%d/日・SLA %.0f%%・%d RPS","$%d/天 · SLA %.0f%% · %d RPS"],
  "Customer success desk": ["고객 유지 센터","顧客維持センター","客户成功中心"],

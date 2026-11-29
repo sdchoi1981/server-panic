@@ -1,8 +1,8 @@
 extends RefCounted
 
 const WORLD = preload("res://assets/art/rc13_world.png")
-const STAFF = preload("res://assets/art/rc13_staff.png")
-const FLOORS = preload("res://assets/art/rc13_floors.png")
+const STAFF = preload("res://assets/art/rc43_industrial_staff.svg")
+const FLOORS = preload("res://assets/art/rc43_industrial_floors.svg")
 const WALL = preload("res://assets/art/rc13_wall.png")
 const UI = preload("res://assets/art/rc13_ui.png")
 const GLOW = preload("res://assets/art/rc13_glow.png")
