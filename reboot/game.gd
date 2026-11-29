@@ -30,6 +30,12 @@ var staff_nodes:Array[Node3D]=[]
 var materials:Dictionary={}
 var button_skins:Dictionary={}
 var sun:DirectionalLight3D
+var shop_group:int=0
+var shop_choice:int=0
+var continue_button:Button
+var notice:Label
+var notice_until:float=0
+const SAVE_PATH="user://reboot_company.json"
 const TEAL=Color("#123e43")
 const MINT=Color("#8ee8c1")
 const GOLD=Color("#ffda80")
@@ -197,6 +203,12 @@ func rebuild_site()->void:
 		if i%2==0:
 			plant(site,float(i)+0.3,n+0.9)
 	decorate_site(n)
+	if model.furniture>0:
+		plant(site,-0.45,n-0.55)
+		box3(site,Vector3(-1.05,0.47,n-1.7),Vector3(0.62,0.48,0.36),"#be9662")
+	if model.furniture>1:
+		box3(site,Vector3(-1.75,0.58,n-2.2),Vector3(0.45,0.94,0.45),"#4c777b")
+		box3(site,Vector3(-1.75,0.73,n-1.96),Vector3(0.35,0.40,0.03),"#92d8c9")
 	camera.size=n*1.25+3.7
 	camera.position=Vector3(n*0.5+12,15,n*0.5+15)
 	camera.look_at(Vector3(n*0.5+0.9,0,n*0.5-0.9))
@@ -211,7 +223,8 @@ func rebuild_devices()->void:
 		var z:float=cell.y+0.5
 		var tint:String="#"+str(Business.ITEMS[kind].color)
 		box3(props,Vector3(x,0.10,z),Vector3(0.86,0.07,0.88),"#81989a")
-		if kind in [0,1,2,5]:
+		var family:int=Business.FAMILY[kind]
+		if family in [0,1,2,5]:
 			box3(props,Vector3(x,0.93,z),Vector3(0.67,1.65,0.67),"#283d49")
 			box3(props,Vector3(x,1.76,z),Vector3(0.72,0.08,0.73),"#768b96")
 			for k in range(5):
@@ -228,13 +241,13 @@ func rebuild_devices()->void:
 			for i in range(5):
 				box3(props,Vector3(x,0.99,z-0.22+i*0.11),Vector3(0.54,0.07,0.035),"#a2b5b8")
 			box3(props,Vector3(x,0.54,z+0.405),Vector3(0.29,0.29,0.04),tint)
-		if kind in [0,1,2,5]:
+		if family in [0,1,2,5]:
 			box3(props,Vector3(x+0.34,0.95,z),Vector3(0.025,1.4,0.48),"#344a55")
 			box3(props,Vector3(x,0.19,z+0.48),Vector3(0.79,0.035,0.19),"#4b6c78")
 			for j in range(5):
 				box3(props,Vector3(x-0.30+j*0.15,0.211,z+0.48),Vector3(0.035,0.013,0.15),"#8ba5ad")
 		for level in range(int(item.level)-1):
-			box3(props,Vector3(x-0.24+level*0.14,1.85 if kind in [0,1,2,5] else 1.06,z),Vector3(0.095,0.06,0.1),"#f5cc69")
+			box3(props,Vector3(x-0.24+level*0.14,1.85 if family in [0,1,2,5] else 1.06,z),Vector3(0.095,0.06,0.1),"#f5cc69")
 	rebuild_workers()
 
 func rebuild_workers()->void:
@@ -333,6 +346,7 @@ func setup_ui()->void:
 	row.add_child(button("Ⅱ / ▶",func():running=not running;refresh()))
 	row.add_child(button("Next day",advance_day))
 	row.add_child(button("×3",func():speed=3.0 if speed==1 else 1.0))
+	row.add_child(button("Save",save_game))
 	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
 	right_panel=rp
@@ -392,6 +406,16 @@ func setup_ui()->void:
 	overlay.add_child(dimmer)
 	dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dimmer.hide()
+	notice=label("",22,GOLD)
+	game_hud.add_child(notice)
+	notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	notice.offset_top=116
+	notice.offset_left=-380
+	notice.offset_right=380
+	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	notice.add_theme_color_override("font_outline_color",Color("#13383c"))
+	notice.add_theme_constant_override("outline_size",7)
+	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	refresh()
 
 func refresh()->void:
@@ -463,29 +487,8 @@ func open_menu(key:String)->void:
 			v.add_child(button("Toggle fullscreen",func():
 				get_window().mode=Window.MODE_WINDOWED if get_window().mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN))
 		"Equipment":
-			var grid:=GridContainer.new()
-			grid.columns=3
-			grid.add_theme_constant_override("h_separation",12)
-			grid.add_theme_constant_override("v_separation",12)
-			v.add_child(grid)
-			for i in range(Business.ITEMS.size()):
-				var idx:int=i
-				var data:Dictionary=Business.ITEMS[i]
-				var card:=panel(grid)
-				card.custom_minimum_size.x=400
-				var art:=TextureRect.new()
-				art.texture=load("res://art/"+["compute","database","network","cooling","ups","firewall"][i]+".svg")
-				art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-				art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				art.custom_minimum_size=Vector2(0,125)
-				card.add_child(art)
-				(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#e5e6d8"),Color("#9dd5c6")))
-				card.add_child(label(str(data.name),24,Color("#183e45")))
-				card.add_child(label(str(data.desc),17,Color("#385a5d")))
-				card.add_child(label("$%d  ·  $%d/day  ·  %.1f kW" % [data.cost,data.upkeep,data.power/1000.0],19,Color("#1f685b")))
-				var b:=button("Buy & place",func():selected=idx;close_menu(),true)
-				b.disabled=model.cash<int(data.cost)
-				card.add_child(b)
+			build_shop(v)
+
 		"Clients":
 			var offers:=HBoxContainer.new()
 			v.add_child(offers)
@@ -514,13 +517,22 @@ func open_menu(key:String)->void:
 			v.add_child(button("Hire technician  $600",func():model.hire();rebuild_workers();refresh();open_menu("Staff"),true))
 		"Rooms":
 			v.add_child(label("Office  ·  Break room  ·  Server hall",27))
-			v.add_child(label("The independent prototype includes built-in office and lounge spaces."))
+			v.add_child(label("Improve the lounge and reception with new furnishings.",22))
+			v.add_child(label("Interior improvements %d / 2" % model.furniture,25,MINT))
+			var furnish_button:=button("Furnish office  $450",func():
+				if model.furnish():
+					rebuild_site()
+					flash("New furnishings installed")
+				refresh()
+				open_menu("Rooms"),true)
+			furnish_button.disabled=model.cash<450 or model.furniture>=2
+			v.add_child(furnish_button)
 		"Upgrade":
 			v.add_child(label("Select installed equipment in the world to upgrade it.",24))
 			if model.devices.has(inspected):
 				var item:Dictionary=model.devices[inspected]
 				v.add_child(label("%s  Lv.%d / 5" % [Business.ITEMS[int(item.kind)].name,item.level],27,GOLD))
-				v.add_child(button("Upgrade  $%d" % Business.ITEMS[int(item.kind)].cost,func():model.upgrade(inspected);rebuild_devices();refresh();open_menu("Upgrade"),true))
+				v.add_child(button("Upgrade  $%d" % model.upgrade_cost(inspected),func():model.upgrade(inspected);rebuild_devices();refresh();open_menu("Upgrade"),true))
 		"Expand":
 			build_growth(v)
 
@@ -528,6 +540,8 @@ func advance_day()->void:
 	if model.cash>=0:
 		model.advance()
 		refresh()
+		if model.profit>0:
+			flash("Daily profit  +$%d" % model.profit)
 func show_title()->void:
 	game_hud.hide()
 	populate_showcase()
@@ -551,16 +565,25 @@ func show_title()->void:
 	logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.custom_minimum_size=Vector2(420,180)
+	logo.custom_minimum_size=Vector2(0,80)
 	v.add_child(logo)
+	var name:=label("DATA CENTER",34)
+	name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(name)
+	var title:=label("TYCOON",60,GOLD)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
 	v.add_child(label("Build your company. Grow your empire.",20,MINT))
 	v.add_child(button("New Game",start_new,true))
-	var cont:=button("Continue",start_new)
-	cont.disabled=true
-	v.add_child(cont)
+	continue_button=button("Continue",continue_game)
+	continue_button.disabled=not FileAccess.file_exists(SAVE_PATH)
+	v.add_child(continue_button)
 	v.add_child(button("Settings",func():open_menu("Settings")))
 	v.add_child(button("Exit",func():get_tree().quit()))
 func _process(delta:float)->void:
 	phase+=delta
+	if is_instance_valid(notice) and phase>notice_until:
+		notice.hide()
 	for i in range(staff_nodes.size()):
 		var p:Node3D=staff_nodes[i]
 		var span:float=maxf(1.0,float(model.size)-1.0)
@@ -830,3 +853,103 @@ func gradient_skin(key:String)->StyleBoxTexture:
 		skin.set_content_margin(side,10)
 	button_skins[key]=skin
 	return skin
+
+func build_shop(v:VBoxContainer)->void:
+	var tabs:=HBoxContainer.new()
+	v.add_child(tabs)
+	for i in range(5):
+		var group:int=i
+		var tab:=button(["Core","Power","Cooling","Security","AI"][i],func():
+			shop_group=group
+			shop_choice=shop_indices()[0]
+			open_menu("Equipment"),i==shop_group)
+		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tabs.add_child(tab)
+	var split:=HBoxContainer.new()
+	split.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	v.add_child(split)
+	var scroll:=ScrollContainer.new()
+	scroll.custom_minimum_size=Vector2(790,430)
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	split.add_child(scroll)
+	var tiles:=GridContainer.new()
+	tiles.columns=3
+	tiles.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tiles.add_theme_constant_override("h_separation",10)
+	tiles.add_theme_constant_override("v_separation",10)
+	scroll.add_child(tiles)
+	for idx in shop_indices():
+		var kind:int=idx
+		var data:Dictionary=Business.ITEMS[kind]
+		var card:=panel(tiles)
+		(card.get_parent() as PanelContainer).custom_minimum_size.x=248
+		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#e4e9da"),GOLD if kind==shop_choice else Color("#90c6b5")))
+		card.add_child(equipment_picture(kind,92))
+		var name_label:=label(str(data.name),19,Color("#1b4247"))
+		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		card.add_child(name_label)
+		card.add_child(label("$%d" % data.cost,21,Color("#1c6855")))
+		card.add_child(button("Select",func():
+			shop_choice=kind
+			open_menu("Equipment"),kind==shop_choice))
+	var details:=panel(split)
+	(details.get_parent() as PanelContainer).custom_minimum_size.x=400
+	var item:Dictionary=Business.ITEMS[shop_choice]
+	details.add_child(label(str(item.name),26,GOLD))
+	details.add_child(equipment_picture(shop_choice,135))
+	var desc:=label(str(item.desc),19)
+	desc.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	details.add_child(desc)
+	details.add_child(label("Purchase price  $%d\nDaily upkeep  $%d\nPower  %.1f kW\nUpgrade tiers  1–5" % [item.cost,item.upkeep,item.power/1000.0],20,MINT))
+	var buy:=button("Buy & place  $%d" % item.cost,func():
+		selected=shop_choice
+		close_menu()
+		flash("Choose an empty tile. Right click to cancel."),true)
+	buy.disabled=model.cash<int(item.cost)
+	details.add_child(buy)
+
+func equipment_picture(kind:int,height:int)->TextureRect:
+	var art:=TextureRect.new()
+	var family:int=Business.FAMILY[kind]
+	art.texture=load("res://art/"+["compute","database","network","cooling","ups","firewall"][family]+".svg")
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size.y=height
+	return art
+
+func shop_indices()->Array[int]:
+	var groups:Array=[[0,1,2,6,7,8,9,11],[4,12,13],[3,14,15],[5,16,17,18],[10,19]]
+	var result:Array[int]=[]
+	result.assign(groups[shop_group])
+	return result
+
+func save_game()->void:
+	var file:=FileAccess.open(SAVE_PATH,FileAccess.WRITE)
+	if file==null:
+		flash("Save failed")
+		return
+	file.store_string(JSON.stringify(model.snapshot()))
+	file.close()
+	flash("Company saved")
+
+func continue_game()->void:
+	var data:Variant=JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var restored=Business.new()
+	if not data is Dictionary or not restored.restore(data):
+		return
+	if is_instance_valid(title_screen):
+		title_screen.queue_free()
+		title_screen=null
+	model=restored
+	sun.rotation_degrees=Vector3(-40,-45,0)
+	sun.light_color=Color("#fff0c8")
+	rebuild_site()
+	game_hud.show()
+	refresh()
+
+func flash(message:String)->void:
+	if is_instance_valid(notice):
+		notice.text=message
+		notice.show()
+		notice_until=phase+2.7
