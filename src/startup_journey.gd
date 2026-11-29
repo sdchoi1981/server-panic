@@ -225,3 +225,32 @@ func restore(data) -> void:
 	profitable_days=clampi(int(data.get("profitable_days",0)),0,3)
 	result=str(data.get("result","")).substr(0,200)
 	graduated_day=maxi(0,int(data.get("graduated_day",0)))
+
+func upgrade_cost(model) -> int:
+	var cost: int=0
+	for key in {"server":2,"database":2,"network":1,"cooler":1}:
+		var target: int={"server":2,"database":2,"network":1,"cooler":1}[key]
+		cost+=maxi(0,target-int(model.equipment[key]))*int(model.EQUIPMENT[key].cost)
+	return cost
+
+func upgrade(model) -> bool:
+	if not active() or stage not in [3,5,6] or model.cash<upgrade_cost(model):
+		return false
+	var targets: Dictionary={"server":2,"database":2,"network":1,"cooler":1}
+	var needed: int=0
+	for key in targets:
+		needed+=maxi(0,int(targets[key])-int(model.equipment[key]))
+	var cells: Array[Vector2i]=[]
+	for y in range(model.grid_size):
+		for x in range(model.grid_size):
+			var cell:=Vector2i(x,y)
+			if not model.layout.has(model.cell_id(cell)) and model.equipment_allowed(cell):
+				cells.append(cell)
+	if cells.size()<needed:
+		return false
+	for key in targets:
+		while int(model.equipment[key])<int(targets[key]):
+			if not model.buy_at(key,cells.pop_front()):
+				return false
+	wire(model)
+	return true
