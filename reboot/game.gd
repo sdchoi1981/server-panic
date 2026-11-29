@@ -1,0 +1,1569 @@
+extends Node3D
+const Business=preload("res://business.gd")
+const PremiumEquipment=preload("res://premium_equipment.gd")
+var equipment_art=PremiumEquipment.new()
+const CampusArt=preload("res://campus_art.gd")
+var campus_art=CampusArt.new()
+var model=Business.new()
+var site:Node3D
+var props:Node3D
+var workers:Node3D
+var camera:Camera3D
+var ui:Control
+var overlay:Control
+var top:Label
+var stat_values:Array[Label]=[]
+var task_labels:Array[Label]=[]
+var utility_meters:Array[ProgressBar]=[]
+var right_panel:PanelContainer
+var dimmer:ColorRect
+var goals:Label
+var order:Label
+var action_button:Button
+var modal:PanelContainer
+var title_screen:Control
+var game_hud:Control
+var selected:int=-1
+var inspected:Vector2i=Vector2i(-1,-1)
+var cursor:MeshInstance3D
+var running:bool=false
+var timer:float=0
+var speed:float=1
+var phase:float=0
+var staff_nodes:Array[Node3D]=[]
+var materials:Dictionary={}
+var model_cache:Dictionary={}
+var asset_count:int=0
+var campus_lamps:Array[OmniLight3D]=[]
+var palette_cache:Dictionary={}
+var metric_bubbles:Array[Label]=[]
+var metric_panels:Array[PanelContainer]=[]
+var campus_env:Environment
+var fill_sun:DirectionalLight3D
+var roof_sections:Array[Node3D]=[]
+var roof_button:Button
+var exterior_mode:bool=false
+var journey_title:Label
+var journey_progress:ProgressBar
+var journey_caption:Label
+var order_art:TextureRect
+var order_name:Label
+var order_revenue:Label
+var order_progress:ProgressBar
+var placement_panel:PanelContainer
+var placement_label:Label
+var placement_ghost:Node3D
+var run_button:Button
+var speed_button:Button
+var button_skins:Dictionary={}
+var sun:DirectionalLight3D
+var shop_group:int=0
+var shop_choice:int=0
+var continue_button:Button
+var notice:Label
+var notice_until:float=0
+var sound:AudioStreamPlayer
+var audio_cues:Dictionary={}
+var audio_enabled:bool=true
+const SAVE_PATH="user://reboot_company.json"
+const TEAL=Color("#123e43")
+const MINT=Color("#8ee8c1")
+const GOLD=Color("#ffda80")
+const CREAM=Color("#fff1d4")
+func _ready()->void:
+	setup_world()
+	setup_ui()
+	setup_sound()
+	show_title()
+	if OS.get_cmdline_user_args().has("--capture-reboot"):
+		capture_reboot.call_deferred()
+
+func mat(hex:String)->StandardMaterial3D:
+	if not materials.has(hex):
+		var m:=StandardMaterial3D.new()
+		m.albedo_color=Color(hex)
+		m.roughness=0.62
+		if hex in ["#648c60","#c9c6bd","#bbbdb8","#a7c4cc","#525d65"]:
+			var noise:=FastNoiseLite.new()
+			noise.seed=87
+			noise.frequency=0.12
+			var tex:=NoiseTexture2D.new()
+			tex.width=128
+			tex.height=128
+			tex.seamless=true
+			tex.noise=noise
+			var ramp:=Gradient.new()
+			ramp.colors=PackedColorArray([Color(hex).darkened(0.06),Color(hex).lightened(0.04)])
+			tex.color_ramp=ramp
+			m.albedo_color=Color.WHITE
+			m.albedo_texture=tex
+		if hex in ["#79aab8","#c2d5d6"]:
+			m.roughness=0.18
+			m.metallic=0.18
+			m.rim_enabled=true
+			m.rim=0.3
+		elif hex in ["#283d49","#84959a","#768b96","#344a55"]:
+			m.metallic=0.30
+			m.roughness=0.40
+		if hex in ["#32c8bb","#709de9","#95f6bf","#44c5bc","#59e9ef","#f5d797","#f9c46e"]:
+			m.emission_enabled=true
+			m.emission=Color(hex)
+			m.emission_energy_multiplier=0.65
+		materials[hex]=m
+	return materials[hex]
+
+func box3(parent:Node3D,pos:Vector3,dimensions:Vector3,color:String)->MeshInstance3D:
+	var node:=MeshInstance3D.new()
+	var mesh:=BoxMesh.new()
+	mesh.size=dimensions
+	node.mesh=mesh
+	node.material_override=mat(color)
+	parent.add_child(node)
+	node.position=pos
+	return node
+
+func sphere3(parent:Node3D,pos:Vector3,r:float,color:String)->MeshInstance3D:
+	var node:=MeshInstance3D.new()
+	var mesh:=SphereMesh.new()
+	mesh.radius=r
+	mesh.height=r*2.0
+	mesh.radial_segments=20
+	mesh.rings=12
+	node.mesh=mesh
+	node.material_override=mat(color)
+	parent.add_child(node)
+	node.position=pos
+	return node
+
+func setup_world()->void:
+	var environment:=WorldEnvironment.new()
+	var env:=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("#789494")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("#e0e3f3")
+	env.ambient_light_energy=0.30
+	env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
+	campus_env=env
+	environment.environment=env
+	add_child(environment)
+	sun=DirectionalLight3D.new()
+	sun.rotation_degrees=Vector3(-36,-52,0)
+	sun.light_color=Color("#ffe2be")
+	sun.light_energy=0.70
+	sun.directional_shadow_max_distance=48.0
+	sun.shadow_enabled=true
+	add_child(sun)
+	fill_sun=DirectionalLight3D.new()
+	fill_sun.rotation_degrees=Vector3(-30,135,0)
+	fill_sun.light_color=Color("#92c8ec")
+	fill_sun.light_energy=0.18
+	add_child(fill_sun)
+	camera=Camera3D.new()
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	add_child(camera)
+	camera.current=true
+	site=Node3D.new()
+	add_child(site)
+	props=Node3D.new()
+	add_child(props)
+	workers=Node3D.new()
+	add_child(workers)
+	cursor=box3(self,Vector3.ZERO,Vector3(0.94,0.035,0.94),"#8ae8b3")
+	cursor.hide()
+	rebuild_site()
+
+func clear_node(node:Node3D)->void:
+	for child in node.get_children():
+		node.remove_child(child)
+		child.queue_free()
+
+func tree_at(parent:Node3D,x:float,z:float)->void:
+	campus_art.tree(parent,Vector3(x,0,z),roundi(x*131+z*73))
+
+func plant(parent:Node3D,x:float,z:float)->void:
+	place_asset(parent,"plant",Vector3(x,0.10,z),0.46,true,x+z)
+
+func rebuild_site()->void:
+	clear_node(site)
+	asset_count=0
+	campus_lamps.clear()
+	roof_sections.clear()
+	var n:float=float(model.size)
+	var length:float=n+5.0
+	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+24,0.35,length+24),"#648c60")
+	box3(site,Vector3(n/2-0.8,-0.14,n/2+0.6),Vector3(n+8.2,0.20,n+6.0),"#899b81")
+	box3(site,Vector3(n/2,-0.03,n/2),Vector3(n+0.32,0.16,n+0.32),"#a8afb2")
+	for x in range(model.size):
+		for z in range(model.size):
+			var tile_color:String="#a7c4cc" if z%3==2 else ("#c9c6bd" if (x+z)%2==0 else "#bbbdb8")
+			box3(site,Vector3(x+0.5,0.055,z+0.5),Vector3(0.986,0.09,0.986),tile_color)
+	# Cutaway walls: back and left, transparent glazing between pale structural pillars.
+	for i in range(model.size):
+		for side in range(2):
+			var p:Vector3=Vector3(i+0.5,0.92,0) if side==0 else Vector3(-2.14,0.92,i+0.5)
+			var dims:Vector3=Vector3(1.0,1.84,0.13) if side==0 else Vector3(0.13,1.84,1.0)
+			box3(site,p-Vector3(0,0.68,0),Vector3(dims.x,0.48,dims.z),"#e9e1cf")
+			box3(site,p+Vector3(0,0.76,0),Vector3(dims.x,0.32,dims.z),"#e9e1cf")
+			var pane:Vector3=Vector3(0.91,1.2,0.06) if side==0 else Vector3(0.06,1.2,0.91)
+			var glass:=box3(site,p+Vector3(0,0.08,0),pane,"#79aab8")
+			glass.material_override=glass_material()
+			glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			box3(site,p+Vector3(0,0.94,0),Vector3(dims.x,0.15,dims.z),"#faf0d9")
+	# Adjacent office and lounge are real geometry; equipment hall remains editable.
+	box3(site,Vector3(-1.1,0.04,n*0.5),Vector3(2.1,0.15,n),"#e9cf9f")
+	for i in range(2):
+		var z:float=0.85+float(i)*1.45
+		place_asset(site,"desk",Vector3(-1.08,0.12,z),1.32,false)
+		place_asset(site,"monitor",Vector3(-1.30,0.60,z-0.05),0.53,false)
+		place_asset(site,"keyboard",Vector3(-0.93,0.62,z+0.15),0.34,false)
+		place_asset(site,"chair",Vector3(-1.08,0.12,z+0.62),0.68,true,PI)
+	var lounge:float=n-1.12
+	box3(site,Vector3(-1.05,0.14,lounge),Vector3(1.80,0.025,1.85),"#b78f67")
+	place_asset(site,"sofa",Vector3(-1.39,0.15,lounge),1.15,false,PI/2.0)
+	place_asset(site,"coffee",Vector3(-0.65,0.15,lounge+0.25),0.62,false)
+	place_asset(site,"shelf",Vector3(-1.82,0.12,lounge-0.78),0.92,true)
+	place_asset(site,"lamp",Vector3(-1.80,0.12,lounge+0.68),0.98,true)
+	plant(site,-0.30,n-0.25)
+	plant(site,-1.80,0.20)
+	# Glass entrance canopy and loading bay.
+	box3(site,Vector3(n*0.5,0.02,n+0.55),Vector3(n+4.1,0.12,1.0),"#e7d9bf")
+	box3(site,Vector3(n*0.43,1.15,n+0.27),Vector3(2.0,0.17,0.65),"#247e82")
+	for x in [n*0.43-0.9,n*0.43+0.9]:
+		box3(site,Vector3(x,0.57,n+0.27),Vector3(0.12,1.15,0.12),"#e9dfca")
+	box3(site,Vector3(n*0.5,0.005,n+2.2),Vector3(n+5.4,0.06,1.9),"#525d65")
+	for i in range(int(n)+3):
+		box3(site,Vector3(i-1.0,0.044,n+2.2),Vector3(0.48,0.012,0.045),"#f6de8b")
+	box3(site,Vector3(n+1.0,0.015,n*0.55),Vector3(1.9,0.07,n+1),"#68737a")
+	for i in range(3):
+		box3(site,Vector3(n+1.0,0.06,n*0.5+float(i)*0.9),Vector3(1.5,0.015,0.035),"#f4f0db")
+	# Imported delivery vehicle and city trees replace primitive placeholders.
+	place_asset(site,"truck",Vector3(n+0.95,0.05,n+0.03),1.75,false,PI/2.0)
+	for i in range(5):
+		tree_at(site,-2.7,float(i)*n/4.0)
+		tree_at(site,float(i)*n/4.0,-1.3)
+	for i in range(model.size):
+		if i%2==0:
+			plant(site,float(i)+0.3,n+0.9)
+	decorate_site(n)
+	if model.furniture>0:
+		plant(site,-0.45,n-0.55)
+		box3(site,Vector3(-1.05,0.47,n-1.7),Vector3(0.62,0.48,0.36),"#be9662")
+	if model.furniture>1:
+		box3(site,Vector3(-1.75,0.58,n-2.2),Vector3(0.45,0.94,0.45),"#4c777b")
+		box3(site,Vector3(-1.75,0.73,n-1.96),Vector3(0.35,0.40,0.03),"#92d8c9")
+	build_architecture(n)
+	build_premium_campus(n)
+	build_room_details(n)
+	build_signature_facade(n)
+	build_campus_envelope(n)
+	camera.size=n*1.16+3.8
+	camera.position=Vector3(n*0.5+15,12.8,n*0.5+18)
+	camera.look_at(Vector3(n*0.5+0.9,0,n*0.5-0.9))
+	rebuild_devices()
+
+func rebuild_devices()->void:
+	clear_node(props)
+	for cell in model.devices:
+		var item:Dictionary=model.devices[cell]
+		var rack:Node3D=equipment_art.build(props,int(item.kind),int(item.level))
+		rack.position=Vector3(cell.x+0.5,0.10,cell.y+0.5)
+	rebuild_workers()
+
+func rebuild_workers()->void:
+	clear_node(workers)
+	staff_nodes.clear()
+	for i in range(model.staff):
+		var person:=Node3D.new()
+		workers.add_child(person)
+		campus_art.technician(person,i)
+		staff_nodes.append(person)
+
+
+func style(fill:Color,edge:Color)->StyleBoxFlat:
+	var s:=StyleBoxFlat.new()
+	s.bg_color=fill
+	s.border_color=edge
+	s.set_border_width_all(2)
+	s.border_blend=true
+	s.set_corner_radius_all(16)
+	s.set_content_margin_all(10)
+	s.shadow_color=Color("#10282c55")
+	s.shadow_size=10
+	s.shadow_offset=Vector2(0,3)
+	return s
+func label(text:String,px:int=20,tint:Color=CREAM)->Label:
+	var l:=Label.new()
+	l.text=text
+	l.add_theme_font_size_override("font_size",px)
+	l.add_theme_color_override("font_color",tint)
+	return l
+func button(text:String,cb:Callable,primary:bool=false)->Button:
+	var b:=Button.new()
+	b.text=text
+	b.custom_minimum_size.y=48
+	b.add_theme_font_size_override("font_size",22)
+	b.add_theme_stylebox_override("normal",gradient_skin("gold" if primary else "teal"))
+	b.add_theme_stylebox_override("hover",gradient_skin("gold_hover" if primary else "mint"))
+	b.add_theme_stylebox_override("pressed",gradient_skin("pressed"))
+	b.add_theme_stylebox_override("disabled",gradient_skin("disabled"))
+	b.add_theme_color_override("font_disabled_color",Color("#91a5a1"))
+	b.add_theme_color_override("font_color",Color("#163d41") if primary else CREAM)
+	b.pressed.connect(func():play_cue("click"))
+	b.pressed.connect(cb)
+	return b
+func panel(parent:Control)->VBoxContainer:
+	var p:=PanelContainer.new()
+	p.add_theme_stylebox_override("panel",style(TEAL,Color("#72bfb4")))
+	parent.add_child(p)
+	var v:=VBoxContainer.new()
+	v.add_theme_constant_override("separation",10)
+	p.add_child(v)
+	return v
+func setup_ui()->void:
+	var layer:=CanvasLayer.new()
+	add_child(layer)
+	ui=Control.new()
+	layer.add_child(ui)
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	game_hud=Control.new()
+	ui.add_child(game_hud)
+	game_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	game_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var header:=panel(game_hud)
+	var hp:PanelContainer=header.get_parent()
+	hp.add_theme_stylebox_override("panel",style(Color("#0c3039ed"),Color("#7dc7bc")))
+	hp.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	hp.offset_left=12
+	hp.offset_right=-12
+	hp.offset_top=10
+	hp.offset_bottom=88
+	var row:=HBoxContainer.new()
+	header.add_child(row)
+	var brand_group:=HBoxContainer.new()
+	row.add_child(brand_group)
+	var emblem:=TextureRect.new()
+	emblem.texture=preload("res://art/equipment.svg")
+	emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	emblem.custom_minimum_size=Vector2(50,48)
+	brand_group.add_child(emblem)
+	var brand:=VBoxContainer.new()
+	brand_group.add_child(brand)
+	brand.add_child(label("DATA CENTER",19))
+	brand.add_child(label("TYCOON",29,GOLD))
+	for key in ["COMPANY","CASH","DAILY PROFIT","REPUTATION","DAY"]:
+		var stat:=panel(row)
+		(stat.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var stat_title:=HBoxContainer.new()
+		stat.add_child(stat_title)
+		var icon:=TextureRect.new()
+		icon.texture=load("res://art/"+{"COMPANY":"rooms","CASH":"clients","DAILY PROFIT":"upgrade","REPUTATION":"staff","DAY":"expand"}[key]+".svg")
+		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size=Vector2(20,20)
+		stat_title.add_child(icon)
+		stat_title.add_child(label(key,13,Color("#a9d7d2")))
+		var value:=label("",23,MINT if key=="DAILY PROFIT" else GOLD if key=="CASH" else CREAM)
+		stat.add_child(value)
+		stat_values.append(value)
+	run_button=button("▶",func():running=not running;refresh())
+	row.add_child(run_button)
+	row.add_child(button("Next day",advance_day))
+	speed_button=button("1×",func():speed=3.0 if speed==1 else 1.0;refresh())
+	row.add_child(speed_button)
+	row.add_child(button("Save",save_game))
+	roof_button=button("Roof",toggle_exterior)
+	roof_button.add_theme_font_size_override("font_size",16)
+	row.add_child(roof_button)
+	make_world_bubbles()
+	var right:=panel(game_hud)
+	var rp:PanelContainer=right.get_parent()
+	right_panel=rp
+	rp.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	rp.offset_left=-338
+	rp.offset_right=-14
+	rp.offset_top=105
+	var journey:=panel(right)
+	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#123c47"),Color("#77bdb4")))
+	journey.add_child(label("YOUR COMPANY JOURNEY",15,GOLD))
+	journey_title=label("",25,CREAM)
+	journey_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	journey.add_child(journey_title)
+	journey_progress=make_meter()
+	journey.add_child(journey_progress)
+	journey_caption=label("",15,MINT)
+	journey.add_child(journey_caption)
+	for title in ["Capacity","Power","Cooling"]:
+		var line:=HBoxContainer.new()
+		right.add_child(line)
+		var caption:=label(title,15)
+		caption.custom_minimum_size.x=75
+		line.add_child(caption)
+		var meter:=make_meter()
+		meter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		line.add_child(meter)
+		utility_meters.append(meter)
+	var customer:=panel(right)
+	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#ede6d1"),GOLD))
+	customer.add_child(label("★  NEXT OPPORTUNITY",16,Color("#61522e")))
+	order_art=TextureRect.new()
+	order_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	order_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	order_art.custom_minimum_size.y=96
+	customer.add_child(order_art)
+	order_name=label("",24,Color("#193d40"))
+	customer.add_child(order_name)
+	order_revenue=label("",24,Color("#207a5d"))
+	customer.add_child(order_revenue)
+	order=label("",17,Color("#193d40"))
+	order.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	customer.add_child(order)
+	order_progress=make_meter()
+	customer.add_child(order_progress)
+	action_button=button("Prepare order",next_action,true)
+	make_action(action_button)
+	customer.add_child(action_button)
+	var nav:=panel(game_hud)
+	var np:PanelContainer=nav.get_parent()
+	np.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	np.offset_left=65
+	np.offset_right=-65
+	np.offset_top=-115
+	np.offset_bottom=-12
+	var links:=HBoxContainer.new()
+	nav.add_child(links)
+	for title in ["Equipment","Rooms","Staff","Clients","Upgrade","Expand"]:
+		var key:String=title
+		var b:=button(title,func():open_menu(key))
+		b.add_theme_font_size_override("font_size",24)
+		b.icon=load("res://art/"+key.to_lower()+".svg")
+		b.expand_icon=true
+		b.add_theme_constant_override("icon_max_width",42)
+		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size.y=82
+		b.add_theme_font_size_override("font_size",19)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		links.add_child(b)
+	build_placement_panel()
+	overlay=Control.new()
+	ui.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	dimmer=ColorRect.new()
+	dimmer.color=Color(0.02,0.09,0.11,0.48)
+	dimmer.mouse_filter=Control.MOUSE_FILTER_STOP
+	overlay.add_child(dimmer)
+	dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dimmer.hide()
+	notice=label("",22,GOLD)
+	game_hud.add_child(notice)
+	notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	notice.offset_top=116
+	notice.offset_left=-380
+	notice.offset_right=380
+	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	notice.add_theme_color_override("font_outline_color",Color("#13383c"))
+	notice.add_theme_constant_override("outline_size",7)
+	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	refresh()
+
+func refresh()->void:
+	var values:Array=["Lv.%d" % model.rank,"$%d" % model.cash,"%+d/day" % model.profit,"%.0f / 100" % model.reputation,"%03d" % model.day]
+	for i in range(stat_values.size()):
+		stat_values[i].text=values[i]
+	var done:Array=[model.capacity()>0,not model.clients.is_empty(),model.staff>0,model.profit>0]
+	var step:int=0
+	for check in done:
+		if check:
+			step+=1
+	journey_progress.value=step*25
+	journey_caption.text="%d / 4 startup milestones" % step
+	if model.capacity()==0:
+		journey_title.text="Build your first service"
+	elif model.clients.is_empty():
+		journey_title.text="Sign your first customer"
+	elif model.staff==0:
+		journey_title.text="Hire a technician"
+	elif model.profit<=0:
+		journey_title.text="Earn your first profit"
+	else:
+		journey_title.text="Grow your business"
+	run_button.text="Ⅱ" if running else "▶"
+	speed_button.text="%d×" % int(speed)
+	utility_meters[0].value=100.0*model.demand()/maxf(1.0,model.capacity())
+	utility_meters[1].value=100.0*model.power()/maxf(1.0,model.supply())
+	utility_meters[1].modulate=Color("#ff9c87") if model.power()>model.supply() else Color.WHITE
+	utility_meters[2].value=100.0*model.heat()/maxf(1.0,model.cooling())
+	utility_meters[2].modulate=Color("#ff9c87") if model.heat()>model.cooling() else Color.WHITE
+	if metric_bubbles.size()==3:
+		metric_bubbles[0].text="RACKS  %d / %d" % [model.devices.size(),model.size*(model.size-floori(float(model.size)/3.0))]
+		metric_bubbles[1].text="POWER  %.1f / %.1f kW" % [model.power()/1000.0,model.supply()/1000.0]
+		metric_bubbles[2].text="TEAM  %d / 8" % model.staff
+	var idx:int=next_client()
+	if idx>=0:
+		var c:Dictionary=Business.CLIENTS[idx]
+		var available:int=maxi(0,model.capacity()-model.demand())
+		order_art.texture=load("res://art/client_"+["garage","cloud","games"][idx]+".svg")
+		order_name.text=str(c.name)
+		order_revenue.text="+$%d / day" % c.fee
+		order.text="%s\nCapacity %d / %d\nSigning bonus $%d" % [c.industry,mini(available,int(c.load)),c.load,c.bonus]
+		order_progress.value=100.0*available/maxf(1.0,float(c.load))
+		action_button.text="Sign contract" if available>=int(c.load) else "Build equipment"
+	else:
+		order_art.texture=preload("res://art/rank_3.svg")
+		order_name.text="Ready to expand"
+		order_revenue.text="$%d / day" % model.profit
+		order.text="All launch contracts signed. Expand the facility and reach your next company rank."
+		order_progress.value=100
+		action_button.text="Company growth"
+	if model.capacity()>0 and not model.clients.is_empty() and model.staff==0:
+		action_button.text="Hire technician"
+	update_placement_panel()
+
+func next_client()->int:
+	for i in range(Business.CLIENTS.size()):
+		if not i in model.clients:
+			return i
+	return -1
+func next_action()->void:
+	if model.capacity()>0 and not model.clients.is_empty() and model.staff==0:
+		open_menu("Staff")
+		return
+	var idx:int=next_client()
+	if idx<0:
+		open_menu("Expand")
+	elif model.accept(idx):
+		refresh()
+		flash("New customer signed!")
+		play_cue("reward")
+	else:
+		open_menu("Equipment")
+
+func close_menu()->void:
+	if is_instance_valid(modal):
+		modal.queue_free()
+		modal=null
+	if is_instance_valid(dimmer):
+		dimmer.hide()
+	if is_instance_valid(right_panel):
+		right_panel.show()
+
+func open_menu(key:String)->void:
+	if exterior_mode and key in ["Equipment","Upgrade","Expand"]:
+		toggle_exterior()
+	close_menu()
+	cancel_placement()
+	ui.move_child(overlay,ui.get_child_count()-1)
+	dimmer.show()
+	right_panel.hide()
+	var v:=panel(overlay)
+	modal=v.get_parent()
+	modal.add_theme_stylebox_override("panel",gradient_skin("panel"))
+	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	modal.offset_left=-645
+	modal.offset_right=645
+	modal.offset_top=-326
+	modal.offset_bottom=326
+	var h:=HBoxContainer.new()
+	v.add_child(h)
+	var heading:=label({"Equipment":"EQUIPMENT SHOP","Clients":"CUSTOMER CONTRACTS","Expand":"COMPANY GROWTH"}.get(key,key.to_upper()),30,GOLD)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	h.add_child(heading)
+	h.add_child(button("×",close_menu))
+	match key:
+		"Settings":
+			v.add_child(label("Display settings",26,GOLD))
+			v.add_child(button("Toggle sound",func():audio_enabled=not audio_enabled))
+			v.add_child(button("Toggle fullscreen",func():
+				get_window().mode=Window.MODE_WINDOWED if get_window().mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN))
+		"Equipment":
+			build_shop(v)
+
+		"Clients":
+			var offers:=HBoxContainer.new()
+			v.add_child(offers)
+			for i in range(Business.CLIENTS.size()):
+				var idx:int=i
+				var data:Dictionary=Business.CLIENTS[i]
+				var card:=panel(offers)
+				(card.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#e9e7d7"),Color("#e9bd66") if i==next_client() else Color("#8bc4b8")))
+				card.add_child(label(str(data.name),28,Color("#193f48")))
+				card.add_child(label(str(data.industry),17,Color("#49696a")))
+				card.add_child(label(["STARTER","GROWTH","ADVANCED"][i],15,Color("#236c64")))
+				var illustration:=TextureRect.new()
+				illustration.texture=load("res://art/client_"+["garage","cloud","games"][i]+".svg")
+				illustration.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+				illustration.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				illustration.custom_minimum_size.y=180
+				card.add_child(illustration)
+				card.add_child(label("Demand  %d\nAvailability  %.0f%%\nRevenue  $%d/day\nSigning bonus  $%d" % [data.load,data.sla,data.fee,data.bonus],21,Color("#236c64")))
+				var b:=button("Signed" if i in model.clients else "Accept order",func():model.accept(idx);refresh();open_menu("Clients"),true)
+				b.disabled=i in model.clients or model.capacity()<model.demand()+int(data.load)
+				make_action(b)
+				card.add_child(b)
+				var status:=label("CONTRACT ACTIVE" if i in model.clients else ("READY TO SIGN" if not b.disabled else "NEEDS MORE CAPACITY"),15,Color("#31685e"))
+				status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+				card.add_child(status)
+		"Staff":
+			v.add_child(label("Your team  %d / 8" % model.staff,30))
+			v.add_child(label("Operations technicians maintain your facility.",22))
+			v.add_child(button("Hire technician  $600",func():model.hire();rebuild_workers();refresh();open_menu("Staff"),true))
+		"Rooms":
+			v.add_child(label("Office  ·  Break room  ·  Server hall",27))
+			v.add_child(label("Improve the lounge and reception with new furnishings.",22))
+			v.add_child(label("Interior improvements %d / 2" % model.furniture,25,MINT))
+			var furnish_button:=button("Furnish office  $450",func():
+				if model.furnish():
+					rebuild_site()
+					flash("New furnishings installed")
+				refresh()
+				open_menu("Rooms"),true)
+			furnish_button.disabled=model.cash<450 or model.furniture>=2
+			v.add_child(furnish_button)
+		"Upgrade":
+			v.add_child(label("Select installed equipment in the world to upgrade it.",24))
+			if model.devices.has(inspected):
+				var item:Dictionary=model.devices[inspected]
+				v.add_child(label("%s  Lv.%d / 5" % [Business.ITEMS[int(item.kind)].name,item.level],27,GOLD))
+				v.add_child(button("Upgrade  $%d" % model.upgrade_cost(inspected),func():model.upgrade(inspected);rebuild_devices();refresh();open_menu("Upgrade"),true))
+		"Expand":
+			build_growth(v)
+
+func advance_day()->void:
+	if model.cash>=0:
+		model.advance()
+		refresh()
+		if model.profit>0:
+			flash("Daily profit  +$%d" % model.profit)
+func show_title()->void:
+	game_hud.hide()
+	exterior_mode=false
+	populate_showcase()
+	title_screen=Control.new()
+	ui.add_child(title_screen)
+	title_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title_screen.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var v:=panel(title_screen)
+	var p:PanelContainer=v.get_parent()
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	p.offset_left=45
+	p.offset_right=540
+	p.offset_top=-305
+	p.offset_bottom=305
+	p.add_theme_stylebox_override("panel",gradient_skin("panel"))
+	sun.rotation_degrees=Vector3(-25,-65,0)
+	sun.light_color=Color("#ffd19a")
+	fill_sun.light_energy=0.24
+	camera.look_at(Vector3(float(model.size)*0.5-1.55,0,float(model.size)*0.5+1.45))
+	var logo:=TextureRect.new()
+	logo.texture=preload("res://art/title_logo.svg")
+	logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size=Vector2(0,130)
+	v.add_child(logo)
+	var name:=label("DATA CENTER",34)
+	name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(name)
+	var title:=label("TYCOON",68,GOLD)
+	title.add_theme_color_override("font_outline_color",Color("#092e38"))
+	title.add_theme_constant_override("outline_size",9)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	v.add_child(label("Build your company. Grow your empire.",20,MINT))
+	v.add_child(button("New Game",start_new,true))
+	continue_button=button("Continue",continue_game)
+	continue_button.disabled=not FileAccess.file_exists(SAVE_PATH)
+	v.add_child(continue_button)
+	v.add_child(button("Settings",func():open_menu("Settings")))
+	v.add_child(button("Exit",func():get_tree().quit()))
+func _process(delta:float)->void:
+	phase+=delta
+	update_world_bubbles()
+	if is_instance_valid(notice) and phase>notice_until:
+		notice.hide()
+	for i in range(staff_nodes.size()):
+		var p:Node3D=staff_nodes[i]
+		var span:float=maxf(1.0,float(model.size)-1.0)
+		var t:float=fposmod(phase*0.65+i*1.8,span*2.0)
+		var direction:float=1.0 if t<span else -1.0
+		p.position=Vector3(0.5+(t if t<span else span*2.0-t),0.09+absf(sin(phase*8.0+i))*0.025,2.5+3.0*(i%maxi(1,floori(float(model.size)/3.0))))
+		p.rotation.y=direction*PI/2.0
+		p.rotation.z=sin(phase*8.0+i)*0.025
+		campus_art.animate(p,phase+i*0.6,true)
+	if running and not is_instance_valid(title_screen):
+		timer+=delta*speed
+		if timer>=10.0:
+			timer=0
+			advance_day()
+func cell_at(pos:Vector2)->Vector2i:
+	if exterior_mode:
+		return Vector2i(-1,-1)
+	var origin:Vector3=camera.project_ray_origin(pos)
+	var direction:Vector3=camera.project_ray_normal(pos)
+	var hit:Variant=Plane(Vector3.UP,0.10).intersects_ray(origin,direction)
+	if hit==null:
+		return Vector2i(-1,-1)
+	return Vector2i(floori(hit.x),floori(hit.z))
+func _unhandled_input(event:InputEvent)->void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+		if is_instance_valid(modal):
+			close_menu()
+		else:
+			cancel_placement()
+		return
+	if is_instance_valid(title_screen) or is_instance_valid(modal):
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_B: open_menu("Equipment")
+			KEY_C: open_menu("Clients")
+			KEY_N: advance_day()
+			KEY_R: toggle_exterior()
+	if event is InputEventMouseMotion and selected>=0:
+		var cell:Vector2i=cell_at(event.position)
+		move_placement_preview(cell)
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index==MOUSE_BUTTON_RIGHT:
+			cancel_placement()
+		elif event.button_index==MOUSE_BUTTON_LEFT:
+			var cell:Vector2i=cell_at(event.position)
+			if selected>=0 and model.place(selected,cell):
+				rebuild_devices()
+				refresh()
+				flash("Installed: "+str(Business.ITEMS[selected].name))
+				play_cue("build")
+				move_placement_preview(cell)
+			elif selected<0 and model.devices.has(cell):
+				inspected=cell
+				open_menu("Upgrade")
+		elif event.button_index==MOUSE_BUTTON_WHEEL_UP:
+			camera.size=maxf(6,camera.size*0.9)
+		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
+			camera.size=minf(35,camera.size*1.1)
+
+func start_new()->void:
+	exterior_mode=false
+	if is_instance_valid(title_screen):
+		title_screen.queue_free()
+		title_screen=null
+	close_menu()
+	model=Business.new()
+	sun.rotation_degrees=Vector3(-40,-45,0)
+	sun.light_color=Color("#ffe2be")
+	fill_sun.light_energy=0.18
+	rebuild_site()
+	game_hud.show()
+	refresh()
+
+# Title showroom is independent of actual new-game funds and progress.
+func populate_showcase()->void:
+	model=Business.new()
+	model.cash=150000
+	model.size=8
+	for x in range(1,7):
+		for z in [0,1,3,4]:
+			model.place(0 if x%3==0 else (1 if x%3==1 else 2),Vector2i(x,z))
+	for x in range(8):
+		model.place(3 if x%2==0 else 4,Vector2i(x,6))
+	for x in range(4):
+		model.place(4,Vector2i(x,7))
+	for i in range(4):
+		model.hire()
+	for i in range(Business.CLIENTS.size()):
+		model.accept(i)
+	model.advance()
+	rebuild_site()
+
+func save_frame(name:String)->bool:
+	for frame in range(3):
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+	return get_viewport().get_texture().get_image().save_png("res://build/"+name+".png")==OK
+
+func capture_reboot()->void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+	if asset_count<12:
+		push_error("Imported world assets missing")
+		get_tree().quit(1)
+		return
+	if not await save_frame("title"):
+		get_tree().quit(1)
+		return
+	start_new()
+	if not await save_frame("startup"):
+		get_tree().quit(1)
+		return
+	for i in range(3):
+		if not model.place(i,Vector2i(i+1,0)):
+			get_tree().quit(1)
+			return
+	if not model.accept(0) or not model.hire():
+		get_tree().quit(1)
+		return
+	rebuild_devices()
+	advance_day()
+	if not await save_frame("first-customer"):
+		get_tree().quit(1)
+		return
+	open_menu("Equipment")
+	if not await save_frame("equipment-shop"):
+		get_tree().quit(1)
+		return
+	close_menu()
+	selected=0
+	start_placement_preview()
+	move_placement_preview(Vector2i(0,1))
+	if not await save_frame("equipment-placement"):
+		get_tree().quit(1)
+		return
+	cancel_placement()
+	open_menu("Clients")
+	if not await save_frame("customer-contracts"):
+		get_tree().quit(1)
+		return
+	open_menu("Expand")
+	if not await save_frame("company-growth"):
+		get_tree().quit(1)
+		return
+	close_menu()
+	populate_showcase()
+	refresh()
+	notice.hide()
+	if not await save_frame("expanded-showcase"):
+		get_tree().quit(1)
+		return
+	toggle_exterior()
+	if not await save_frame("campus-exterior"):
+		get_tree().quit(1)
+		return
+	toggle_exterior()
+	get_tree().quit(0)
+
+func decorate_site(n:float)->void:
+	# Continuous grounds, front glass facade, structural columns and street furniture.
+	for i in range(model.size):
+		var x:float=float(i)+0.5
+		if absf(x-n*0.43)>1.05:
+			box3(site,Vector3(x,0.30,n+0.02),Vector3(0.96,0.50,0.14),"#c2d5d6")
+			box3(site,Vector3(x,0.57,n+0.02),Vector3(0.96,0.09,0.19),"#f3e6cf")
+		box3(site,Vector3(float(i),0.91,0.11),Vector3(0.07,1.55,0.17),"#e1e1d9")
+		box3(site,Vector3(x,0.38,0.13),Vector3(0.93,0.055,0.08),"#a8c4c6")
+		box3(site,Vector3(x,1.53,0.13),Vector3(0.93,0.055,0.08),"#d8e5e2")
+		box3(site,Vector3(x,0.94,0.14),Vector3(0.025,1.15,0.06),"#b5d2d3")
+		box3(site,Vector3(-2.04,0.91,float(i)),Vector3(0.18,1.55,0.07),"#e1e1d9")
+	for x in [n*0.43-0.65,n*0.43+0.65]:
+		box3(site,Vector3(x,0.60,n+0.25),Vector3(0.05,1.03,0.07),"#385e65")
+		box3(site,Vector3(x,0.58,n+0.30),Vector3(0.06,0.25,0.06),"#d8be80")
+	box3(site,Vector3(n*0.43,1.25,n+0.6),Vector3(1.8,0.26,0.08),"#1d6a70")
+	for j in range(3):
+		box3(site,Vector3(n*0.43,0.08+j*0.016,n+0.35+j*0.16),Vector3(1.95,0.055,0.20),"#bdc7bf")
+	var sign:=Label3D.new()
+	sign.text="DATA CENTER"
+	sign.font_size=42
+	sign.pixel_size=0.005
+	sign.modulate=Color("#e8fff2")
+	site.add_child(sign)
+	sign.position=Vector3(n*0.43,1.25,n+0.65)
+	for i in range(model.size):
+		var x:float=float(i)+0.4
+		if absf(x-n*0.43)>1.0:
+			box3(site,Vector3(x,0.13,n+0.95),Vector3(0.65,0.23,0.38),"#426b47")
+			campus_art.flowerbed(site,Vector3(x,0.24,n+0.95),i+10)
+		if i%2==0:
+			box3(site,Vector3(x,0.36,n+1.22),Vector3(0.075,0.70,0.075),"#3c5154")
+			box3(site,Vector3(x,0.72,n+1.22),Vector3(0.13,0.13,0.13),"#f5d797")
+	# Additional roads at the perimeter and distant buildings.
+	box3(site,Vector3(n/2,0.0,n+4.3),Vector3(n+28,0.06,1.7),"#515c63")
+	for i in range(22):
+		box3(site,Vector3(i-7,0.045,n+4.3),Vector3(0.44,0.018,0.045),"#ead498")
+	for i in range(8):
+		var x:float=-7.0+i*3.4
+		place_asset(site,["tower_a","tower_b","tower_c"][i%3],Vector3(x,0,-5.5-float(i%2)*1.2),2.8+float(i%3)*0.8,true,PI/2.0)
+		tree_at(site,x+1.5,-2.9)
+	place_asset(site,"car",Vector3(n+1.05,0.05,n*0.45),1.28,false,PI/2.0)
+	for j in range(3):
+		box3(site,Vector3(n-0.48+j*0.23,0.23,n+0.67),Vector3(0.21,0.38,0.34),"#bd925a")
+		box3(site,Vector3(n-0.48+j*0.23,0.427,n+0.67),Vector3(0.045,0.012,0.34),"#e4c395")
+	for i in range(model.size*4):
+		for j in range(3):
+			box3(site,Vector3(float(i)*0.25-1.5,0.093,n+0.26+j*0.23),Vector3(0.24,0.015,0.22),"#c9c7b6" if (i+j)%2==0 else "#d8d2c0")
+	for i in range(5):
+		var px:float=-4.0+float(i)*2.8
+		tree_at(site,px,n+5.9)
+
+func make_meter()->ProgressBar:
+	var bar:=ProgressBar.new()
+	bar.show_percentage=false
+	bar.max_value=100
+	bar.custom_minimum_size=Vector2(90,12)
+	var base:=style(Color("#092b30"),Color("#527d80"))
+	base.set_content_margin_all(0)
+	base.set_corner_radius_all(6)
+	var fill:=style(Color("#57d5a6"),Color("#a5f4d6"))
+	fill.set_content_margin_all(0)
+	fill.set_corner_radius_all(6)
+	bar.add_theme_stylebox_override("background",base)
+	bar.add_theme_stylebox_override("fill",fill)
+	return bar
+
+func build_growth(v:VBoxContainer)->void:
+	var names:Array=["Startup","Regional","Enterprise","Cloud","Global"]
+	var ranks:=HBoxContainer.new()
+	v.add_child(ranks)
+	for i in range(5):
+		var card:=panel(ranks)
+		(card.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var art:=TextureRect.new()
+		art.texture=load("res://art/rank_"+str(i+1)+".svg")
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.custom_minimum_size.y=110
+		card.add_child(art)
+		var name_label:=label(names[i],21,GOLD if i+1==model.rank else CREAM)
+		name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		card.add_child(name_label)
+		var lock_label:=label("CURRENT" if i+1==model.rank else ("COMPLETE" if i+1<model.rank else "LOCKED"),14,MINT)
+		lock_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		card.add_child(lock_label)
+	var body:=HBoxContainer.new()
+	v.add_child(body)
+	var checklist:=panel(body)
+	(checklist.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	checklist.add_child(label("PROMOTION GOALS",23,GOLD))
+	var needed:int=mini(12,6+model.rank*2)
+	var targets:Array=[["Facility",model.size,needed],["Signed customers",model.clients.size(),mini(model.rank,3)],["Employees",model.staff,model.rank]]
+	for t in targets:
+		checklist.add_child(label("%s  %d / %d" % t,20))
+		var meter:=make_meter()
+		meter.value=100.0*float(t[1])/maxf(1.0,float(t[2]))
+		checklist.add_child(meter)
+	var reward:=panel(body)
+	(reward.get_parent() as PanelContainer).custom_minimum_size.x=320
+	reward.add_child(label("PROMOTION REWARD",22,GOLD))
+	reward.add_child(label("$%d" % (2500*model.rank),44,MINT))
+	reward.add_child(label("New company rank",20))
+	var promote:=button("Claim promotion",func():model.promote();refresh();open_menu("Expand"),true)
+	promote.disabled=model.rank>=5 or model.size<needed or model.clients.size()<mini(model.rank,3) or model.staff<model.rank or model.cash<0
+	reward.add_child(promote)
+	v.add_child(button("Expand facility  $3,500",func():
+		if model.expand():
+			rebuild_site()
+		refresh()
+		open_menu("Expand"),true))
+
+func gradient_skin(key:String)->StyleBoxTexture:
+	if button_skins.has(key):
+		return button_skins[key]
+	var palettes:Dictionary={
+		"gold":["#fff4b5","#f0c34d","#c78c2b","#ffe8a1"],
+		"gold_hover":["#fffbd9","#ffdc78","#dfa33a","#fff0bd"],
+		"teal":["#327f7e","#17585d","#10383e","#7fd9c6"],
+		"mint":["#4a9d90","#21766e","#18524e","#a4ffda"],
+		"pressed":["#23585c","#19454c","#12343b","#72b0a8"],
+		"disabled":["#394d50","#304347","#26393e","#53696c"],
+		"panel":["#215b64","#10383f","#0a252d","#75c7bd"],
+		"action":["#9cffe0","#25d5a5","#087e72","#b7ffdf"],
+		"action_hover":["#d4ffe9","#5ae8b7","#119d84","#f1ffe0"]
+	}
+	var colors:Array=palettes[key]
+	var svg:String='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="%s"/><stop offset=".45" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient></defs><rect x="2" y="3" width="96" height="59" rx="14" fill="#0b272d"/><rect x="2" y="1" width="96" height="57" rx="13" fill="url(#g)" stroke="%s" stroke-width="2"/><path d="M15 6H85" stroke="#ffffff" opacity=".3" stroke-width="2" stroke-linecap="round"/></svg>' % colors
+	var image:=Image.new()
+	image.load_svg_from_string(svg)
+	var skin:=StyleBoxTexture.new()
+	skin.texture=ImageTexture.create_from_image(image)
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+		skin.set_texture_margin(side,16)
+		skin.set_content_margin(side,10)
+	button_skins[key]=skin
+	return skin
+
+func build_shop(v:VBoxContainer)->void:
+	var tabs:=HBoxContainer.new()
+	v.add_child(tabs)
+	for i in range(5):
+		var group:int=i
+		var tab:=button(["Core","Power","Cooling","Security","AI"][i],func():
+			shop_group=group
+			shop_choice=shop_indices()[0]
+			open_menu("Equipment"),i==shop_group)
+		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tabs.add_child(tab)
+	var split:=HBoxContainer.new()
+	split.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	v.add_child(split)
+	var scroll:=ScrollContainer.new()
+	scroll.custom_minimum_size=Vector2(790,430)
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	split.add_child(scroll)
+	var tiles:=GridContainer.new()
+	tiles.columns=3
+	tiles.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tiles.add_theme_constant_override("h_separation",10)
+	tiles.add_theme_constant_override("v_separation",10)
+	scroll.add_child(tiles)
+	for idx in shop_indices():
+		var kind:int=idx
+		var data:Dictionary=Business.ITEMS[kind]
+		var card:=panel(tiles)
+		(card.get_parent() as PanelContainer).custom_minimum_size.x=248
+		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#e6eee7"),GOLD if kind==shop_choice else Color("#8bb9ad")))
+		card.add_child(equipment_picture(kind,95))
+		var name_label:=label(str(data.name),19,Color("#1b4247"))
+		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		card.add_child(name_label)
+		card.add_child(label("$%d  ·  $%d/day" % [data.cost,data.upkeep],19,Color("#1c6855")))
+		var choose:=button("Selected" if kind==shop_choice else "Select",func():
+			shop_choice=kind
+			open_menu("Equipment"),kind==shop_choice)
+		choose.custom_minimum_size.y=38
+		choose.add_theme_font_size_override("font_size",18)
+		card.add_child(choose)
+	var details:=panel(split)
+	(details.get_parent() as PanelContainer).custom_minimum_size.x=400
+	var item:Dictionary=Business.ITEMS[shop_choice]
+	details.add_child(label(str(item.name),26,GOLD))
+	details.add_child(equipment_picture(shop_choice,170))
+	var desc:=label(str(item.desc),19)
+	desc.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	details.add_child(desc)
+	details.add_child(label("Purchase price  $%d\nDaily upkeep  $%d\nPower  %.1f kW\nUpgrade tiers  1–5" % [item.cost,item.upkeep,item.power/1000.0],20,MINT))
+	var buy:=button("Buy & place  $%d" % item.cost,func():
+		selected=shop_choice
+		close_menu()
+		start_placement_preview()
+		flash("Choose an empty tile. Right click to cancel."),true)
+	buy.disabled=model.cash<int(item.cost)
+	make_action(buy)
+	details.add_child(buy)
+
+func equipment_picture(kind:int,height:int)->TextureRect:
+	return equipment_art.preview(kind,height)
+
+func shop_indices()->Array[int]:
+	var groups:Array=[[0,1,2,6,7,8,9,11],[4,12,13],[3,14,15],[5,16,17,18],[10,19]]
+	var result:Array[int]=[]
+	result.assign(groups[shop_group])
+	return result
+
+func save_game()->void:
+	var file:=FileAccess.open(SAVE_PATH,FileAccess.WRITE)
+	if file==null:
+		flash("Save failed")
+		return
+	file.store_string(JSON.stringify(model.snapshot()))
+	file.close()
+	flash("Company saved")
+
+func continue_game()->void:
+	exterior_mode=false
+	var data:Variant=JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var restored=Business.new()
+	if not data is Dictionary or not restored.restore(data):
+		return
+	if is_instance_valid(title_screen):
+		title_screen.queue_free()
+		title_screen=null
+	model=restored
+	sun.rotation_degrees=Vector3(-40,-45,0)
+	sun.light_color=Color("#ffe2be")
+	fill_sun.light_energy=0.18
+	rebuild_site()
+	game_hud.show()
+	refresh()
+
+func flash(message:String)->void:
+	if is_instance_valid(notice):
+		notice.text=message
+		notice.show()
+		notice_until=phase+2.7
+
+func glass_material()->StandardMaterial3D:
+	if not materials.has("glass"):
+		var m:=StandardMaterial3D.new()
+		m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color=Color(0.43,0.76,0.83,0.34)
+		m.roughness=0.12
+		m.metallic=0.12
+		m.rim_enabled=true
+		m.rim=0.45
+		materials["glass"]=m
+	return materials["glass"]
+
+func cylinder3(parent:Node3D,pos:Vector3,radius:float,height:float,color:String)->MeshInstance3D:
+	var node:=MeshInstance3D.new()
+	var mesh:=CylinderMesh.new()
+	mesh.top_radius=radius
+	mesh.bottom_radius=radius
+	mesh.height=height
+	mesh.radial_segments=32
+	node.mesh=mesh
+	node.material_override=mat(color)
+	parent.add_child(node)
+	node.position=pos
+	return node
+
+func build_architecture(n:float)->void:
+	# Real cutaway facade: raised plinth, dark fascia, entrance glazing and loading canopy.
+	box3(site,Vector3(n/2-1.05,-0.055,n/2),Vector3(n+2.35,0.26,n+0.25),"#b3bcb6")
+	box3(site,Vector3(n/2-1.0,1.95,-0.05),Vector3(n+2.25,0.14,0.30),"#e6e0d1")
+	box3(site,Vector3(-2.14,1.95,n/2),Vector3(0.29,0.14,n+0.15),"#e6e0d1")
+	box3(site,Vector3(n/2-1.0,1.84,-0.13),Vector3(n+2.25,0.05,0.12),"#387d83")
+	box3(site,Vector3(-2.16,1.84,n/2),Vector3(0.12,0.05,n),"#387d83")
+	var entry_x:float=n*0.43
+	for dx in [-0.45,0.45]:
+		var glass:=box3(site,Vector3(entry_x+dx,0.60,n+0.23),Vector3(0.84,1.02,0.035),"#79aab8")
+		glass.material_override=glass_material()
+		glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		box3(site,Vector3(entry_x+dx,0.60,n+0.25),Vector3(0.025,1.02,0.04),"#b9d0c7")
+		box3(site,Vector3(entry_x+dx*0.26,0.57,n+0.27),Vector3(0.04,0.18,0.04),"#d8ba75")
+	var loading_x:float=n-0.7
+	box3(site,Vector3(loading_x,1.23,n+0.15),Vector3(1.65,0.13,0.75),"#48666c")
+	for dx in [-0.70,0.70]:
+		box3(site,Vector3(loading_x+dx,0.66,n+0.15),Vector3(0.10,1.28,0.12),"#b6b7aa")
+	# Landscape islands and curbs instead of uniform green.
+	for i in range(model.size):
+		var px:float=float(i)
+		if i%2==0:
+			box3(site,Vector3(px-1.1,0.045,n+3.48),Vector3(1.55,0.08,0.68),"#a8a998")
+			box3(site,Vector3(px-1.1,0.125,n+3.48),Vector3(1.38,0.12,0.51),"#4a7849")
+			for j in range(2):
+				campus_art.flowerbed(site,Vector3(px-1.4+j*0.62,0.19,n+3.48),i*3+j)
+	for i in range(6):
+		box3(site,Vector3(entry_x-0.8+i*0.32,0.047,n+2.2),Vector3(0.19,0.012,1.55),"#e4e2cf")
+	# Utility service pipes run outside the playable hall.
+	for j in range(2):
+		var pipe:=cylinder3(site,Vector3(n+0.18,0.36+j*0.16,n*0.29),0.045,n*0.48,"#429ca9" if j==0 else "#d5aa51")
+		pipe.rotation.x=PI/2
+		for i in range(3):
+			box3(site,Vector3(n+0.18,0.15+j*0.16,n*0.10+i*n*0.20),Vector3(0.13,0.30,0.12),"#596e70")
+
+func setup_sound()->void:
+	sound=AudioStreamPlayer.new()
+	add_child(sound)
+	for key in ["click","build","reward"]:
+		var seconds:float=0.09 if key=="click" else (0.22 if key=="build" else 0.48)
+		var count:int=int(22050*seconds)
+		var samples:=PackedByteArray()
+		samples.resize(count*2)
+		for i in range(count):
+			var t:float=float(i)/22050.0
+			var hz:float=640.0 if key=="click" else (440.0 if key=="build" else 523.25*pow(1.25,floorf(t/0.12)))
+			var amp:float=sin(PI*float(i)/float(count))*0.16
+			samples.encode_s16(i*2,int(sin(TAU*hz*t)*amp*32767.0))
+		var stream:=AudioStreamWAV.new()
+		stream.format=AudioStreamWAV.FORMAT_16_BITS
+		stream.mix_rate=22050
+		stream.data=samples
+		audio_cues[key]=stream
+
+func play_cue(key:String)->void:
+	if audio_enabled and is_instance_valid(sound) and audio_cues.has(key):
+		sound.stream=audio_cues[key]
+		sound.play()
+
+# Fit genuine imported meshes to the world scale using their combined local AABB.
+func place_asset(parent:Node3D,key:String,pos:Vector3,target:float,by_height:bool,yaw:float=0.0)->Node3D:
+	if not model_cache.has(key):
+		var path:String="res://assets/models/"+key+".glb"
+		var resource:Resource=load(path)
+		if not resource is PackedScene:
+			push_error("Missing GLB: "+path)
+			return null
+		model_cache[key]=resource
+	var scene:PackedScene=model_cache[key]
+	var item:=scene.instantiate() as Node3D
+	if item==null:
+		push_error("Invalid GLB root: "+key)
+		return null
+	var holder:=Node3D.new()
+	parent.add_child(holder)
+	holder.position=pos
+	holder.rotation.y=yaw
+	holder.add_child(item)
+	if key in ["tree","oak","bush","flowers","plant","truck","car"]:
+		apply_palette(item,key)
+	var bounds:Dictionary={"box":AABB(),"valid":false}
+	mesh_bounds(item,Transform3D.IDENTITY,bounds)
+	if not bounds.valid:
+		push_error("Empty GLB: "+key)
+		holder.queue_free()
+		return null
+	var aabb:AABB=bounds.box
+	var unit:float=aabb.size.y if by_height else maxf(aabb.size.x,aabb.size.z)
+	var factor:float=target/maxf(unit,0.001)
+	item.scale*=factor
+	item.position-=Vector3(aabb.get_center().x,aabb.position.y,aabb.get_center().z)*factor
+	asset_count+=1
+	return holder
+
+func mesh_bounds(node:Node,transform:Transform3D,result:Dictionary)->void:
+	var local:Transform3D=transform
+	if node is Node3D:
+		local=transform*(node as Node3D).transform
+	if node is MeshInstance3D:
+		var mesh_node:=node as MeshInstance3D
+		if mesh_node.mesh!=null:
+			var box:AABB=local*mesh_node.get_aabb()
+			result.box=(result.box as AABB).merge(box) if result.valid else box
+			result.valid=true
+	for child in node.get_children():
+		mesh_bounds(child,local,result)
+
+# Chamfered industrial enclosure with real faces and normals.
+func beveled_rack(parent:Node3D,pos:Vector3,dimensions:Vector3,bevel:float,color:String)->MeshInstance3D:
+	var hx:float=dimensions.x/2.0
+	var hz:float=dimensions.z/2.0
+	var hy:float=dimensions.y/2.0
+	var points:Array[Vector2]=[Vector2(-hx+bevel,-hz),Vector2(hx-bevel,-hz),Vector2(hx,-hz+bevel),Vector2(hx,hz-bevel),Vector2(hx-bevel,hz),Vector2(-hx+bevel,hz),Vector2(-hx,hz-bevel),Vector2(-hx,-hz+bevel)]
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i in range(8):
+		var a:Vector2=points[i]
+		var b:Vector2=points[(i+1)%8]
+		var bottom_a:=Vector3(a.x,-hy,a.y)
+		var bottom_b:=Vector3(b.x,-hy,b.y)
+		var top_a:=Vector3(a.x,hy,a.y)
+		var top_b:=Vector3(b.x,hy,b.y)
+		for vertex in [bottom_a,bottom_b,top_a,top_a,bottom_b,top_b,Vector3(0,hy,0),top_a,top_b,Vector3(0,-hy,0),bottom_b,bottom_a]:
+			st.add_vertex(vertex)
+	st.generate_normals()
+	var node:=MeshInstance3D.new()
+	node.mesh=st.commit()
+	var material:StandardMaterial3D=mat(color).duplicate()
+	material.cull_mode=BaseMaterial3D.CULL_DISABLED
+	node.material_override=material
+	parent.add_child(node)
+	node.position=pos
+	return node
+
+func apply_palette(node:Node,key:String)->void:
+	if node is MeshInstance3D:
+		var mesh_node:=node as MeshInstance3D
+		if mesh_node.mesh!=null:
+			for surface in range(mesh_node.mesh.get_surface_count()):
+				var source:Material=mesh_node.get_active_material(surface)
+				if source is StandardMaterial3D:
+					var cache_key:String=key+":"+str(source.get_instance_id())
+					if not palette_cache.has(cache_key):
+						var m:StandardMaterial3D=source.duplicate()
+						m.roughness=0.86
+						m.metallic=0.0
+						if m.albedo_texture!=null:
+							var img:Image=m.albedo_texture.get_image()
+							if img!=null and not img.is_empty():
+								if img.is_compressed():
+									img.decompress()
+								img.convert(Image.FORMAT_RGBA8)
+								if img.get_width()>256 or img.get_height()>256:
+									img.resize(256,256,Image.INTERPOLATE_NEAREST)
+								for y in range(img.get_height()):
+									for x in range(img.get_width()):
+										img.set_pixel(x,y,remap_color(img.get_pixel(x,y),key))
+								m.albedo_texture=ImageTexture.create_from_image(img)
+						else:
+							m.albedo_color=remap_color(m.albedo_color,key)
+						palette_cache[cache_key]=m
+					mesh_node.set_surface_override_material(surface,palette_cache[cache_key])
+	for child in node.get_children():
+		apply_palette(child,key)
+
+func remap_color(c:Color,key:String)->Color:
+	if key in ["tree","oak","bush","plant","flowers"] and c.g>c.r*1.10 and c.b>c.r*1.08:
+		var result:=Color.from_hsv(0.27 if key!="flowers" else 0.93,0.61,clampf(c.v*0.72,0.15,0.82),c.a)
+		return result
+	if key in ["car","truck"] and c.s>0.38:
+		return Color.from_hsv(0.51,0.19 if key=="car" else 0.46,c.v*0.85,c.a)
+	return c
+
+func build_premium_campus(n:float)->void:
+	# New campus lighting: wall washers, inset rack aisles and illuminated entrance.
+	for x in range(model.size):
+		for z in range(model.size):
+			if z%3==2:
+				for line in range(3):
+					box3(site,Vector3(x+0.5,0.105,z+0.20+line*0.24),Vector3(0.72,0.015,0.055),"#6f8995")
+				box3(site,Vector3(x+0.5,0.12,z+0.08),Vector3(0.78,0.012,0.022),"#59e9ef")
+	for i in range(model.size):
+		var px:float=float(i)+0.5
+		box3(site,Vector3(px,1.80,0.18),Vector3(0.75,0.035,0.04),"#59e9ef")
+		if i%2==0:
+			var light:=OmniLight3D.new()
+			site.add_child(light)
+			light.position=Vector3(px,1.35,n+0.6)
+			light.light_color=Color("#ffd49a")
+			light.light_energy=0.22
+			light.omni_range=2.8
+			campus_lamps.append(light)
+			cylinder3(site,Vector3(px,0.32,n+1.15),0.06,0.48,"#40555b")
+			cylinder3(site,Vector3(px,0.59,n+1.15),0.075,0.13,"#f9c46e")
+	for p in [Vector3(-1.1,1.55,1.2),Vector3(-1.0,1.35,n-1.15)]:
+		var lamp:=OmniLight3D.new()
+		site.add_child(lamp)
+		lamp.position=p
+		lamp.light_color=Color("#ffd6a3")
+		lamp.light_energy=0.38
+		lamp.omni_range=2.9
+	var wall:=box3(site,Vector3(-2.00,1.08,1.78),Vector3(0.06,0.53,1.25),"#153b48")
+	for i in range(7):
+		var h:float=0.08+0.045*float((i*5)%7)
+		box3(site,Vector3(-1.962,0.88+h/2.0,1.31+0.145*i),Vector3(0.025,h,0.09),"#59e9ef")
+	var sign:=box3(site,Vector3(-0.80,0.48,n+3.52),Vector3(1.90,0.66,0.14),"#183f48")
+	box3(site,Vector3(-0.8,0.86,n+3.52),Vector3(1.98,0.045,0.18),"#59e9ef")
+	var caption:=Label3D.new()
+	caption.text="DATA CENTER"
+	caption.font_size=38
+	caption.pixel_size=0.0045
+	caption.modulate=Color("#e1fff6")
+	site.add_child(caption)
+	caption.position=Vector3(-0.8,0.48,n+3.61)
+
+func make_world_bubbles()->void:
+	for i in range(3):
+		var p:=PanelContainer.new()
+		game_hud.add_child(p)
+		p.add_theme_stylebox_override("panel",style(Color("#103b45e8"),Color("#6dd7c7")))
+		p.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var l:=label("",16,MINT)
+		l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		p.add_child(l)
+		metric_panels.append(p)
+		metric_bubbles.append(l)
+
+func update_world_bubbles()->void:
+	if metric_panels.size()!=3 or not is_instance_valid(camera):
+		return
+	var n:float=float(model.size)
+	var places:Array[Vector3]=[Vector3(n*0.50,2.15,0.5),Vector3(n-0.15,1.70,n-0.9),Vector3(-1.08,1.48,1.1)]
+	var view:Vector2=get_viewport().get_visible_rect().size
+	for i in range(3):
+		var p:PanelContainer=metric_panels[i]
+		var target:Vector2=camera.unproject_position(places[i])
+		p.position=target-Vector2(p.size.x/2.0,p.size.y+12)
+		p.visible=not is_instance_valid(modal) and not is_instance_valid(title_screen) and target.x>20 and target.x<view.x-380 and target.y>150 and target.y<view.y-160 and (model.devices.size()>0 if i!=2 else model.staff>0)
+
+func build_room_details(n:float)->void:
+	# Glass-partitioned control room, amber lounge, and an actual loading door.
+	for i in range(3):
+		var z:float=0.4+i*1.05
+		box3(site,Vector3(-0.035,0.23,z),Vector3(0.055,0.34,0.98),"#4d757b")
+		var pane:=box3(site,Vector3(-0.035,0.61,z),Vector3(0.035,0.40,0.98),"#79aab8")
+		pane.material_override=glass_material()
+		pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		box3(site,Vector3(-0.035,0.83,z),Vector3(0.065,0.055,0.99),"#d9d6c6")
+		box3(site,Vector3(-0.035,0.46,z-0.49),Vector3(0.065,0.78,0.065),"#98b0b0")
+	for i in range(2):
+		var z:float=0.85+float(i)*1.45
+		# Add a luminous data display, mounted above the desk and facing the camera.
+		box3(site,Vector3(-1.28,0.79,z-0.19),Vector3(0.54,0.30,0.055),"#213b49")
+		box3(site,Vector3(-1.28,0.79,z-0.153),Vector3(0.48,0.24,0.02),"#316677")
+		for j in range(6):
+			var h:float=0.035+float((i+j*3)%5)*0.028
+			box3(site,Vector3(-1.47+j*0.075,0.69+h/2,z-0.14),Vector3(0.045,h,0.014),"#59e9ef")
+		campus_art.oval(site,Vector3(-0.60,0.65,z+0.18),Vector3(0.11,0.12,0.11),"#d2a674")
+	for i in range(3):
+		box3(site,Vector3(-1.88,0.41+i*0.20,n-1.9),Vector3(0.16,0.04,0.55),"#b38c55")
+		for j in range(4):
+			box3(site,Vector3(-1.88,0.49+i*0.20,n-2.10+j*0.12),Vector3(0.14,0.12,0.08),["#c78a62","#4b9298","#d4c676","#628bad"][j])
+	# Split glass bays on the front retain visibility into the playable floor.
+	for i in range(model.size):
+		var x:float=float(i)+0.5
+		if absf(x-n*0.43)>1.05 and x<n-1.35:
+			var panel_glass:=box3(site,Vector3(x,0.53,n+0.105),Vector3(0.91,0.57,0.045),"#79aab8")
+			panel_glass.material_override=glass_material()
+			panel_glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			box3(site,Vector3(x-0.47,0.53,n+0.13),Vector3(0.06,0.66,0.07),"#d4d6cc")
+			box3(site,Vector3(x,0.85,n+0.13),Vector3(0.96,0.065,0.10),"#b6c8c8")
+	var loading_x:float=n-0.72
+	for slat in range(6):
+		box3(site,Vector3(loading_x,0.87+slat*0.047,n+0.16),Vector3(1.22,0.038,0.075),"#6a858a")
+	for side in [-1,1]:
+		for i in range(6):
+			box3(site,Vector3(loading_x+side*0.72,0.16+i*0.17,n+0.23),Vector3(0.075,0.085,0.035),"#e7b658" if i%2==0 else "#283e46")
+	# Street curbs and a more complete campus boundary.
+	for i in range(model.size+4):
+		var x:float=float(i)-1.5
+		box3(site,Vector3(x,0.11,n+1.29),Vector3(0.96,0.13,0.14),"#aaa99a")
+		box3(site,Vector3(x,0.09,n+3.18),Vector3(0.96,0.13,0.14),"#c3c2ad")
+	for i in range(4):
+		var z:float=0.8+i*1.4
+		box3(site,Vector3(n+1.96,0.10,z),Vector3(0.16,0.12,1.32),"#a3a99d")
+	# Small EV charger with a status lamp.
+	box3(site,Vector3(n+1.7,0.38,n*0.47-0.5),Vector3(0.20,0.64,0.22),"#cad5cd")
+	box3(site,Vector3(n+1.7,0.53,n*0.47-0.375),Vector3(0.14,0.19,0.03),"#214751")
+	box3(site,Vector3(n+1.7,0.56,n*0.47-0.352),Vector3(0.09,0.08,0.015),"#59e9ef")
+
+func make_action(b:Button)->void:
+	b.add_theme_stylebox_override("normal",gradient_skin("action"))
+	b.add_theme_stylebox_override("hover",gradient_skin("action_hover"))
+	b.add_theme_color_override("font_color",Color("#063b3a"))
+
+func build_signature_facade(n:float)->void:
+	# Modern full-width facade on the non-playable apron. Keep the grid and ray plane intact.
+	var entry:float=n*0.43
+	var left:float=-2.05
+	var right:float=n-1.55
+	for i in range(int(n)+2):
+		var x:float=left+0.5+i
+		if x>right or absf(x-entry)<1.05:
+			continue
+		box3(site,Vector3(x,0.18,n+0.13),Vector3(0.96,0.27,0.20),"#b3b5b2")
+		var g:=box3(site,Vector3(x,0.53,n+0.17),Vector3(0.91,0.65,0.055),"#79aab8")
+		g.material_override=glass_material()
+		g.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		box3(site,Vector3(x-0.47,0.55,n+0.18),Vector3(0.075,0.73,0.10),"#556d76")
+		box3(site,Vector3(x,0.87,n+0.15),Vector3(0.99,0.09,0.19),"#e0d9c9")
+		box3(site,Vector3(x,0.81,n+0.26),Vector3(0.88,0.018,0.025),"#f9c46e")
+	# Layered canopy with dark fascia and metal seams.
+	box3(site,Vector3(entry,1.18,n+0.55),Vector3(2.18,0.12,1.05),"#244b59")
+	box3(site,Vector3(entry,1.26,n+0.77),Vector3(2.27,0.12,0.59),"#216f77")
+	box3(site,Vector3(entry,1.22,n+1.065),Vector3(2.24,0.028,0.025),"#59e9ef")
+	for x in [entry-0.98,entry+0.98]:
+		box3(site,Vector3(x,0.61,n+0.76),Vector3(0.10,1.16,0.12),"#889fa3")
+	# Lounge courtyard and warm reception space.
+	box3(site,Vector3(-1.15,0.105,n+0.69),Vector3(1.78,0.07,0.74),"#cfb58b")
+	place_asset(site,"plant",Vector3(-1.82,0.13,n+0.83),0.47,true)
+	place_asset(site,"plant",Vector3(-0.46,0.13,n+0.83),0.47,true)
+	# Building envelope seams, lower sill and contrasting metallic crown.
+	for i in range(model.size):
+		var x:float=i+0.5
+		box3(site,Vector3(x,1.91,-0.19),Vector3(0.97,0.10,0.075),"#bac8c9")
+		box3(site,Vector3(x,0.24,-0.12),Vector3(0.96,0.045,0.09),"#798d94")
+		box3(site,Vector3(x,1.87,-0.05),Vector3(0.025,0.15,0.31),"#617983")
+	# Parking bay geometry and realistic wheel stops.
+	for i in range(3):
+		var z:float=n*0.5+i*0.90
+		box3(site,Vector3(n+1.70,0.09,z+0.36),Vector3(0.19,0.11,0.59),"#a7a99c")
+		box3(site,Vector3(n+1.70,0.16,z+0.36),Vector3(0.18,0.015,0.55),"#f5d797")
+	# Break up the surrounding plain with hedges, paved rear access and flowering planters.
+	box3(site,Vector3(n/2-0.8,-0.04,-2.45),Vector3(n+4.5,0.11,1.25),"#9ca9a0")
+	for i in range(int(n)+3):
+		var x:float=i-1.6
+		box3(site,Vector3(x,0.045,-2.4),Vector3(0.97,0.022,1.08),"#b0b7ab" if i%2==0 else "#a6b0a5")
+	for i in range(6):
+		var x:float=-2.4+i*(n+3.5)/5.0
+		campus_art.flowerbed(site,Vector3(x,0.12,-1.88),i+50)
+
+func toggle_exterior()->void:
+	exterior_mode=not exterior_mode
+	for section in roof_sections:
+		section.visible=exterior_mode
+	cancel_placement()
+	if is_instance_valid(roof_button):
+		roof_button.text="Inside" if exterior_mode else "Roof"
+
+# Fixed service annex and switchable roof. Nothing alters the playable floor.
+func build_campus_envelope(n:float)->void:
+	var wing:=Node3D.new()
+	site.add_child(wing)
+	var ax:float=n*0.64
+	box3(wing,Vector3(ax,0.79,-0.87),Vector3(n*0.68,1.58,1.30),"#a8b6b5")
+	box3(wing,Vector3(ax,1.59,-0.87),Vector3(n*0.68+0.14,0.15,1.45),"#334d5c")
+	box3(wing,Vector3(ax,1.69,-0.87),Vector3(n*0.68+0.18,0.06,1.48),"#deded0")
+	for i in range(maxi(2,floori(n*0.64))):
+		var x:float=ax-n*0.30+float(i)*0.91
+		box3(wing,Vector3(x,1.14,-1.54),Vector3(0.70,0.42,0.04),"#436975")
+		box3(wing,Vector3(x,1.14,-1.568),Vector3(0.62,0.34,0.014),"#7fb2bd")
+	for i in range(3):
+		var x:float=ax-n*0.21+float(i)*n*0.20
+		box3(wing,Vector3(x,1.86,-0.87),Vector3(0.78,0.31,0.83),"#8d9ca0")
+		equipment_art.fan(wing,Vector3(x,2.045,-0.87),0.25)
+	# Left office roof strip and permanent parapet establish a believable building section.
+	box3(wing,Vector3(-2.19,1.96,n*0.50),Vector3(0.24,0.23,n+0.25),"#264b59")
+	box3(wing,Vector3(n*0.5-1.0,1.96,-0.09),Vector3(n+2.3,0.23,0.28),"#264b59")
+	box3(wing,Vector3(-2.19,2.10,n*0.50),Vector3(0.28,0.05,n+0.30),"#e6ddd0")
+	box3(wing,Vector3(n*0.5-1.0,2.10,-0.09),Vector3(n+2.4,0.05,0.33),"#e6ddd0")
+	# Wide, transparent entrance volume with a sign mounted in front of the canopy.
+	var entry:float=n*0.43
+	box3(wing,Vector3(entry,1.43,n+0.93),Vector3(2.20,0.28,0.14),"#185d68")
+	var sign:=Label3D.new()
+	sign.text="DATA CENTER"
+	sign.font_size=52
+	sign.pixel_size=0.005
+	sign.modulate=Color("#edfff4")
+	wing.add_child(sign)
+	sign.position=Vector3(entry,1.43,n+1.015)
+	# Solid enclosed exterior mode can be toggled without blocking interior placement.
+	var roof:=Node3D.new()
+	site.add_child(roof)
+	roof_sections.append(roof)
+	box3(roof,Vector3(n/2-1.05,2.16,n/2),Vector3(n+2.25,0.20,n+0.30),"#a0acaa")
+	box3(roof,Vector3(n/2-1.05,2.29,n/2),Vector3(n+2.05,0.07,n+0.10),"#3d5663")
+	for side in [-1,1]:
+		box3(roof,Vector3(n/2-1.05,2.36,n/2+side*(n/2+0.13)),Vector3(n+2.28,0.22,0.16),"#d6d9d1")
+		box3(roof,Vector3(n/2-1.05+side*(n+2.12)/2,2.36,n/2),Vector3(0.16,0.22,n+0.30),"#d6d9d1")
+	for x in range(model.size):
+		for z in range(model.size):
+			if z%3==0:
+				box3(roof,Vector3(x+0.5,2.345,z+0.5),Vector3(0.94,0.025,0.94),"#4d6571")
+	for i in range(4):
+		var x:float=0.6+i*(n-1.2)/3.0
+		box3(roof,Vector3(x,2.52,0.83),Vector3(0.92,0.31,0.90),"#a5b4b8")
+		equipment_art.fan(roof,Vector3(x,2.70,0.83),0.32)
+	for i in range(model.size):
+		var x:float=i+0.5
+		if absf(x-entry)>1.0:
+			var g:=box3(roof,Vector3(x,1.46,n+0.07),Vector3(0.91,1.16,0.06),"#79aab8")
+			g.material_override=glass_material()
+			box3(roof,Vector3(x-0.47,1.46,n+0.09),Vector3(0.07,1.25,0.10),"#526d79")
+		var z:float=i+0.5
+		var side_glass:=box3(roof,Vector3(n+0.04,1.06,z),Vector3(0.065,1.96,0.92),"#79aab8")
+		side_glass.material_override=glass_material()
+		box3(roof,Vector3(n+0.09,1.06,z-0.47),Vector3(0.10,2.07,0.07),"#687e85")
+	roof.visible=exterior_mode
+
+func build_placement_panel()->void:
+	var v:=panel(game_hud)
+	placement_panel=v.get_parent()
+	placement_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	placement_panel.offset_left=-360
+	placement_panel.offset_right=360
+	placement_panel.offset_top=-235
+	placement_panel.offset_bottom=-128
+	var row:=HBoxContainer.new()
+	v.add_child(row)
+	placement_label=label("",20,GOLD)
+	placement_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(placement_label)
+	row.add_child(button("Cancel",cancel_placement))
+	v.add_child(label("Left click to place · Right click / Esc to cancel",16,MINT))
+	placement_panel.hide()
+
+func update_placement_panel()->void:
+	if not is_instance_valid(placement_panel):
+		return
+	placement_panel.visible=selected>=0 and not exterior_mode and not is_instance_valid(modal)
+	if selected>=0:
+		var item:Dictionary=Business.ITEMS[selected]
+		placement_label.text="%s · $%d per unit" % [item.name,item.cost]
+
+func start_placement_preview()->void:
+	if is_instance_valid(placement_ghost):
+		placement_ghost.queue_free()
+	placement_ghost=equipment_art.build(self,selected,1)
+	placement_ghost.hide()
+	update_placement_panel()
+
+func move_placement_preview(cell:Vector2i)->void:
+	var valid:bool=model.valid(cell) and not model.devices.has(cell) and model.cash>=int(Business.ITEMS[selected].cost)
+	cursor.visible=valid
+	cursor.position=Vector3(cell.x+0.5,0.14,cell.y+0.5)
+	if is_instance_valid(placement_ghost):
+		placement_ghost.visible=valid
+		placement_ghost.position=Vector3(cell.x+0.5,0.12,cell.y+0.5)
+	update_placement_panel()
+	if not valid:
+		placement_label.text+=" · unavailable"
+
+func cancel_placement()->void:
+	selected=-1
+	cursor.hide()
+	if is_instance_valid(placement_ghost):
+		placement_ghost.queue_free()
+		placement_ghost=null
+	update_placement_panel()
