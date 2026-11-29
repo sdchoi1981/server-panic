@@ -106,3 +106,6 @@ New utility/traffic incidents pause the customer-led simulation and direct playe
 
 ## RC43 Industrial Art
 Replaces all 20 equipment cells with a new industrial 256px SVG atlas: detailed server bays, storage drawers, network ports, power enclosures and cooling fans. Replaces floor textures and 36 worker frames with original assets; simplifies insulated metal walls, warning beacons and controls; removes decorative cats from map and advice panel. Does not change simulation or purchasing footprint. The existing 11-chapter automated movie is retained and renamed RC43 for like-for-like inspection. No release packaging. Visual quality and runtime performance require actual rendered review; this remains an isometric 2D game, not a 3D redesign.
+
+### RC43 staff restoration
+At the player’s request, restore the original RC42 worker sprite atlas and exact rendering/animation function. Keep the RC43 equipment, floor, walls, UI and cat removal. Align the legacy simulation art-bound assertion with the active 256px RC43 equipment atlas; continue testing actual texture bounds. No release packaging.
