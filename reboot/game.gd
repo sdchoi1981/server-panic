@@ -13,6 +13,7 @@ var order:Label
 var action_button:Button
 var modal:PanelContainer
 var title_screen:Control
+var game_hud:Control
 var selected:int=-1
 var inspected:Vector2i=Vector2i(-1,-1)
 var cursor:MeshInstance3D
@@ -30,6 +31,8 @@ func _ready()->void:
 	setup_world()
 	setup_ui()
 	show_title()
+	if OS.get_cmdline_user_args().has("--capture-reboot"):
+		capture_reboot.call_deferred()
 
 func mat(hex:String)->StandardMaterial3D:
 	if not materials.has(hex):
@@ -252,7 +255,11 @@ func setup_ui()->void:
 	layer.add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var header:=panel(ui)
+	game_hud=Control.new()
+	ui.add_child(game_hud)
+	game_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	game_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var header:=panel(game_hud)
 	var hp:PanelContainer=header.get_parent()
 	hp.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hp.offset_left=12
@@ -269,7 +276,7 @@ func setup_ui()->void:
 	row.add_child(button("Ⅱ / ▶",func():running=not running;refresh()))
 	row.add_child(button("Next day",advance_day))
 	row.add_child(button("×3",func():speed=3.0 if speed==1 else 1.0))
-	var right:=panel(ui)
+	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
 	rp.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	rp.offset_left=-338
@@ -286,7 +293,7 @@ func setup_ui()->void:
 	right.add_child(order)
 	action_button=button("Prepare order",next_action,true)
 	right.add_child(action_button)
-	var nav:=panel(ui)
+	var nav:=panel(game_hud)
 	var np:PanelContainer=nav.get_parent()
 	np.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	np.offset_left=50
@@ -354,6 +361,10 @@ func open_menu(key:String)->void:
 	h.add_child(heading)
 	h.add_child(button("×",close_menu))
 	match key:
+		"Settings":
+			v.add_child(label("Display settings",26,GOLD))
+			v.add_child(button("Toggle fullscreen",func():
+				get_window().mode=Window.MODE_WINDOWED if get_window().mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN))
 		"Equipment":
 			var grid:=GridContainer.new()
 			grid.columns=3
@@ -397,7 +408,7 @@ func open_menu(key:String)->void:
 		"Expand":
 			v.add_child(label("STARTUP   →   REGIONAL   →   ENTERPRISE   →   CLOUD   →   GLOBAL",22,GOLD))
 			v.add_child(label("Company Lv.%d  ·  %d×%d facility" % [model.rank,model.size,model.size],27))
-			v.add_child(label("Next promotion: facility %d×%d, %d clients, %d staff" % [6+model.rank*2,mini(model.rank,3),model.rank],20))
+			v.add_child(label("Next promotion: facility %d×%d, %d clients, %d staff" % [mini(12,6+model.rank*2),mini(model.rank,3),model.rank],20))
 			v.add_child(button("Expand facility  $3,500",func():
 				if model.expand():
 					rebuild_site()
@@ -409,6 +420,8 @@ func advance_day()->void:
 		model.advance()
 		refresh()
 func show_title()->void:
+	game_hud.hide()
+	populate_showcase()
 	title_screen=Control.new()
 	ui.add_child(title_screen)
 	title_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -422,8 +435,11 @@ func show_title()->void:
 	v.add_child(label("DATA CENTER",38))
 	v.add_child(label("TYCOON",62,GOLD))
 	v.add_child(label("Build your company. Grow your empire.",20,MINT))
-	v.add_child(button("New Game",func():title_screen.queue_free();title_screen=null;refresh(),true))
-	v.add_child(button("Continue",func():title_screen.queue_free();title_screen=null;refresh()))
+	v.add_child(button("New Game",start_new,true))
+	var cont:=button("Continue",start_new)
+	cont.disabled=true
+	v.add_child(cont)
+	v.add_child(button("Settings",func():open_menu("Settings")))
 	v.add_child(button("Exit",func():get_tree().quit()))
 func _process(delta:float)->void:
 	phase+=delta
@@ -465,3 +481,73 @@ func _unhandled_input(event:InputEvent)->void:
 			camera.size=maxf(6,camera.size*0.9)
 		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
 			camera.size=minf(35,camera.size*1.1)
+
+func start_new()->void:
+	if is_instance_valid(title_screen):
+		title_screen.queue_free()
+		title_screen=null
+	close_menu()
+	model=Business.new()
+	rebuild_site()
+	game_hud.show()
+	refresh()
+
+# Title showroom is independent of actual new-game funds and progress.
+func populate_showcase()->void:
+	model=Business.new()
+	model.cash=150000
+	model.size=8
+	for x in range(1,7):
+		for z in [0,1,3,4]:
+			model.place(0 if x%3==0 else (1 if x%3==1 else 2),Vector2i(x,z))
+	for x in range(1,5):
+		model.place(3 if x%2==0 else 4,Vector2i(x,6))
+	for i in range(4):
+		model.hire()
+	rebuild_site()
+
+func save_frame(name:String)->bool:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	return get_viewport().get_texture().get_image().save_png("res://build/"+name+".png")==OK
+
+func capture_reboot()->void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+	if not await save_frame("title"):
+		get_tree().quit(1)
+		return
+	start_new()
+	if not await save_frame("startup"):
+		get_tree().quit(1)
+		return
+	for i in range(3):
+		if not model.place(i,Vector2i(i+1,0)):
+			get_tree().quit(1)
+			return
+	if not model.accept(0) or not model.hire():
+		get_tree().quit(1)
+		return
+	rebuild_devices()
+	advance_day()
+	if not await save_frame("first-customer"):
+		get_tree().quit(1)
+		return
+	open_menu("Equipment")
+	if not await save_frame("equipment-shop"):
+		get_tree().quit(1)
+		return
+	open_menu("Clients")
+	if not await save_frame("customer-contracts"):
+		get_tree().quit(1)
+		return
+	open_menu("Expand")
+	if not await save_frame("company-growth"):
+		get_tree().quit(1)
+		return
+	close_menu()
+	populate_showcase()
+	refresh()
+	if not await save_frame("expanded-showcase"):
+		get_tree().quit(1)
+		return
+	get_tree().quit(0)
