@@ -12,7 +12,7 @@ var _signature: int=-1
 var _cached: Dictionary={}
 
 func allowed(model) -> bool:
-	return model.scenario_id in ["","endless"] and model.scenario_state!="failed"
+	return not model.startup.active() and model.scenario_id in ["","endless"] and model.scenario_state!="failed"
 
 func activate(model) -> bool:
 	if not allowed(model) or enabled:
