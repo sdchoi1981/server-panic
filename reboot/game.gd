@@ -40,6 +40,9 @@ var metric_bubbles:Array[Label]=[]
 var metric_panels:Array[PanelContainer]=[]
 var campus_env:Environment
 var dusk_mode:bool=false
+var infrastructure_mode:bool=false
+var infrastructure_layer:Node3D
+var infrastructure_legend:PanelContainer
 var city_windows:StandardMaterial3D
 var lighting_button:Button
 var fill_sun:DirectionalLight3D
@@ -154,11 +157,11 @@ func setup_world()->void:
 	sun.rotation_degrees=Vector3(-36,-52,0)
 	sun.light_color=Color("#ffe2be")
 	sun.light_energy=0.83
-	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_blend_splits=true
-	sun.shadow_bias=0.035
-	sun.shadow_normal_bias=0.65
-	sun.directional_shadow_max_distance=48.0
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_blend_splits=false
+	sun.shadow_bias=0.12
+	sun.shadow_normal_bias=2.0
+	sun.directional_shadow_max_distance=38.0
 	sun.shadow_enabled=true
 	add_child(sun)
 	fill_sun=DirectionalLight3D.new()
@@ -264,6 +267,7 @@ func rebuild_site()->void:
 	build_room_details(n)
 	build_signature_facade(n)
 	build_campus_envelope(n)
+	build_operations_suite(n)
 	build_city_district(n)
 	apply_lighting(dusk_mode)
 	camera.size=n*1.24+4.5
@@ -278,6 +282,7 @@ func rebuild_devices()->void:
 		var rack:Node3D=equipment_art.build(props,int(item.kind),int(item.level))
 		rack.position=Vector3(cell.x+0.5,0.10,cell.y+0.5)
 	rebuild_workers()
+	refresh_infrastructure_layer()
 
 func rebuild_workers()->void:
 	clear_node(workers)
@@ -386,6 +391,7 @@ func setup_ui()->void:
 	roof_button=button("Roof",toggle_exterior)
 	roof_button.add_theme_font_size_override("font_size",16)
 	row.add_child(roof_button)
+	row.add_child(button("Infra",toggle_infrastructure))
 	make_world_bubbles()
 	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
@@ -457,6 +463,7 @@ func setup_ui()->void:
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		links.add_child(b)
 	build_placement_panel()
+	build_infrastructure_legend()
 	overlay=Control.new()
 	ui.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -741,6 +748,7 @@ func _unhandled_input(event:InputEvent)->void:
 			KEY_N: advance_day()
 			KEY_R: toggle_exterior()
 			KEY_L: toggle_lighting()
+			KEY_I: toggle_infrastructure()
 	if event is InputEventMouseMotion and selected>=0:
 		var cell:Vector2i=cell_at(event.position)
 		move_placement_preview(cell)
@@ -764,6 +772,9 @@ func _unhandled_input(event:InputEvent)->void:
 			camera.size=minf(35,camera.size*1.1)
 
 func start_new()->void:
+	infrastructure_mode=false
+	if is_instance_valid(infrastructure_legend):
+		infrastructure_legend.hide()
 	dusk_mode=false
 	exterior_mode=false
 	if is_instance_valid(title_screen):
@@ -865,6 +876,11 @@ func capture_reboot()->void:
 		get_tree().quit(1)
 		return
 	toggle_lighting()
+	toggle_infrastructure()
+	if not await save_frame("infrastructure-view"):
+		get_tree().quit(1)
+		return
+	toggle_infrastructure()
 	get_tree().quit(0)
 
 func decorate_site(n:float)->void:
@@ -1475,6 +1491,8 @@ func build_signature_facade(n:float)->void:
 		campus_art.flowerbed(site,Vector3(x,0.12,-1.88),i+50)
 
 func toggle_exterior()->void:
+	if infrastructure_mode:
+		toggle_infrastructure()
 	exterior_mode=not exterior_mode
 	for section in roof_sections:
 		section.visible=exterior_mode
@@ -1568,6 +1586,8 @@ func update_placement_panel()->void:
 		placement_label.text="%s · $%d per unit" % [item.name,item.cost]
 
 func start_placement_preview()->void:
+	if infrastructure_mode:
+		toggle_infrastructure()
 	if is_instance_valid(placement_ghost):
 		placement_ghost.queue_free()
 	placement_ghost=equipment_art.build(self,selected,1)
@@ -1689,3 +1709,116 @@ func add_city_building(parent:Node3D,p:Vector3,d:Vector3,index:int,windows:Array
 		for col in range(maxi(1,floori((d.z-0.2)/0.55))):
 			var z:float=-d.z/2+0.32+col*0.55
 			windows.append(Transform3D(Basis(Vector3.UP,PI/2),p+Vector3(d.x/2+0.026,y,z)))
+
+# Fixed architectural detail only; these fixtures do not add purchased capacity.
+func build_operations_suite(n:float)->void:
+	# Separate the existing office from the break room without entering buildable cells.
+	var z:float=n-2.15
+	box3(site,Vector3(-1.13,0.17,z),Vector3(1.94,0.12,0.10),"#627982")
+	for x in [-1.93,-1.18,-0.36]:
+		box3(site,Vector3(x,0.77,z),Vector3(0.07,1.28,0.085),"#536a76")
+	var screen:=box3(site,Vector3(-1.51,0.75,z),Vector3(0.76,1.02,0.045),"#79aab8")
+	screen.material_override=glass_material()
+	screen.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	box3(site,Vector3(-1.13,1.43,z),Vector3(1.94,0.11,0.12),"#a6b9bc")
+	# NOC video wall, with separate service panels and readable in-world signage.
+	box3(site,Vector3(-1.15,1.29,0.16),Vector3(1.77,0.86,0.13),"#243b49")
+	for i in range(3):
+		for j in range(2):
+			var p:=Vector3(-1.70+i*0.55,1.07+j*0.40,0.242)
+			box3(site,p,Vector3(0.51,0.34,0.025),"#193844")
+			for k in range(5):
+				var h:float=0.04+float((i*3+j+k*7)%6)*0.035
+				box3(site,p+Vector3(-0.19+k*0.085,-0.12+h/2,0.018),Vector3(0.052,h,0.012),"#44c5bc" if i!=1 else "#709de9")
+	room_sign("NETWORK OPERATIONS",Vector3(-1.15,1.82,0.25),0.0034)
+	room_sign("STAFF LOUNGE",Vector3(-1.10,1.56,z+0.10),0.0032)
+	# Visible mechanical plant outside the main hall, with pumps, ventilation and distribution cabinets.
+	var ax:float=n*0.64
+	var z2:float=-2.45
+	box3(site,Vector3(ax,-0.005,z2),Vector3(n*0.70,0.16,1.10),"#acb8b5")
+	for i in range(3):
+		var x:float=ax-n*0.21+i*n*0.20
+		var unit:=equipment_art.build(site,14 if i!=1 else 12,1)
+		unit.scale=Vector3(0.82,0.82,0.82)
+		unit.position=Vector3(x,0.09,z2)
+		box3(site,Vector3(x,0.12,z2),Vector3(0.85,0.06,0.94),"#627580")
+	for j in range(2):
+		var pipe:=cylinder3(site,Vector3(ax,0.28+j*0.16,z2-0.49),0.055,n*0.67,"#429ca9" if j==0 else "#d5aa51")
+		pipe.rotation.z=PI/2
+		for i in range(3):
+			var x:float=ax-n*0.21+i*n*0.20
+			var branch:=cylinder3(site,Vector3(x,0.28+j*0.16,z2-0.27),0.04,0.48,"#429ca9" if j==0 else "#d5aa51")
+			branch.rotation.x=PI/2
+	room_sign("MECHANICAL PLANT",Vector3(ax,1.40,z2-0.65),0.004)
+	# Permanent cable trays along the aisle edge, below the raised floor.
+	for z0 in range(model.size):
+		if z0%3==2:
+			for i in range(model.size):
+				box3(site,Vector3(i+0.5,0.116,z0+0.92),Vector3(0.94,0.018,0.045),"#b59148")
+				box3(site,Vector3(i+0.5,0.116,z0+0.84),Vector3(0.94,0.018,0.035),"#429ca9")
+
+func room_sign(value:String,at:Vector3,scale_px:float)->void:
+	var sign:=Label3D.new()
+	sign.text=value
+	sign.font_size=44
+	sign.pixel_size=scale_px
+	sign.modulate=Color("#d9fff4")
+	sign.outline_size=5
+	sign.outline_modulate=Color("#243b49")
+	site.add_child(sign)
+	sign.position=at
+
+func build_infrastructure_legend()->void:
+	var v:=panel(game_hud)
+	infrastructure_legend=v.get_parent()
+	infrastructure_legend.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	infrastructure_legend.offset_left=70
+	infrastructure_legend.offset_top=-270
+	infrastructure_legend.offset_right=450
+	infrastructure_legend.offset_bottom=-126
+	v.add_child(label("INFRASTRUCTURE MAP",20,GOLD))
+	var legend:=HBoxContainer.new()
+	v.add_child(legend)
+	legend.add_child(label("● Compute",16,Color("#8ae4ce")))
+	legend.add_child(label("● Network",16,Color("#8dbfff")))
+	legend.add_child(label("● Power",16,Color("#ffd078")))
+	legend.add_child(label("● Cooling",16,Color("#c2e7ff")))
+	v.add_child(label("Purchased equipment only · I to close",15,MINT))
+	infrastructure_legend.hide()
+
+func toggle_infrastructure()->void:
+	if exterior_mode:
+		toggle_exterior()
+	infrastructure_mode=not infrastructure_mode
+	refresh_infrastructure_layer()
+
+func refresh_infrastructure_layer()->void:
+	if is_instance_valid(infrastructure_layer):
+		infrastructure_layer.queue_free()
+	infrastructure_layer=Node3D.new()
+	add_child(infrastructure_layer)
+	infrastructure_layer.visible=infrastructure_mode
+	if is_instance_valid(infrastructure_legend):
+		infrastructure_legend.visible=infrastructure_mode
+	if not infrastructure_mode:
+		return
+	var palette:Array[String]=["#8ae4ce","#8ae4ce","#8dbfff","#c2e7ff","#ffd078","#8ae4ce"]
+	for cell in model.devices:
+		var item:Dictionary=model.devices[cell]
+		var family:int=PremiumEquipment.FAMILY[int(item.kind)]
+		var color:String=palette[family]
+		var y:float=0.135
+		var x:float=cell.x+0.5
+		var z:float=cell.y+0.5
+		for side in [-1,1]:
+			box3(infrastructure_layer,Vector3(x+side*0.46,y,z),Vector3(0.055,0.028,0.94),color)
+			box3(infrastructure_layer,Vector3(x,y,z+side*0.46),Vector3(0.94,0.028,0.055),color)
+		var marker:=Label3D.new()
+		marker.text=["CPU","DB","NET","COOL","PWR","SEC"][family]
+		marker.font_size=42
+		marker.pixel_size=0.0038
+		marker.modulate=Color(color)
+		marker.outline_size=8
+		marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		infrastructure_layer.add_child(marker)
+		marker.position=Vector3(x,2.03 if family in [0,1,2,5] else 1.16,z)
