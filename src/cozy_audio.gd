@@ -45,8 +45,11 @@ func _ready() -> void:
 	sounds["alert"] = make_tune([392.0, 293.66, 392.0], 0.13, false)
 	sounds["recovery"] = make_tune([392.0,523.25,659.25,783.99],0.12,false)
 	sounds["milestone"] = make_tune([523.25,659.25,783.99,1046.5],0.16,false)
+	sounds["contract"] = make_tune([587.33,739.99,880.0,1174.66],0.12,false)
+	sounds["promotion"] = make_tune([392.0,523.25,659.25,783.99,1046.5,1318.51],0.14,false)
+	sounds["upgrade"] = make_tune([440.0,554.37,659.25,880.0],0.08,false)
 	# Original, simple instrumental loop composed for this project.
-	music.stream = make_tune([261.63,329.63,392.0,329.63,293.66,349.23,440.0,349.23,246.94,293.66,392.0,293.66,261.63,329.63,392.0,523.25,440.0,349.23,293.66,349.23,392.0,329.63,293.66,261.63], 0.38, true)
+	music.stream = make_premium_music()
 	# Do not play sound on CI/headless; menu options still work.
 	if DisplayServer.get_name() != "headless":
 		music.play()
@@ -77,7 +80,7 @@ func make_tune(notes: Array, duration: float, looping: bool) -> AudioStreamWAV:
 
 func play_effect(key: String) -> void:
 	if effects_enabled and sounds.has(key) and DisplayServer.get_name() != "headless":
-		var priority: int = 3 if key in ["alert","power_alert","cyber_alert","traffic_alert","failure"] else (2 if key in ["milestone","recovery","save"] else 1)
+		var priority: int = 3 if key in ["alert","power_alert","cyber_alert","traffic_alert","failure"] else (2 if key in ["milestone","recovery","save","contract","promotion","upgrade"] else 1)
 		if effects.playing and priority<effect_priority:
 			return
 		effect_priority = priority
@@ -181,3 +184,40 @@ func _process(delta: float) -> void:
 		emergency.play()
 	elif not machine and emergency.playing:
 		emergency.stop()
+
+# Original layered composition: soft chords, bass, and plucked melody.
+# Exact 32-beat loop with release envelopes at note boundaries.
+func make_premium_music() -> AudioStreamWAV:
+	var rate: int=22050
+	var beat: float=0.48
+	var step: int=roundi(rate*beat/2.0)
+	var frames: int=step*64
+	var data:=PackedByteArray()
+	data.resize(frames*2)
+	var chords: Array=[[130.81,261.63,329.63,392.0],[110.0,220.0,261.63,329.63],[87.31,174.61,220.0,261.63],[98.0,196.0,246.94,293.66],[130.81,261.63,329.63,392.0],[110.0,220.0,261.63,329.63],[87.31,174.61,220.0,261.63],[98.0,196.0,246.94,293.66]]
+	var melody: Array=[523.25,0,659.25,783.99,659.25,0,587.33,0,523.25,0,440.0,523.25,659.25,0,523.25,0,440.0,0,523.25,698.46,659.25,0,523.25,0,493.88,0,587.33,783.99,587.33,0,493.88,0,659.25,0,783.99,1046.5,783.99,0,659.25,0,523.25,0,659.25,880.0,659.25,0,523.25,0,698.46,0,659.25,523.25,440.0,0,523.25,0,587.33,0,493.88,392.0,523.25,0,0,0]
+	for i in range(frames):
+		var idx: int=floori(float(i)/step)
+		var chord: Array=chords[floori(float(idx)/8.0)]
+		var note_t: float=float(i%step)/rate
+		var chord_t: float=float(i%(step*8))/rate
+		var chord_duration: float=float(step*8)/rate
+		var env: float=minf(1.0,chord_t/0.10)*minf(1.0,(chord_duration-chord_t)/0.15)
+		var pad: float=0.0
+		for j in range(1,4):
+			pad+=sin(TAU*float(chord[j])*chord_t)*0.055
+		var bass_t: float=float(i%(step*4))/rate
+		var bass_env: float=minf(1.0,bass_t/0.025)*maxf(0.0,1.0-bass_t/(float(step*4)/rate))
+		var bass: float=sin(TAU*float(chord[0])*bass_t)*bass_env*0.15
+		var note: float=float(melody[idx])
+		var note_env: float=minf(1.0,note_t/0.012)*pow(maxf(0.0,1.0-note_t/(float(step)/rate)),1.7)
+		var pluck: float=(sin(TAU*note*note_t)*0.18+sin(TAU*note*2.0*note_t)*0.035)*note_env if note>0.0 else 0.0
+		var sample: float=clampf(pad*env+bass+pluck,-0.9,0.9)
+		data.encode_s16(i*2,roundi(sample*24000.0))
+	var stream:=AudioStreamWAV.new()
+	stream.format=AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate=rate
+	stream.data=data
+	stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end=frames
+	return stream

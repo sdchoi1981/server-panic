@@ -23,6 +23,8 @@ func run() -> void:
 	game.sim.rng.seed=42
 	if not check(game.sim.startup.stage==0 and game.stats["TRAFFIC"].text=="0" and game.metric_titles["TRAFFIC"].text=="CUSTOMERS","new founder displays customer count"):
 		return
+	if not check(game.company_banner.text.contains("Lv.1") and game.audio.sounds.has("promotion") and game.audio.sounds.has("contract") and game.audio.sounds.has("upgrade"),"company identity and distinct original effects"):
+		return
 	game.founder_name.text="Customer Test"
 	game.founder_buttons[0].pressed.emit()
 	if not check(game.sim.startup.stage==1 and game.founder_offer.text.contains("$720") and game.founder_offer.text.contains("$1000"),"real customer order before buying"):
@@ -33,6 +35,10 @@ func run() -> void:
 	if not check(game.founder_details.visible,"technical details still accessible"):
 		return
 	game.founder_details_toggle.pressed.emit()
+	game.set_shop_hover("server")
+	if not check(game.equipment_detail_bar.text.contains("$") and game.equipment_detail_bar.text.contains("Server"),"equipment benefits and real purchase price"):
+		return
+	game.clear_shop_hover("server")
 	game.pulse_action.pressed.emit()
 	if not check(game.map_view.delivery_pulses.size()==3 and game.celebration.visible,"kit delivery feedback"):
 		return
@@ -42,7 +48,7 @@ func run() -> void:
 	game.pulse_action.pressed.emit()
 	if not check(game.sim.startup.stage==2 and game.sim.cash==before+1000 and game.stats["TRAFFIC"].text=="1","actual contract payment and customer count"):
 		return
-	if not check(game.celebration.visible and game.celebration.text.contains("+$1000"),"real first contract celebration"):
+	if not check(game.celebration.visible and game.celebration_plate.visible and game.celebration.text.contains("+$1000") and game.map_view.celebration_start>=0.0,"real first contract celebration"):
 		return
 	game.toggle_running()
 	if not check(game.running,"live time available during safe founder stage"):
