@@ -1687,8 +1687,8 @@ func draw_topology(font: Font) -> void:
 	var cw: float=minf(240.0,w*0.60)
 	var top:=Rect2(cx-cw*0.5,46,cw,52)
 	var middle:=Rect2(cx-cw*0.5,124,cw,52)
-	topology_box(top,L10N.phrase("Backbone / uplinks",locale),"%d available devices" % int(m.cores),Color("#8fc5df"),font)
-	topology_box(middle,L10N.phrase("ToR switches",locale),"%d available devices" % int(m.switches),Color("#81c8b8"),font)
+	topology_box(top,L10N.phrase("Backbone / uplinks",locale),L10N.phrase("%d available devices",locale) % int(m.cores),Color("#8fc5df"),font)
+	topology_box(middle,L10N.phrase("ToR switches",locale),L10N.phrase("%d available devices",locale) % int(m.switches),Color("#81c8b8"),font)
 	if int(m.tor_links)>0:
 		draw_line(Vector2(cx,98),Vector2(cx,124),Color("#8fc5df"),3.0,true)
 	var box_w: float=(w-42.0)/3.0
@@ -1698,9 +1698,9 @@ func draw_topology(font: Font) -> void:
 		var row: Dictionary=m.farms[role]
 		var rect:=Rect2(12.0+(i%3)*(box_w+9.0),202.0+floori(i/3.0)*step_y,box_w,56.0)
 		var tint: Color=Color("#70818b") if int(row.total)==0 else (Color("#81c8b8") if int(row.dual)==int(row.total) else Color("#d6b678"))
-		topology_box(rect,role+" Farm","%d/%d online · %d dual" % [int(row.online),int(row.total),int(row.dual)],tint,font)
+		topology_box(rect,role+" Farm",L10N.phrase("%d/%d online · %d dual",locale) % [int(row.online),int(row.total),int(row.dual)],tint,font)
 	draw_string(font,Vector2(14,h-30),L10N.phrase("Logical summary: actual linked racks and uplinks",locale),HORIZONTAL_ALIGNMENT_LEFT,w-26,12,Color("#a9bfc6"))
-	draw_string(font,Vector2(14,h-12),"%d/%d served · %d dual ToR · %d direct" % [int(m.served),int(m.racks),int(m.dual),int(m.direct)],HORIZONTAL_ALIGNMENT_LEFT,w-26,12,Color("#a9bfc6"))
+	draw_string(font,Vector2(14,h-12),L10N.phrase("%d/%d served · %d dual ToR · %d direct",locale) % [int(m.served),int(m.racks),int(m.dual),int(m.direct)],HORIZONTAL_ALIGNMENT_LEFT,w-26,12,Color("#a9bfc6"))
 
 # Atlas geometry is measured from the actual 256px SVG cabinet footprint.
 # Ground anchor is the centroid of the four bottom corners, NOT the nearest vertex.
