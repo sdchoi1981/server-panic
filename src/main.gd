@@ -86,6 +86,8 @@ var scenario_best_days: Dictionary = {}
 var scenario_best_medals: Dictionary = {}
 var demo_mode: bool = false
 var qa_mode: bool = false
+var session_started: bool=false
+var title_continue: Button
 var local_achievements: Array[String] = []
 var achievement_summary: Label
 var bid_title: Label
@@ -228,10 +230,7 @@ func _ready() -> void:
 	if demo_mode:
 		sim.start_scenario("c1")
 	elif not qa_mode:
-		sim.customer_market.activate(sim)
-		sim.market_economy.activate(sim)
-		sim.strategy.activate(sim)
-		sim.strategy.enable_customer_growth(sim)
+		sim.startup.start(sim)
 	var theme_data := Theme.new()
 	game_theme = theme_data
 	font_regular = ThemeDB.fallback_font
@@ -727,6 +726,7 @@ func load_from(path: String) -> bool:
 		var candidate := Simulation.new()
 		if candidate.restore(data) and LaunchProfile.demo_allowed(candidate.scenario_id,demo_mode):
 			sim = candidate
+			session_started=true
 			update_campaign_unlock()
 			map_view.model = sim
 			map_view.design_overlay=0
@@ -744,7 +744,10 @@ func load_from(path: String) -> bool:
 	refresh()
 	return false
 
-func new_game(scenario_id: String = "") -> void:
+func new_game(scenario_id: String = "", sandbox: bool = false) -> void:
+	if not demo_mode and scenario_id.is_empty() and not sandbox:
+		new_founder_game()
+		return
 	if demo_mode and not LaunchProfile.demo_allowed(scenario_id,true):
 		scenario_id="c1"
 	save_slot = chosen_slot
@@ -759,9 +762,16 @@ func new_game(scenario_id: String = "") -> void:
 		sim.strategy.activate(sim)
 		sim.strategy.enable_customer_growth(sim)
 	map_view.model = sim
+	map_view.design_overlay=0
+	map_view.heat_view=false
+	map_view.overhead_visible=false
+	map_view.exterior=false
 	map_view.floating_effects.clear()
 	map_view.cancel_selection()
 	map_view.reset_camera()
+	select_shop("Core")
+	open_sidebar("Goals" if not scenario_id.is_empty() else "Overview")
+	session_started=true
 	running = false
 	elapsed = 0.0
 	refresh()
@@ -1190,22 +1200,30 @@ func show_title() -> void:
 	var sub := label("Build a tiny data center. Grow a big dream.", 17, MUTED)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(sub)
-	menu.add_child(action("Continue current company", close_title))
-	if not demo_mode:
-		var founder_button:=action("Start founder journey",func(): new_founder_game(); close_title())
-		founder_button.custom_minimum_size.y=44
-		founder_button.add_theme_stylebox_override("normal",premium_frame(Color("#346c59"),Color("#e9d08b"),true))
-		menu.add_child(founder_button)
-	var start_button := action("Play demo chapter" if demo_mode else "Sandbox / new company", func(): new_game(); close_title())
+	var start_button := action("Play demo chapter" if demo_mode else "New game", func(): new_game(); close_title())
+	start_button.name="PrimaryNewGame"
 	start_button.add_theme_color_override("font_color",Color("#ffdb83"))
 	start_button.custom_minimum_size.y = 44
 	start_button.add_theme_stylebox_override("normal",premium_frame(Color("#426d60"),Color("#f0ce82"),true))
 	menu.add_child(start_button)
+	if not demo_mode:
+		var intro:=label("Build a company from zero and grow into a global provider.",13,MUTED)
+		intro.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		intro.custom_minimum_size.x=320
+		menu.add_child(intro)
+	title_continue=action("Continue",continue_company)
+	title_continue.name="ContinueCompany"
+	title_continue.disabled=not session_started and not has_continue_save(chosen_slot)
+	menu.add_child(title_continue)
 	var campaign_button := action("Campaign and scenarios",show_scenarios)
 	campaign_button.custom_minimum_size.y = 42
 	campaign_button.add_theme_stylebox_override("normal",premium_frame(Color("#284e66"),Color("#78c8dc"),true))
 	menu.add_child(campaign_button)
 	campaign_button.visible=not demo_mode
+	if not demo_mode:
+		var sandbox_button:=action("Sandbox",func(): new_game("",true); close_title())
+		sandbox_button.name="SandboxGame"
+		menu.add_child(sandbox_button)
 	var difficulty_picker := OptionButton.new()
 	for mode in Simulation.DIFFICULTIES:
 		difficulty_picker.add_item(t(mode))
@@ -1225,7 +1243,7 @@ func show_title() -> void:
 		slots.add_item(t("Save slot %d") % (index+1))
 	slots.select(chosen_slot)
 	slots.set_meta("slot_options",true)
-	slots.item_selected.connect(func(index: int): chosen_slot = index; load_btn.disabled = not SaveService.has_save(slot_path(false,chosen_slot)); auto_load.disabled = not SaveService.has_save(slot_path(true,chosen_slot)))
+	slots.item_selected.connect(func(index: int): chosen_slot = index; load_btn.disabled = not SaveService.has_save(slot_path(false,chosen_slot)); auto_load.disabled = not SaveService.has_save(slot_path(true,chosen_slot)); title_continue.disabled=not (session_started and chosen_slot==save_slot) and not has_continue_save(chosen_slot))
 	style_option(slots)
 	menu.add_child(slots)
 	var languages := OptionButton.new()
@@ -1248,7 +1266,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC46  /  Founder Journey", 12, MUTED)
+	var version := label("v1.0 RC47  /  Founder Journey", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -3779,7 +3797,10 @@ func capture_video() -> void:
 	if not await video_stage("15 / FACILITY — grounded racks and supported cable trays","Overview",5.0,false,0):
 		get_tree().quit(1)
 		return
-	if not reset_playthrough("","Standard") or not sim.startup.start(sim):
+	new_difficulty="Standard"
+	new_game()
+	sim.rng.seed=42
+	if not sim.startup.enabled or sim.startup.stage!=0 or not sim.layout.is_empty() or not sim.contracts.is_empty():
 		get_tree().quit(1)
 		return
 	if not await video_stage("16 / FOUNDER — empty facility and lease choice","Overview",3.0):
@@ -3945,6 +3966,7 @@ var founder_legacy_overview: Array=[]
 var founder_was_active: bool=false
 
 func new_founder_game() -> void:
+	session_started=true
 	save_slot=chosen_slot
 	write_settings()
 	sim=Simulation.new()
@@ -4113,3 +4135,23 @@ func refresh_founder() -> void:
 		7:
 			founder_body.text=f.company+"\n"+t("Regional provider unlocked! $2200 growth grant.")+"\n"+t("Advanced customers, strategy and facility design are now available.")
 			set_founder_button(0,t("Explore customer market"))
+
+func has_continue_save(slot: int) -> bool:
+	return SaveService.has_save(slot_path(false,slot)) or SaveService.has_save(slot_path(true,slot))
+
+func continue_company() -> void:
+	if session_started and chosen_slot==save_slot:
+		close_title()
+		return
+	# Try the newest save first; load_from also validates and tries backup candidates.
+	var manual: String=slot_path(false,chosen_slot)
+	var automatic: String=slot_path(true,chosen_slot)
+	var auto_first: bool=FileAccess.get_modified_time(automatic)>FileAccess.get_modified_time(manual)
+	for auto in [auto_first,not auto_first]:
+		if load_from(slot_path(auto,chosen_slot)):
+			save_slot=chosen_slot
+			write_settings()
+			close_title()
+			return
+	if is_instance_valid(title_continue):
+		title_continue.tooltip_text=t("No valid saved game.")
