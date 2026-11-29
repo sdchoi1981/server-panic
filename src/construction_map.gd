@@ -1263,7 +1263,9 @@ func draw_overhead_network(tile: Vector2,active: Dictionary) -> void:
 		var foot := project_cell(cell.x+0.5,cell.y+0.5)
 		var top := foot+lift
 		var occupied: bool = model.layout.has(model.cell_id(cell))
-		var height := tile.x*0.30 if occupied else tile.x*1.68
+		var key: String=str(model.layout.get(model.cell_id(cell),""))
+		var cabinet_height: float=industrial_side(key,tile)/256.0*(84.0 if key in ["ups","generator"] else (132.0 if key in ["cooler","liquid"] else 158.0)) if occupied else 0.0
+		var height: float=maxf(2.0,tile.x*1.68-cabinet_height)
 		if not occupied and model.furniture_at(cell)>=0:
 			continue
 		if not occupied and (cell.x+cell.y)%2!=0:
@@ -1589,7 +1591,9 @@ func draw_operating_device(p: Vector2,tile: Vector2,key: String,id: String,orien
 		draw_rect(Rect2(alert_pos-Vector2(4,2),Vector2(8,4)),Color("#203b49"))
 		draw_rect(Rect2(alert_pos-Vector2(3,1),Vector2(6,2)),Color(tint.r,tint.g,tint.b,0.5+0.5*absf(sin(phase*5.0))))
 	if key in ["cooler","liquid"] and state!=0 and graphics_quality>0:
-		var hub := p+Vector2(sign_x*tile.x*0.44,-tile.x*0.53)
+		var hub := target.position+target.size*Vector2(0.76,0.53)
+		if orientation==1:
+			hub.x=2.0*p.x-hub.x
 		var radius := tile.x*0.11
 		for blade in range(3):
 			var angle := phase*8.0+float(blade)*TAU/3.0
