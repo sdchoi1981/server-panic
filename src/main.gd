@@ -1216,6 +1216,7 @@ func show_title() -> void:
 	title_continue.disabled=not session_started and not has_continue_save(chosen_slot)
 	menu.add_child(title_continue)
 	var campaign_button := action("Campaign and scenarios",show_scenarios)
+	campaign_button.name="CampaignGame"
 	campaign_button.custom_minimum_size.y = 42
 	campaign_button.add_theme_stylebox_override("normal",premium_frame(Color("#284e66"),Color("#78c8dc"),true))
 	menu.add_child(campaign_button)
@@ -3798,7 +3799,12 @@ func capture_video() -> void:
 		get_tree().quit(1)
 		return
 	new_difficulty="Standard"
-	new_game()
+	show_title()
+	var primary: Button=title_layer.find_child("PrimaryNewGame",true,false) as Button
+	if primary==null or primary.disabled:
+		get_tree().quit(1)
+		return
+	primary.pressed.emit()
 	sim.rng.seed=42
 	if not sim.startup.enabled or sim.startup.stage!=0 or not sim.layout.is_empty() or not sim.contracts.is_empty():
 		get_tree().quit(1)
@@ -4146,7 +4152,9 @@ func continue_company() -> void:
 	# Try the newest save first; load_from also validates and tries backup candidates.
 	var manual: String=slot_path(false,chosen_slot)
 	var automatic: String=slot_path(true,chosen_slot)
-	var auto_first: bool=FileAccess.get_modified_time(automatic)>FileAccess.get_modified_time(manual)
+	var manual_time: int=FileAccess.get_modified_time(manual) if FileAccess.file_exists(manual) else 0
+	var auto_time: int=FileAccess.get_modified_time(automatic) if FileAccess.file_exists(automatic) else 0
+	var auto_first: bool=auto_time>manual_time or (manual_time==0 and SaveService.has_save(automatic))
 	for auto in [auto_first,not auto_first]:
 		if load_from(slot_path(auto,chosen_slot)):
 			save_slot=chosen_slot
