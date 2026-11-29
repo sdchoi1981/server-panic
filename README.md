@@ -145,3 +145,6 @@ Five permanent founder company ranks (startup, regional, enterprise, cloud, glob
 
 ## RC55 Premium Edition
 Refines the title, business identity HUD, equipment benefit/price strip, keyboard shortcuts (Space, N, B, G, F8 and F9), framed real milestone celebrations with particles, isometric delivery crates and staff activity indicators. Original layered music and separate contract, promotion and upgrade cues retain existing volume and accessibility settings. Includes regression checks. Existing assets and simulation retained; not a full art replacement, not human playtested, and no release packaging.
+
+## RC56 Quality Assurance
+Nine real founder routes across three difficulties and seeds, through day 180 where solvent, with 30/90/180 checkpoints, JSON roundtrip checks, financial outcomes, service health, ranks, event outcomes and tick timings. Insolvency and blocked routes are reported rather than concealed; invariants fail CI. Render benchmarks cover 1280x800, 1440x900 and 1920x1080. Fixes duplicate daily story processing and misleading launch failure feedback. No human playtest, native Windows performance certification, or release packaging.
