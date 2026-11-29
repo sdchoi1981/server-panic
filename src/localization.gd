@@ -231,7 +231,6 @@ const WORDS = {
  "%d RPS · %.0f%% SLA · %d days": ["%d RPS · SLA %.0f%% · %d일","%d RPS・SLA %.0f%%・%d日","%d RPS · SLA %.0f%% · %d天"],
  "Required reputation %d · Security %d · GPU %d": ["요구 평판 %d · 보안 %d · GPU %d","必要評判 %d・セキュリティ %d・GPU %d","要求声誉 %d · 安全 %d · GPU %d"],
  "Bid %d/%d · %s": ["입찰 %d/%d · %s","入札 %d/%d・%s","竞标 %d/%d · %s"],
- "Likely win": ["수주 가능","受注可能","可中标"],
  "Likely loss": ["수주 실패","受注不可","无法中标"],
  "Not eligible": ["조건 미충족","条件未達","不满足条件"],
  "Peak demand %d RPS · Daily penalty $%d": ["최대 수요 %d RPS · 일일 위약금 $%d","ピーク需要 %d RPS・日次違約金 $%d","峰值需求 %d RPS · 每日罚金 $%d"],
