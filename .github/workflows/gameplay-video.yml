@@ -38,6 +38,7 @@ jobs:
           test -s build/video/first-customer-order.png
           test -s build/video/kit-installation.png
           test -s build/video/first-contract.png
+          test -s build/video/furnished-workplace.png
       - name: Encode mobile-compatible MP4 and verify
         shell: bash
         run: |
