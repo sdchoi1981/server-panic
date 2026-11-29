@@ -1786,7 +1786,10 @@ func setup_rooms(parent: VBoxContainer) -> void:
 		var item: Dictionary=Simulation.FURNITURE[index]
 		var button:=action("",func(): map_view.select_furniture(choice); refresh())
 		button.text=t(str(item.name))+" · $%d" % int(item.price)
-		button.custom_minimum_size.y=34
+		button.custom_minimum_size.y=48
+		button.icon=ConstructionMap.furniture_art(index)
+		button.expand_icon=true
+		button.add_theme_constant_override("icon_max_width",52)
 		decor.add_child(button)
 		furniture_buttons[index]=button
 	var note := label("Build a room by selecting two opposite corners. Minimum 2x2.",13,MUTED)
@@ -2078,6 +2081,7 @@ func refresh_inspector() -> void:
 	var item: Dictionary = Simulation.EQUIPMENT[inspect_key]
 	inspector_art.texture = ConstructionMap.equipment_art(inspect_key)
 	var level: int=sim.equipment_level(id)
+	inspector_art.modulate=ConstructionMap.tier_tint(level)
 	var spec: Dictionary=sim.device_stats(id)
 	inspector_title.text = t(str(item.name))+" · Lv.%d" % level
 	var connected := 0
