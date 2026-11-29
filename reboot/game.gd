@@ -40,6 +40,9 @@ var metric_bubbles:Array[Label]=[]
 var metric_panels:Array[PanelContainer]=[]
 var campus_env:Environment
 var fill_sun:DirectionalLight3D
+var roof_sections:Array[Node3D]=[]
+var roof_button:Button
+var exterior_mode:bool=false
 var button_skins:Dictionary={}
 var sun:DirectionalLight3D
 var shop_group:int=0
@@ -173,6 +176,7 @@ func rebuild_site()->void:
 	clear_node(site)
 	asset_count=0
 	campus_lamps.clear()
+	roof_sections.clear()
 	var n:float=float(model.size)
 	var length:float=n+5.0
 	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+24,0.35,length+24),"#648c60")
@@ -240,6 +244,7 @@ func rebuild_site()->void:
 	build_premium_campus(n)
 	build_room_details(n)
 	build_signature_facade(n)
+	build_campus_envelope(n)
 	camera.size=n*1.16+3.8
 	camera.position=Vector3(n*0.5+15,12.8,n*0.5+18)
 	camera.look_at(Vector3(n*0.5+0.9,0,n*0.5-0.9))
@@ -355,6 +360,9 @@ func setup_ui()->void:
 	row.add_child(button("Next day",advance_day))
 	row.add_child(button("×3",func():speed=3.0 if speed==1 else 1.0))
 	row.add_child(button("Save",save_game))
+	roof_button=button("Roof",toggle_exterior)
+	roof_button.add_theme_font_size_override("font_size",16)
+	row.add_child(roof_button)
 	make_world_bubbles()
 	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
@@ -483,6 +491,8 @@ func close_menu()->void:
 		right_panel.show()
 
 func open_menu(key:String)->void:
+	if exterior_mode and key in ["Equipment","Upgrade","Expand"]:
+		toggle_exterior()
 	close_menu()
 	selected=-1
 	cursor.hide()
@@ -571,6 +581,7 @@ func advance_day()->void:
 			flash("Daily profit  +$%d" % model.profit)
 func show_title()->void:
 	game_hud.hide()
+	exterior_mode=false
 	populate_showcase()
 	title_screen=Control.new()
 	ui.add_child(title_screen)
@@ -629,6 +640,8 @@ func _process(delta:float)->void:
 			timer=0
 			advance_day()
 func cell_at(pos:Vector2)->Vector2i:
+	if exterior_mode:
+		return Vector2i(-1,-1)
 	var origin:Vector3=camera.project_ray_origin(pos)
 	var direction:Vector3=camera.project_ray_normal(pos)
 	var hit:Variant=Plane(Vector3.UP,0.10).intersects_ray(origin,direction)
@@ -662,6 +675,7 @@ func _unhandled_input(event:InputEvent)->void:
 			camera.size=minf(35,camera.size*1.1)
 
 func start_new()->void:
+	exterior_mode=false
 	if is_instance_valid(title_screen):
 		title_screen.queue_free()
 		title_screen=null
@@ -743,6 +757,11 @@ func capture_reboot()->void:
 	if not await save_frame("expanded-showcase"):
 		get_tree().quit(1)
 		return
+	toggle_exterior()
+	if not await save_frame("campus-exterior"):
+		get_tree().quit(1)
+		return
+	toggle_exterior()
 	get_tree().quit(0)
 
 func decorate_site(n:float)->void:
@@ -961,6 +980,7 @@ func save_game()->void:
 	flash("Company saved")
 
 func continue_game()->void:
+	exterior_mode=false
 	var data:Variant=JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	var restored=Business.new()
 	if not data is Dictionary or not restored.restore(data):
@@ -1348,3 +1368,72 @@ func build_signature_facade(n:float)->void:
 	for i in range(6):
 		var x:float=-2.4+i*(n+3.5)/5.0
 		campus_art.flowerbed(site,Vector3(x,0.12,-1.88),i+50)
+
+func toggle_exterior()->void:
+	exterior_mode=not exterior_mode
+	for section in roof_sections:
+		section.visible=exterior_mode
+	cursor.hide()
+	selected=-1
+	if is_instance_valid(roof_button):
+		roof_button.text="Inside" if exterior_mode else "Roof"
+
+# Fixed service annex and switchable roof. Nothing alters the playable floor.
+func build_campus_envelope(n:float)->void:
+	var wing:=Node3D.new()
+	site.add_child(wing)
+	var ax:float=n*0.64
+	box3(wing,Vector3(ax,0.79,-0.87),Vector3(n*0.68,1.58,1.30),"#a8b6b5")
+	box3(wing,Vector3(ax,1.59,-0.87),Vector3(n*0.68+0.14,0.15,1.45),"#334d5c")
+	box3(wing,Vector3(ax,1.69,-0.87),Vector3(n*0.68+0.18,0.06,1.48),"#deded0")
+	for i in range(maxi(2,floori(n*0.64))):
+		var x:float=ax-n*0.30+float(i)*0.91
+		box3(wing,Vector3(x,1.14,-1.54),Vector3(0.70,0.42,0.04),"#436975")
+		box3(wing,Vector3(x,1.14,-1.568),Vector3(0.62,0.34,0.014),"#7fb2bd")
+	for i in range(3):
+		var x:float=ax-n*0.21+float(i)*n*0.20
+		box3(wing,Vector3(x,1.86,-0.87),Vector3(0.78,0.31,0.83),"#8d9ca0")
+		equipment_art.fan(wing,Vector3(x,2.045,-0.87),0.25)
+	# Left office roof strip and permanent parapet establish a believable building section.
+	box3(wing,Vector3(-2.19,1.96,n*0.50),Vector3(0.24,0.23,n+0.25),"#264b59")
+	box3(wing,Vector3(n*0.5-1.0,1.96,-0.09),Vector3(n+2.3,0.23,0.28),"#264b59")
+	box3(wing,Vector3(-2.19,2.10,n*0.50),Vector3(0.28,0.05,n+0.30),"#e6ddd0")
+	box3(wing,Vector3(n*0.5-1.0,2.10,-0.09),Vector3(n+2.4,0.05,0.33),"#e6ddd0")
+	# Wide, transparent entrance volume with a sign mounted in front of the canopy.
+	var entry:float=n*0.43
+	box3(wing,Vector3(entry,1.43,n+0.93),Vector3(2.20,0.28,0.14),"#185d68")
+	var sign:=Label3D.new()
+	sign.text="DATA CENTER"
+	sign.font_size=52
+	sign.pixel_size=0.005
+	sign.modulate=Color("#edfff4")
+	wing.add_child(sign)
+	sign.position=Vector3(entry,1.43,n+1.015)
+	# Solid enclosed exterior mode can be toggled without blocking interior placement.
+	var roof:=Node3D.new()
+	site.add_child(roof)
+	roof_sections.append(roof)
+	box3(roof,Vector3(n/2-1.05,2.16,n/2),Vector3(n+2.25,0.20,n+0.30),"#a0acaa")
+	box3(roof,Vector3(n/2-1.05,2.29,n/2),Vector3(n+2.05,0.07,n+0.10),"#3d5663")
+	for side in [-1,1]:
+		box3(roof,Vector3(n/2-1.05,2.36,n/2+side*(n/2+0.13)),Vector3(n+2.28,0.22,0.16),"#d6d9d1")
+		box3(roof,Vector3(n/2-1.05+side*(n+2.12)/2,2.36,n/2),Vector3(0.16,0.22,n+0.30),"#d6d9d1")
+	for x in range(model.size):
+		for z in range(model.size):
+			if z%3==0:
+				box3(roof,Vector3(x+0.5,2.345,z+0.5),Vector3(0.94,0.025,0.94),"#4d6571")
+	for i in range(4):
+		var x:float=0.6+i*(n-1.2)/3.0
+		box3(roof,Vector3(x,2.52,0.83),Vector3(0.92,0.31,0.90),"#a5b4b8")
+		equipment_art.fan(roof,Vector3(x,2.70,0.83),0.32)
+	for i in range(model.size):
+		var x:float=i+0.5
+		if absf(x-entry)>1.0:
+			var g:=box3(roof,Vector3(x,1.46,n+0.07),Vector3(0.91,1.16,0.06),"#79aab8")
+			g.material_override=glass_material()
+			box3(roof,Vector3(x-0.47,1.46,n+0.09),Vector3(0.07,1.25,0.10),"#526d79")
+		var z:float=i+0.5
+		var side_glass:=box3(roof,Vector3(n+0.04,1.06,z),Vector3(0.065,1.96,0.92),"#79aab8")
+		side_glass.material_override=glass_material()
+		box3(roof,Vector3(n+0.09,1.06,z-0.47),Vector3(0.10,2.07,0.07),"#687e85")
+	roof.visible=exterior_mode
