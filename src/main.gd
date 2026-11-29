@@ -173,6 +173,11 @@ var market_status: Label
 var market_start: Button
 var market_skip: Button
 var market_bid_buttons: Array[Button]=[]
+var story_card: VBoxContainer
+var story_title: Label
+var story_body: Label
+var story_choices: Array[Button]=[]
+var story_skip: Button
 var decision_title: Label
 var decision_detail: Label
 var decision_accept: Button
@@ -500,6 +505,7 @@ func _ready() -> void:
 	right.add_child(clients_panel)
 	clients_panel.add_child(label("Client contracts", 22, BLUE))
 	clients_panel.add_child(label("Grow reputation to unlock clients.", 13, MUTED))
+	setup_customer_stories(clients_panel)
 	setup_customer_market(clients_panel)
 	for i in range(Simulation.CONTRACTS.size()):
 		var idx := i
@@ -660,6 +666,9 @@ func advance() -> void:
 	var prior_tariff: float=sim.market_economy.tariff(sim.day)
 	var prior_market_offer: bool=not sim.customer_market.current(sim).is_empty()
 	var prior_market_churn: int=sim.customer_market.churn
+	var prior_customer_request: bool=sim.customer_stories.pending()
+	var prior_story_success: int=sim.customer_stories.successes
+	var prior_story_failure: int=sim.customer_stories.failures
 	var prior_market_risk: bool=sim.customer_market.at_risk()
 	var prior_renewal_due: bool=sim.customer_market.renewal_due()
 	var prior_renewed: int=sim.customer_market.renewed
@@ -668,6 +677,14 @@ func advance() -> void:
 	var previous_opportunities: int = sim.polish.completed
 	var previous_milestones: int = sim.enterprise.milestones.size()
 	sim.tick()
+	if sim.customer_stories.pending() and not prior_customer_request:
+		running=false
+		open_sidebar("Clients")
+	elif sim.customer_stories.successes>prior_story_success:
+		show_celebration(t("Customer event completed!")+"  +$%d" % sim.customer_stories.last_reward)
+		audio.play_effect("milestone")
+	elif sim.customer_stories.failures>prior_story_failure:
+		show_celebration(t("Customer event missed its target"))
 	if sim.startup.enabled and sim.startup.stage!=founder_stage:
 		running=false
 		open_sidebar("Overview")
@@ -866,6 +883,7 @@ func refresh() -> void:
 	refresh_overview()
 	refresh_management_decisions()
 	refresh_customer_market()
+	refresh_customer_stories()
 	refresh_market_economy()
 	refresh_strategy()
 	refresh_infrastructure()
@@ -1342,7 +1360,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC52  /  Visual Growth", 12, MUTED)
+	var version := label("v1.0 RC53  /  Customer Stories", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -2707,6 +2725,10 @@ func refresh_pulse() -> void:
 		text_key="Customer at risk · Review service recovery"
 		pulse_target="Clients"
 		tint=RED
+	elif sim.customer_stories.allowed(sim) and sim.customer_stories.pending():
+		text_key="A customer needs your help!"
+		pulse_target="Clients"
+		tint=AMBER
 	elif sim.strategy.customer_driven and sim.customer_market.renewal_due():
 		text_key="Customer renewal due · Review in Clients"
 		pulse_target="Clients"
@@ -3498,6 +3520,8 @@ func refresh_customer_market() -> void:
 		checks.append(("✓ " if sim.reputation>=float(item.rep) else "○ ")+t("Required reputation"))
 		market_offer.text=t("Customer order")+" · "+t(str(item.name))+"\n"+t("Daily income $%d") % int(standard.fee)+"\n"+t("Contract length %d days") % int(item.term)+"\n"+"\n".join(checks)
 		market_offer.tooltip_text=t("%d RPS · %.0f%% SLA · %d days") % [int(item.load),float(item.sla),int(item.term)]+"\n"+t("Required reputation %d · Security %d · GPU %d") % [int(item.rep),int(item.security),int(item.gpu)]
+		if int(standard.rival.index)>=0:
+			market_offer.text+="\n"+t("Competing bid: %s · $%d/day") % [Enterprise.RIVALS[int(standard.rival.index)],int(standard.rival.fee)]
 	else:
 		market_offer.tooltip_text=""
 	for tier in range(3):
@@ -4456,6 +4480,8 @@ func continue_company() -> void:
 func business_next_action() -> void:
 	if not sim.startup.active():
 		open_sidebar(pulse_target)
+		if pulse_target=="Clients" and sim.customer_stories.pending() and story_card.is_visible_in_tree():
+			focus_sidebar.ensure_control_visible.call_deferred(story_card)
 		return
 	open_sidebar("Overview")
 	var f=sim.startup
@@ -4525,3 +4551,54 @@ func refresh_living_milestone() -> void:
 			6: show_celebration(t("New customer!")+"  +$1500")
 			7: show_celebration(t("Regional provider unlocked!")+"  +$2200")
 	celebration_stage=stage
+
+func setup_customer_stories(parent: VBoxContainer) -> void:
+	story_card=panel_box(parent)
+	(story_card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",premium_frame(Color("#3c5148"),Color("#d5b775"),false))
+	story_card.add_child(label("Customer stories",19,GREEN))
+	story_title=label("",19,Color("#fff0b8"))
+	story_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	story_card.add_child(story_title)
+	story_body=label("",14,INK)
+	story_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	story_card.add_child(story_body)
+	for i in range(2):
+		var plan: int=i
+		var btn:=action("",func():
+			if sim.customer_stories.choose(sim,plan):
+				audio.play_effect("click")
+			refresh())
+		btn.custom_minimum_size.y=54
+		btn.add_theme_font_size_override("font_size",14)
+		story_card.add_child(btn)
+		story_choices.append(btn)
+	story_skip=action("Decline request",func(): sim.customer_stories.decline(sim); refresh())
+	story_card.add_child(story_skip)
+
+func refresh_customer_stories() -> void:
+	if not is_instance_valid(story_card):
+		return
+	var s=sim.customer_stories
+	story_card.get_parent().visible=s.allowed(sim) and (s.pending() or s.active() or not s.last_result.is_empty())
+	var item: Dictionary=s.current()
+	for btn in story_choices:
+		btn.visible=s.pending()
+	story_skip.visible=s.pending()
+	if item.is_empty():
+		story_title.text=t(s.last_result)
+		story_body.text=t("Event reward $%d") % s.last_reward+"\n"+t("Success %d · Failed %d") % [s.successes,s.failures]
+		return
+	story_title.text=t(str(item.title))
+	story_body.text=t(str(item.brief))
+	if s.pending():
+		story_body.text+="\n"+t("Choose by day %d") % (s.offered_day+2)
+		for i in range(2):
+			var q: Dictionary=s.quote(i)
+			var btn: Button=story_choices[i]
+			btn.text=t("Paid support" if i==0 else "Host the full event")+" · $%d\n" % int(q.cost)+t("Reward $%d · Extra load %d") % [int(q.reward),int(q.load)]
+			btn.disabled=sim.cash<int(q.cost)
+			btn.tooltip_text=t("Required service health %.0f%% for two days") % float(q.sla)
+			btn.modulate=Color.WHITE if sim.capacity()>=(sim.demand()+float(q.load))*1.15 else Color("#f2c78f")
+	elif s.active():
+		var q: Dictionary=s.quote(s.choice)
+		story_body.text+="\n"+t("Days left %d · Reward $%d") % [s.remaining,int(q.reward)]+"\n"+t("Required service health %.0f%% for two days") % float(q.sla)

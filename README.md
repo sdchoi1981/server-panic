@@ -136,3 +136,6 @@ Larger rounded UI, prominent next-step action, customer portraits and visitor an
 
 ## RC52 Visual Growth
 Fixes RC51's mismatched founder-details identifier. Existing room furniture slots can be customized through six priced furniture choices with actual asset thumbnails, valid-placement feedback and saved selections. Replacement uses existing blocked footprints to preserve employee walkways. Adds a post-founder checklist for facility expansion, market wins and staffing, stronger tier tint with matching inspector preview, localization and customer-first regression coverage. Does not claim a new independent sprite set, free furniture placement, or human-validated fun. No release packaging.
+
+## RC53 Customer Stories
+Graduated founder companies receive optional, lease-specific customer requests for game launches, retail festivals, banking trials and AI premieres. Paid support reduces extra demand and reward; full hosting retains the full load and potential payout. Two days of real service performance determine success; revenue enters daily settlement. Decline, expiry and failure do not invent rewards. Save/load persists choices. Original campaign and sandbox balance remain unchanged. No new random incident generator or art overhaul; human playtest still required.
