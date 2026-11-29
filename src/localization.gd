@@ -1294,6 +1294,14 @@ const WORDS = {
 "Incident": ["장애","障害","事件"]
 }
 
+static func detect_locale(system_locale: String) -> String:
+	var language:=system_locale.to_lower().replace("-","_").split("_")[0]
+	match language:
+		"ko": return "ko"
+		"ja": return "ja"
+		"zh": return "zh_CN"
+	return "en"
+
 static func phrase(key: String, locale: String) -> String:
 	var index := LANGS.find(locale)-1
 	if index<0 or not WORDS.has(key):
