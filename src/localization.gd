@@ -1,6 +1,7 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Furnish your workplace": ["사무실 꾸미기","職場を整えよう","布置工作场所"],
  "Technical details": ["기술 정보","技術詳細","技术详情"],
  "Equipment ready!": ["장비 설치 완료!","設備の準備完了！","设备已就绪！"],
  "Capacity upgraded!": ["처리 용량 증가!","処理能力アップ！","容量已提升！"],
