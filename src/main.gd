@@ -4597,7 +4597,7 @@ func refresh_living_milestone() -> void:
 			1: show_celebration(t("Your company is open!"))
 			2: show_celebration(t("First customer!")+"  +$1000")
 			3: show_celebration(t("First service day complete!"))
-			4: show_celebration(t("Launch complete!"))
+			4: show_celebration(t("Launch complete!")+"  +$700" if sim.startup.launch_good==2 else t("Launch missed SLA. No bonus; improve before the next tender."))
 			5: show_celebration(t("Welcome to the team!"))
 			6: show_celebration(t("New customer!")+"  +$1500")
 			7: show_celebration(t("Regional provider unlocked!")+"  +$2200")
