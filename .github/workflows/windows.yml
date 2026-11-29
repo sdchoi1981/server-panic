@@ -231,7 +231,7 @@ jobs:
           assert visual["04-incident-interior"]["incident"] == "Power outage"
           assert not visual["04-incident-interior"]["exterior"]
           design = {x["stage"]: x for x in rows if x["scenario"] == "infrastructure-design"}
-          assert set(design) == {"01-aisles","02-network"}
+          assert set(design) == {"01-aisles","02-network","03-grounded-trays"}
           for item in design.values():
               assert item["design"]["enabled"] and item["design_metrics"]["aligned"] >= 8 and item["design_metrics"]["dual"] >= 11
           for row in rows:

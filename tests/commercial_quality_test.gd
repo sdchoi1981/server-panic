@@ -14,6 +14,22 @@ func _initialize() -> void:
 		if not check(tex.atlas==Map.INDUSTRIAL_ATLAS and tex.region.size==Vector2(256,256) and not cells.has(tex.region.position),"new unique atlas cell "+key):
 			return
 		cells[tex.region.position]=true
+		# The physical base and the rendered atlas must share the same center at every zoom.
+		for tile in [Vector2(12,6),Vector2(32,16),Vector2(96,48)]:
+			var p:=Vector2(180,240)
+			var rect: Rect2=Map.industrial_target(p,key,tile)
+			if not check((rect.position+Map.industrial_anchor(key)*(rect.size.x/256.0)).distance_to(p)<0.001,"sprite ground anchor "+key):
+				return
+			for facing in [0,1]:
+				var base: PackedVector2Array=Map.industrial_footprint(p,key,tile,facing)
+				var center:=Vector2.ZERO
+				for corner in base:
+					center+=corner
+					var delta: Vector2=(corner-p)*1.10
+					if not check(absf(delta.x)/tile.x+absf(delta.y)/tile.y<1.001,"mount and contact shadow remain inside rack tile "+key):
+						return
+				if not check((center/4.0).distance_to(p)<0.001,"base centroid matches sprite ground anchor "+key):
+					return
 	var model=Simulation.new()
 	model.configure_difficulty("Relaxed")
 	model.rng.seed=42
@@ -57,5 +73,5 @@ func _initialize() -> void:
 	old.erase("decisions")
 	if not check(scenario.restore(old) and not scenario.decisions.active,"legacy save"):
 		return
-	print("RC43 industrial atlas coverage and decision regression passed.")
+	print("RC45 grounded atlas, contact geometry and decision regression passed.")
 	quit(0)

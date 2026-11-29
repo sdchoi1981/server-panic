@@ -6,7 +6,7 @@ signal inspected(cell: Vector2i)
 const WorldExperience = preload("res://src/world_experience.gd")
 const OPERATIONS_ART = preload("res://assets/art/rc41_operations.svg")
 const RC29_ATLAS = preload("res://assets/art/rc29_equipment.svg")
-const INDUSTRIAL_ATLAS = preload("res://assets/art/rc43_industrial_equipment.svg")
+const INDUSTRIAL_ATLAS = preload("res://assets/art/rc45_grounded_equipment.svg")
 const RC29_KEYS = ["server","database","cache","network","firewall","ddos","backup","security","router","switch","balancer","ups","generator","cooler","ids","ips","siem","gpu","liquid","storage"]
 const Rc11Art = preload("res://src/rc11_art.gd")
 const Rc12Art = preload("res://src/rc12_art.gd")
@@ -51,7 +51,7 @@ var heat_view := false
 var zone_mode: String = ""
 var room_mode: String = ""
 var walls_visible := true
-var overhead_visible := true
+var overhead_visible := false
 const ZONE_COLORS = {"SOC":Color("#b8bce8"),"Office":Color("#b8dce9"),"Break":Color("#f4d6a6")}
 var source := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
@@ -479,10 +479,11 @@ func _draw_scene() -> void:
 				else:
 					draw_colored_polygon(points,Color(0.98,0.36,0.20,heat*0.55) if heat>0.0 else Color("#64dcce35"))
 			if model.layout.has(model.cell_id(Vector2i(i,j))):
-				var a := points[3].lerp(points[0],0.32)
-				var b := points[3].lerp(points[2],0.32)
-				draw_line(a,points[3],Color("#c6ab75"),1.5,false)
-				draw_line(points[3],b,Color("#c6ab75"),1.5,false)
+				var key: String=str(model.layout[model.cell_id(Vector2i(i,j))])
+				if key in RC29_KEYS:
+					draw_installation_base(Vector2i(i,j),tile,key,model.rotation_at(Vector2i(i,j)))
+			elif model.design.enabled and not heat_view and design_overlay in [0,1] and int(design_frame.aisles.get(model.cell_id(Vector2i(i,j)),0)) in [1,2]:
+				draw_industrial_aisle(Vector2i(i,j),tile,int(design_frame.aisles[model.cell_id(Vector2i(i,j))]))
 			var cell := Vector2i(i,j)
 			if cell == hover or cell == source:
 				var available: bool = not model.layout.has(model.cell_id(cell))
@@ -523,13 +524,17 @@ func _draw_scene() -> void:
 	var active: Dictionary = visual_active
 	var power_available: bool = visual_power>0.0
 	for edge in model.links:
+		if model.design.enabled and not wiring and design_overlay!=3:
+			continue
+		if tray_view_active() and not wiring and design_overlay!=3:
+			continue
 		var from_cell: Vector2i = model.parse_cell(edge[0])
 		var to_cell: Vector2i = model.parse_cell(edge[1])
 		var start := project_cell(from_cell.x+0.5,from_cell.y+0.5)
 		var finish := project_cell(to_cell.x+0.5,to_cell.y+0.5)
 		var mid := project_cell(to_cell.x+0.5,from_cell.y+0.5)
 		var live: bool = active.has(edge[0]) and active.has(edge[1]) and power_available
-		var cable_color := Color("#efba52") if live else Color("#657789")
+		var cable_color := Color("#4ab8e4") if live else Color("#657789")
 		draw_cable_segment(start,mid,tile,cable_color)
 		draw_cable_segment(mid,finish,tile,cable_color)
 		if live and graphics_quality>0:
@@ -584,11 +589,11 @@ func _draw_scene() -> void:
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
 		var p := project_cell(hover.x+0.5,hover.y+0.5)
 		var illustrated: bool = selected in RC29_KEYS or (Rc11Art.EQUIPMENT.has(selected) and Rc11Art.texture()!=null) or selected in Rc12Art.EQUIPMENT or selected in ENTERPRISE_KEYS
-		var ghost_size := tile.x*(2.02 if selected in RC29_KEYS else (1.80 if illustrated else 2.05))
+		var ghost_size := industrial_side(selected,tile) if selected in RC29_KEYS else tile.x*(1.80 if illustrated else 2.05)
 		var ghost := equipment_art(selected)
 		var allowed: bool = model.can_buy(selected) and model.equipment_allowed(hover)
 		var preview_color := Color("#75e8c6") if allowed else Color("#ff8c83")
-		draw_texture_rect(ghost,Rect2(p-Vector2(ghost_size*0.5,ghost_size*(0.934 if selected in RC29_KEYS else (0.95 if illustrated else 0.91))),Vector2.ONE*ghost_size),false,Color(1.0,1.0,1.0,0.58) if allowed else Color(1.0,0.48,0.48,0.50))
+		draw_texture_rect(ghost,industrial_target(p,selected,tile) if selected in RC29_KEYS else Rect2(p-Vector2(ghost_size*0.5,ghost_size*(0.95 if illustrated else 0.91)),Vector2.ONE*ghost_size),false,Color(1.0,1.0,1.0,0.58) if allowed else Color(1.0,0.48,0.48,0.50))
 		var price_text := "$%d" % int(model.EQUIPMENT[selected].cost)
 		var w := font.get_string_size(price_text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
 		var tag := p+Vector2(-w*0.5,-ghost_size)
@@ -612,10 +617,10 @@ func _draw_scene() -> void:
 
 func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: int = 0) -> void:
 	var new_art: bool = key in RC29_KEYS or (Rc11Art.EQUIPMENT.has(key) and Rc11Art.texture()!=null) or key in Rc12Art.EQUIPMENT or key in ENTERPRISE_KEYS
-	var side := tile.x*(2.02 if key in RC29_KEYS else (1.80 if new_art else 2.05))
-	var target := Rect2((p-Vector2(side*0.5,side*(0.934 if key in RC29_KEYS else (0.95 if new_art else 0.91)))).round(),Vector2.ONE*side)
-	draw_soft_shadow(p+Vector2(tile.x*0.16,tile.y*0.14),tile.x*0.70,tile.y*0.48)
-	poly([p+Vector2(-tile.x*0.34,0),p+Vector2(tile.x*0.36,-tile.y*0.20),p+Vector2(tile.x*0.89,tile.y*0.38),p+Vector2(tile.x*0.30,tile.y*0.69)],Color("#172b3b38"))
+	var side := industrial_side(key,tile) if key in RC29_KEYS else tile.x*(1.80 if new_art else 2.05)
+	var target := industrial_target(p,key,tile) if key in RC29_KEYS else Rect2((p-Vector2(side*0.5,side*(0.95 if new_art else 0.91))).round(),Vector2.ONE*side)
+	if not key in RC29_KEYS:
+		draw_soft_shadow(p,tile.x*0.70,tile.y*0.48)
 	var sprite := equipment_art(key)
 	if orientation==1:
 		draw_set_transform(p,0.0,Vector2(-1,1))
@@ -1211,18 +1216,18 @@ func draw_aisle_markings(cell: Vector2i,tile: Vector2,font: Font) -> void:
 func draw_rack_number(cell: Vector2i,tile: Vector2,font: Font,orientation: int) -> void:
 	if tile.x<30.0:
 		return
-	var p := project_cell(cell.x+0.5,cell.y+0.5)+Vector2(tile.x*(0.32 if orientation==1 else -0.32),-tile.x*0.40)
+	var p := project_cell(cell.x+0.5,cell.y+0.5)+Vector2(tile.x*(-0.32 if orientation==1 else 0.32),-tile.x*0.92)
 	var tag := "%s%02d" % [char(65+cell.y),cell.x+1]
 	var width := font.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,9).x
 	draw_rect(Rect2(p-Vector2(width/2+2,9),Vector2(width+4,11)),Color("#24343c"))
 	draw_string(font,p-Vector2(width/2,0),tag,HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("#d5dfdb"))
 
 func tray_view_active() -> bool:
-	return overhead_visible and not heat_view and not wiring and selected.is_empty() and not moving and not rotating and room_mode.is_empty() and zone_mode.is_empty() and not isolating
+	return overhead_visible and not heat_view and not wiring and design_overlay==0 and row_role.is_empty() and selected.is_empty() and not moving and not rotating and room_mode.is_empty() and zone_mode.is_empty() and not isolating
 
 func draw_overhead_network(tile: Vector2,active: Dictionary) -> void:
 	# Split links into unit segments; shared physical routes are drawn once.
-	var lift := Vector2(0,-tile.x*1.25)
+	var lift := Vector2(0,-tile.x*1.68)
 	var signature: int=hash([model.get_instance_id(),model.links,active,visual_power>0.0])
 	if signature!=_tray_signature:
 		_tray_signature=signature
@@ -1258,7 +1263,9 @@ func draw_overhead_network(tile: Vector2,active: Dictionary) -> void:
 		var foot := project_cell(cell.x+0.5,cell.y+0.5)
 		var top := foot+lift
 		var occupied: bool = model.layout.has(model.cell_id(cell))
-		var height := tile.x*0.24 if occupied else tile.x*1.25
+		var key: String=str(model.layout.get(model.cell_id(cell),""))
+		var cabinet_height: float=industrial_side(key,tile)/256.0*(84.0 if key in ["ups","generator"] else (132.0 if key in ["cooler","liquid"] else 158.0)) if occupied else 0.0
+		var height: float=maxf(2.0,tile.x*1.68-cabinet_height)
 		if not occupied and model.furniture_at(cell)>=0:
 			continue
 		if not occupied and (cell.x+cell.y)%2!=0:
@@ -1327,7 +1334,7 @@ func draw_floor_light(cell: Vector2i,tile: Vector2,zone: String) -> void:
 		glow_at(p,tile.x*1.1,Color(0.33,0.78,0.92,0.25) if zone=="SOC" else Color(1.0,0.76,0.41,0.22))
 
 func draw_master_tray(a: Vector2,b: Vector2,tile: Vector2,live: bool) -> void:
-	var width := maxf(3.0,tile.x*0.115)
+	var width := maxf(4.0,tile.x*0.17)
 	var normal := (b-a).normalized().orthogonal()*width*0.5
 	var down := Vector2(0,maxf(2.0,tile.x*0.055))
 	poly([a+normal,b+normal,b+normal+down,a+normal+down],Color("#775f3a") if live else Color("#354c60"))
@@ -1337,7 +1344,8 @@ func draw_master_tray(a: Vector2,b: Vector2,tile: Vector2,live: bool) -> void:
 	for j in range(1,5):
 		var p := a.lerp(b,float(j)/5.0)
 		draw_line(p-normal,p+normal,Color("#e7cd8a") if live else Color("#8b9ca4"),1.0,false)
-	draw_line(a,b,Color("#90d9c0") if live else Color("#546a77"),1.0,false)
+	draw_line(a-normal*0.42,b-normal*0.42,Color("#4bb4e5") if live else Color("#546a77"),maxf(1.0,tile.x*0.038),true)
+	draw_line(a+normal*0.42,b+normal*0.42,Color("#e9b45d") if live else Color("#546a77"),maxf(1.0,tile.x*0.038),true)
 
 func draw_soc_wall_segment(cell: Vector2i,tile: Vector2) -> void:
 	var idx: int = model.room_index(cell)
@@ -1572,15 +1580,20 @@ func draw_operating_device(p: Vector2,tile: Vector2,key: String,id: String,orien
 	var state: int = int(visual_states.get(id,0))
 	var tint: Color = WorldExperience.state_color(state)
 	var sign_x: float = 1.0 if orientation==0 else -1.0
-	var lamp := p+Vector2(sign_x*tile.x*0.63,-tile.x*0.70)
+	var target: Rect2=industrial_target(p,key,tile)
+	var lamp := target.position+target.size*Vector2(0.79,0.43)
+	if orientation==1:
+		lamp.x=2.0*p.x-lamp.x
 	var alpha: float = 0.9 if state==0 else 0.60+0.40*absf(sin(phase*(7.0 if state>=2 else 2.5)+p.x*0.03))
 	draw_circle(lamp,maxf(1.0,tile.x*0.026),Color(tint.r,tint.g,tint.b,alpha))
 	if state>=2 and graphics_quality>0 and tile.x>=28.0:
-		var alert_pos:=p+Vector2(sign_x*tile.x*0.31,-tile.x*0.70)
+		var alert_pos:=lamp+Vector2(-sign_x*tile.x*0.18,0)
 		draw_rect(Rect2(alert_pos-Vector2(4,2),Vector2(8,4)),Color("#203b49"))
 		draw_rect(Rect2(alert_pos-Vector2(3,1),Vector2(6,2)),Color(tint.r,tint.g,tint.b,0.5+0.5*absf(sin(phase*5.0))))
 	if key in ["cooler","liquid"] and state!=0 and graphics_quality>0:
-		var hub := p+Vector2(sign_x*tile.x*0.44,-tile.x*0.53)
+		var hub := target.position+target.size*Vector2(0.76,0.53)
+		if orientation==1:
+			hub.x=2.0*p.x-hub.x
 		var radius := tile.x*0.11
 		for blade in range(3):
 			var angle := phase*8.0+float(blade)*TAU/3.0
@@ -1688,3 +1701,73 @@ func draw_topology(font: Font) -> void:
 		topology_box(rect,role+" Farm","%d/%d online · %d dual" % [int(row.online),int(row.total),int(row.dual)],tint,font)
 	draw_string(font,Vector2(14,h-30),L10N.phrase("Logical summary: actual linked racks and uplinks",locale),HORIZONTAL_ALIGNMENT_LEFT,w-26,12,Color("#a9bfc6"))
 	draw_string(font,Vector2(14,h-12),"%d/%d served · %d dual ToR · %d direct" % [int(m.served),int(m.racks),int(m.dual),int(m.direct)],HORIZONTAL_ALIGNMENT_LEFT,w-26,12,Color("#a9bfc6"))
+
+# Atlas geometry is measured from the actual 256px SVG cabinet footprint.
+# Ground anchor is the centroid of the four bottom corners, NOT the nearest vertex.
+static func industrial_anchor(key: String) -> Vector2:
+	return Vector2(149,201.5) if key in ["ups","generator","cooler","liquid"] else Vector2(137,204.5)
+
+static func industrial_side(key: String,tile: Vector2) -> float:
+	return tile.x*(2.05 if key in ["ups","generator","cooler","liquid"] else 2.45)
+
+static func industrial_target(p: Vector2,key: String,tile: Vector2) -> Rect2:
+	var side: float=industrial_side(key,tile)
+	return Rect2(p-industrial_anchor(key)*(side/256.0),Vector2.ONE*side)
+
+static func industrial_footprint(p: Vector2,key: String,tile: Vector2,orientation: int=0) -> PackedVector2Array:
+	var source: Array=[Vector2(58,212),Vector2(128,247),Vector2(240,191),Vector2(170,156)] if key in ["ups","generator","cooler","liquid"] else [Vector2(52,209),Vector2(128,247),Vector2(222,200),Vector2(146,162)]
+	var result:=PackedVector2Array()
+	var scale_value: float=industrial_side(key,tile)/256.0
+	for corner in source:
+		var offset: Vector2=(corner-industrial_anchor(key))*scale_value
+		if orientation==1:
+			offset.x=-offset.x
+		result.append(p+offset)
+	return result
+
+func draw_installation_base(cell: Vector2i,tile: Vector2,key: String,orientation: int) -> void:
+	var p:=project_cell(cell.x+0.5,cell.y+0.5)
+	var footprint: PackedVector2Array=industrial_footprint(p,key,tile,orientation)
+	var shadow:=PackedVector2Array()
+	var mount:=PackedVector2Array()
+	for point in footprint:
+		shadow.append(p+(point-p)*1.10+Vector2(0,tile.y*0.035))
+		mount.append(p+(point-p)*1.055)
+	draw_colored_polygon(shadow,Color("#172832b5"))
+	draw_colored_polygon(mount,Color("#53636b"))
+	var outline:=mount.duplicate()
+	outline.append(mount[0])
+	draw_polyline(outline,Color("#a4b0b3"),maxf(1.0,tile.x*0.025),true)
+	draw_colored_polygon(footprint,Color("#13212a"))
+	if tile.x>=24:
+		for corner in mount:
+			draw_circle(corner,maxf(1.0,tile.x*0.025),Color("#c2ccca"))
+	# Two visible front edges are directly under the asset plinth.
+	draw_line(mount[0],mount[1],Color("#152731"),maxf(1.0,tile.x*0.034),true)
+	draw_line(mount[1],mount[2],Color("#152731"),maxf(1.0,tile.x*0.034),true)
+
+func draw_industrial_aisle(cell: Vector2i,tile: Vector2,kind: int) -> void:
+	var p:=project_cell(cell.x+0.5,cell.y+0.5)
+	var a:=project_cell(cell.x+0.08,cell.y+0.08)
+	var b:=project_cell(cell.x+0.92,cell.y+0.08)
+	var c:=project_cell(cell.x+0.92,cell.y+0.92)
+	var d:=project_cell(cell.x+0.08,cell.y+0.92)
+	var cold: bool=kind==1
+	var trim: Color=Color("#499dc1") if cold else Color("#d18a53")
+	if cold:
+		poly([a,b,c,d],Color("#526c78"))
+		var edge:=PackedVector2Array([a,b,c,d,a])
+		draw_polyline(edge,Color("#b2c5c8"),maxf(1.0,tile.x*0.025),true)
+		if tile.x>=23:
+			for i in range(1,8):
+				for j in range(1,6):
+					var hole: Vector2=a.lerp(b,float(i)/8.0).lerp(d.lerp(c,float(i)/8.0),float(j)/6.0)
+					draw_line(hole-Vector2(tile.x*0.022,0),hole+Vector2(tile.x*0.022,0),Color("#233940"),maxf(1.0,tile.x*0.022),true)
+	else:
+		poly([a,b,c,d],Color("#c77d4a30"))
+	draw_line(a,b,trim,maxf(1.0,tile.x*0.045),true)
+	draw_line(d,c,trim,maxf(1.0,tile.x*0.045),true)
+	if design_overlay==1 and tile.x>=25:
+		var font:=get_theme_default_font()
+		draw_string_outline(font,p+Vector2(-5,4),"C" if cold else "H",HORIZONTAL_ALIGNMENT_LEFT,-1,13,3,Color("#24343e"))
+		draw_string(font,p+Vector2(-5,4),"C" if cold else "H",HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("#e8f7fa") if cold else Color("#ffe4be"))

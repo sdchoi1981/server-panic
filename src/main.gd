@@ -1228,7 +1228,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC44  /  Infrastructure Design", 12, MUTED)
+	var version := label("v1.0 RC45  /  Grounded Facility", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -2627,6 +2627,7 @@ func reset_playthrough(id: String, difficulty: String = "Standard") -> bool:
 	map_view.construction_pulses.clear()
 	map_view.exterior=false
 	map_view.design_overlay=0
+	map_view.overhead_visible=false
 	map_view.heat_view=false
 	map_view.lighting_mode=1
 	map_view.cancel_selection()
@@ -2943,6 +2944,7 @@ func capture_playthrough() -> void:
 	if not prepare_infrastructure_fixture():
 		get_tree().quit(1)
 		return
+	set_shop_visible(false)
 	map_view.design_overlay=1
 	if not await capture_checkpoint("01-aisles","Strategy"):
 		get_tree().quit(1)
@@ -2952,6 +2954,10 @@ func capture_playthrough() -> void:
 		get_tree().quit(1)
 		return
 	map_view.design_overlay=0
+	map_view.overhead_visible=true
+	if not await capture_checkpoint("03-grounded-trays","Overview"):
+		get_tree().quit(1)
+		return
 	var manifest := FileAccess.open("res://build/playthrough/manifest.json",FileAccess.WRITE)
 	if manifest==null:
 		get_tree().quit(1)
@@ -3735,13 +3741,18 @@ func capture_video() -> void:
 	if not prepare_infrastructure_fixture():
 		get_tree().quit(1)
 		return
-	if not await video_stage("12 / DESIGN FIXTURE — rack rows and airflow","Strategy",4.0,false,1):
+	set_shop_visible(false)
+	if not await video_stage("12 / DESIGN FIXTURE — grounded racks and airflow","Strategy",5.0,false,1):
 		get_tree().quit(1)
 		return
 	if not await video_stage("13 / BACKBONE — real farm connectivity","Strategy",4.0,false,4):
 		get_tree().quit(1)
 		return
 	if not await video_stage("14 / REDUNDANCY — linked rack status","Strategy",4.0,false,3):
+		get_tree().quit(1)
+		return
+	map_view.overhead_visible=true
+	if not await video_stage("15 / FACILITY — grounded racks and supported cable trays","Overview",5.0,false,0):
 		get_tree().quit(1)
 		return
 	var report:=FileAccess.open("res://build/video/chapters.json",FileAccess.WRITE)
@@ -3850,6 +3861,14 @@ func prepare_infrastructure_fixture() -> bool:
 	for item in [["network",Vector2i(6,0)],["switch",Vector2i(7,0)],["switch",Vector2i(8,0)],["cooler",Vector2i(2,7)],["cooler",Vector2i(4,7)],["cooler",Vector2i(6,7)],["generator",Vector2i(8,7)],["generator",Vector2i(8,8)]]:
 		if not sim.buy_at(str(item[0]),item[1]):
 			return false
+	# Separate live utility equipment and operations room from the three rack rows.
+	for item in [["generator",Vector2i(7,8)],["generator",Vector2i(6,8)],["cooler",Vector2i(4,8)]]:
+		if not sim.buy_at(str(item[0]),item[1]):
+			return false
+	if not sim.construct_room(Vector2i(0,6),Vector2i(1,8),"SOC"):
+		return false
+	if not PlaythroughRoutes.hire_role(sim,"Operations") or not PlaythroughRoutes.hire_role(sim,"Security"):
+		return false
 	sim.design.auto_wire(sim)
 	var m: Dictionary=sim.design.metrics(sim)
 	return int(m.aligned)>=8 and int(m.dual)>=11 and int(m.cores)>=2
