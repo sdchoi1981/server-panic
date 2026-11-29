@@ -73,6 +73,8 @@ func run() -> void:
 		return
 	if not check(game.business_rank_meter.visible and game.business_rank_label.text.contains("7×7"),"next growth goals after graduation"):
 		return
+	if not check(game.business_rank_claim.visible and game.business_rank_claim.disabled,"promotion unavailable before meeting goals"):
+		return
 	game.new_game("",true)
 	if not check(not game.sim.startup.enabled and game.metric_titles["TRAFFIC"].text=="TRAFFIC","sandbox original HUD"):
 		return
