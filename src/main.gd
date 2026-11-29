@@ -14,7 +14,6 @@ const Enterprise = preload("res://src/enterprise.gd")
 const RegionMap = preload("res://src/region_map.gd")
 const ConstructionMap = preload("res://src/construction_map.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
-const MASCOT = preload("res://assets/art/pixel_cat.svg")
 const CAMPUS_BRAND = preload("res://assets/art/campus_brand.svg")
 const L10N = preload("res://src/localization.gd")
 const SaveService = preload("res://src/save_service.gd")
@@ -22,11 +21,11 @@ const AUTO_PATH = "user://autosave.json"
 const SETTINGS_PATH = "user://settings.cfg"
 const SAVE_PATH = "user://server_panic_v1.json"
 const INK = Color("#edf6f1")
-const MUTED = Color("#a5bdc8")
-const GREEN = Color("#8df2a3")
+const MUTED = Color("#adbbc0")
+const GREEN = Color("#90d3ab")
 const RED = Color("#ff9294")
-const AMBER = Color("#e6aa38")
-const BLUE = Color("#89e9db")
+const AMBER = Color("#d7b478")
+const BLUE = Color("#9dc4c9")
 var sim = Simulation.new()
 var running := false
 var speed := 1.0
@@ -41,7 +40,7 @@ var build_hint: Label
 var expand_button: Button
 var pause_button: Button
 var load_bar: ProgressBar
-var mascot_tip: Label
+var operations_tip: Label
 var speed_button: Button
 var audio: CozyAudio
 var title_layer: Control
@@ -246,7 +245,7 @@ func _ready() -> void:
 	if not effects_enabled:
 		audio.toggle_effects()
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("#101e29")
+	backdrop.color = Color("#141c22")
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
@@ -261,7 +260,7 @@ func _ready() -> void:
 	margin.add_child(root)
 	var header_panel := panel_box(root)
 	var header_style := (header_panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	header_style.bg_color = Color("#132936")
+	header_style.bg_color = Color("#202e35")
 	(header_panel.get_parent() as PanelContainer).add_theme_stylebox_override("panel",header_style)
 	var header := HBoxContainer.new()
 	header_panel.add_child(header)
@@ -297,7 +296,7 @@ func _ready() -> void:
 	for key in ["DAY", "CASH", "DAILY PROFIT", "TRAFFIC", "AVAILABILITY", "REPUTATION"]:
 		var panel := panel_box(metrics)
 		var frame := (panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-		frame.bg_color = Color("#263e42") if key in ["CASH","DAILY PROFIT"] else Color("#1b3444")
+		frame.bg_color = Color("#2b393a") if key in ["CASH","DAILY PROFIT"] else Color("#26343d")
 		frame.border_color = Color("#a48b59") if key in ["CASH","DAILY PROFIT"] else Color("#314953")
 		frame.border_width_left = 2
 		frame.border_width_right = 0
@@ -338,7 +337,7 @@ func _ready() -> void:
 	root.add_child(body)
 	var middle := panel_box(body)
 	var play_frame := (middle.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	play_frame.bg_color = Color("#14232d")
+	play_frame.bg_color = Color("#1a252c")
 	play_frame.border_color = Color("#243b48")
 	play_frame.set_border_width_all(0)
 	play_frame.shadow_size = 0
@@ -477,16 +476,10 @@ func _ready() -> void:
 		contract_buttons[i] = btn
 	var advice := HBoxContainer.new()
 	clients_panel.add_child(advice)
-	var mini_cat := TextureRect.new()
-	mini_cat.texture = MASCOT
-	mini_cat.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mini_cat.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mini_cat.custom_minimum_size = Vector2(48,42)
-	advice.add_child(mini_cat)
-	mascot_tip = label("", 13, MUTED)
-	mascot_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mascot_tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	advice.add_child(mascot_tip)
+	operations_tip = label("", 13, MUTED)
+	operations_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	operations_tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	advice.add_child(operations_tip)
 	setup_premium_bids(clients_panel)
 	setup_soc(right)
 	setup_staff(right)
@@ -521,15 +514,15 @@ func _ready() -> void:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
 		var k: String = key
 		var btn := action("", func(): purchase(k))
-		btn.custom_minimum_size = Vector2(86, 80)
+		btn.custom_minimum_size = Vector2(86, 92)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.icon = ConstructionMap.equipment_art(k)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 60)
+		btn.add_theme_constant_override("icon_max_width", 84)
 		btn.add_theme_font_size_override("font_size", 12)
-		btn.add_theme_stylebox_override("normal",premium_frame(Color("#233b47"),Color("#3e5965"),true))
+		btn.add_theme_stylebox_override("normal",premium_frame(Color("#2a3941"),Color("#46565d"),true))
 		btn.add_theme_stylebox_override("hover",premium_frame(Color("#38575b"),Color("#e4bc73"),true))
 		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
 		shop.add_child(btn)
@@ -575,7 +568,7 @@ func label(value: String, font_size: int, color: Color) -> Label:
 func panel_box(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := premium_frame(Color("#172c3a"),Color("#365363"),false)
+	var style := premium_frame(Color("#202d34"),Color("#40515a"),false)
 	style.content_margin_left = 9
 	style.content_margin_right = 9
 	style.content_margin_top = 5
@@ -593,8 +586,10 @@ func action(value: String, callback: Callable) -> Button:
 	if not value.is_empty():
 		btn.set_meta("l10n",value)
 	btn.custom_minimum_size = Vector2(62, 30)
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		btn.add_theme_stylebox_override(state,Rc13Art.button_skin(state))
+	btn.add_theme_stylebox_override("normal",premium_frame(Color("#26343c"),Color("#46565e"),true))
+	btn.add_theme_stylebox_override("hover",premium_frame(Color("#3b5058"),Color("#89b5b5"),true))
+	btn.add_theme_stylebox_override("pressed",premium_frame(Color("#35585b"),Color("#8fb9b7"),true))
+	btn.add_theme_stylebox_override("disabled",premium_frame(Color("#202a30"),Color("#354149"),true))
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		btn.add_theme_color_override(state, INK)
 	btn.add_theme_color_override("font_disabled_color", Color("#8295a1"))
@@ -801,7 +796,7 @@ func refresh() -> void:
 	stats["AVAILABILITY"].add_theme_color_override("font_color", GREEN if sim.uptime >= 98 else RED)
 	pause_button.text = t("PAUSE" if running else "START")
 	speed_button.text = t("%dx SPEED") % int(speed)
-	mascot_tip.text = t("Check power and cooling!" if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else ("Connect devices with CABLE." if sim.network_capacity() <= 0.0 else ("Uh-oh! Check the affected equipment." if sim.incident != "None" else ("Great work! Your clients are happy." if sim.uptime >= 98.0 else "Let’s add more capacity!"))))
+	operations_tip.text = t("Check power and cooling!" if sim.power_factor()<0.99 or sim.thermal_factor()<0.99 else ("Connect devices with CABLE." if sim.network_capacity() <= 0.0 else ("Inspect affected equipment." if sim.incident != "None" else ("Services operating normally." if sim.uptime >= 98.0 else "Expand capacity to restore SLA."))))
 	pause_button.disabled = sim.cash < 0 or sim.scenario_state=="failed" or (demo_mode and sim.scenario_state=="won")
 	next_day_button.disabled = pause_button.disabled
 	for key in buy_buttons:
@@ -1232,7 +1227,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC42  /  Operations Review", 12, MUTED)
+	var version := label("v1.0 RC43  /  Industrial Art", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1337,7 +1332,7 @@ func open_sidebar(key: String) -> void:
 		var tab_button: Button = sidebar_tabs[tab]
 		tab_button.visible=tab in SIDEBAR_GROUPS[active_group]
 		tab_button.modulate = Color.WHITE
-		tab_button.add_theme_stylebox_override("normal",premium_frame(Color("#365958"),Color("#b1d3bc"),true) if tab==key else premium_frame(Color("#263e4b"),Color("#3e5965"),true))
+		tab_button.add_theme_stylebox_override("normal",premium_frame(Color("#365958"),Color("#b1d3bc"),true) if tab==key else premium_frame(Color("#2d3c45"),Color("#46565d"),true))
 	if sim.cyber_active():
 		soc_tab.modulate = Color("#ffc4b9")
 
@@ -1894,7 +1889,7 @@ func refresh_mode_buttons() -> void:
 	for key in mode_buttons:
 		var btn: Button = mode_buttons[key]
 		btn.modulate = Color.WHITE
-		btn.add_theme_stylebox_override("normal",premium_frame(Color("#3f655d"),Color("#e4c57b"),true) if modes.get(key,false) else premium_frame(Color("#263e4b"),Color("#3e5965"),true))
+		btn.add_theme_stylebox_override("normal",premium_frame(Color("#3f655d"),Color("#e4c57b"),true) if modes.get(key,false) else premium_frame(Color("#2d3c45"),Color("#46565d"),true))
 		btn.tooltip_text = t(str(btn.get_meta("icon_l10n",btn.get_meta("l10n",btn.text))))
 
 func setup_inspector(parent: VBoxContainer) -> void:
@@ -1983,10 +1978,10 @@ func premium_frame(fill: Color,edge: Color,button: bool) -> StyleBoxFlat:
 	style.border_color = edge
 	style.set_border_width_all(1)
 	style.border_width_bottom = 2 if button else 1
-	style.set_corner_radius_all(8 if button else 10)
+	style.set_corner_radius_all(4 if button else 6)
 	style.anti_aliasing = true
 	style.shadow_color = Color("#081b2680")
-	style.shadow_size = 4 if not button else 1
+	style.shadow_size = 2 if not button else 0
 	style.shadow_offset = Vector2(0,2)
 	style.content_margin_left = 7
 	style.content_margin_right = 7
