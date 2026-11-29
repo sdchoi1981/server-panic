@@ -1,4 +1,4 @@
-name: RC49 Real Gameplay Video
+name: RC50 Real Gameplay Video
 on:
   pull_request:
   workflow_dispatch:
@@ -35,12 +35,13 @@ jobs:
           grep -F 'VIDEO complete: 20 real gameplay chapters' /tmp/gameplay-video.log
           test -s build/video/gameplay.avi
           test -s build/video/chapters.json
+          test -s build/video/first-customer-order.png
       - name: Encode mobile-compatible MP4 and verify
         shell: bash
         run: |
           set -euo pipefail
-          ffmpeg -hide_banner -loglevel error -y -i build/video/gameplay.avi -map 0:v:0 -map '0:a:0?' -vf 'scale=in_range=auto:out_range=tv,format=yuv420p' -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -color_range tv -c:a aac -b:a 128k -movflags +faststart build/video/DataCenterTycoon-RC49-Gameplay.mp4
-          ffprobe -v error -show_format -show_streams -of json build/video/DataCenterTycoon-RC49-Gameplay.mp4 > build/video/video-info.json
+          ffmpeg -hide_banner -loglevel error -y -i build/video/gameplay.avi -map 0:v:0 -map '0:a:0?' -vf 'scale=in_range=auto:out_range=tv,format=yuv420p' -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -color_range tv -c:a aac -b:a 128k -movflags +faststart build/video/DataCenterTycoon-RC50-Gameplay.mp4
+          ffprobe -v error -show_format -show_streams -of json build/video/DataCenterTycoon-RC50-Gameplay.mp4 > build/video/video-info.json
           python3 - <<'PY'
           import json, pathlib
           p=pathlib.Path("build/video")
@@ -66,10 +67,10 @@ jobs:
           assert [item["startup"]["stage"] for item in chapters[15:]] == [0,2,3,5,7]
           assert chapters[15]["contracts"]==0 and chapters[16]["contracts"]==1 and chapters[19]["contracts"]==2
           assert chapters[19]["startup"]["profitable_days"]==3
-          assert (p/"DataCenterTycoon-RC49-Gameplay.mp4").stat().st_size>100000
+          assert (p/"DataCenterTycoon-RC50-Gameplay.mp4").stat().st_size>100000
           print("Verified gameplay video:",duration,"seconds",video["width"],"x",video["height"],"20 actual state checkpoints")
           PY
-          ffmpeg -hide_banner -loglevel error -y -ss 4 -i build/video/DataCenterTycoon-RC49-Gameplay.mp4 -frames:v 1 build/video/poster.png
+          ffmpeg -hide_banner -loglevel error -y -ss 4 -i build/video/DataCenterTycoon-RC50-Gameplay.mp4 -frames:v 1 build/video/poster.png
           python3 - <<'PY'
           import json, subprocess
           from pathlib import Path
@@ -77,14 +78,14 @@ jobs:
           chapters=json.loads((p/"chapters.json").read_text())["chapters"]
           for i,name in [(11,"rack-layout"),(12,"topology"),(14,"grounded-trays"),(15,"founder-start"),(17,"founder-crisis"),(18,"founder-tender"),(19,"founder-graduation")]:
               second=chapters[i]["frame"]/24+1
-              subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-ss",str(second),"-i",str(p/"DataCenterTycoon-RC49-Gameplay.mp4"),"-frames:v","1",str(p/(name+".png"))],check=True)
+              subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-ss",str(second),"-i",str(p/"DataCenterTycoon-RC50-Gameplay.mp4"),"-frames:v","1",str(p/(name+".png"))],check=True)
           PY
           rm build/video/gameplay.avi
       - name: Upload gameplay video
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: DataCenterTycoon-RC49-Gameplay-Video
+          name: DataCenterTycoon-RC50-Gameplay-Video
           path: |
             build/video/*.mp4
             build/video/*.json
