@@ -16,6 +16,7 @@ const ConstructionMap = preload("res://src/construction_map.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
 const CAMPUS_BRAND = preload("res://assets/art/campus_brand.svg")
 const L10N = preload("res://src/localization.gd")
+const FirstPlay = preload("res://src/first_play.gd")
 const SaveService = preload("res://src/save_service.gd")
 const AUTO_PATH = "user://autosave.json"
 const SETTINGS_PATH = "user://settings.cfg"
@@ -50,6 +51,13 @@ var music_button: Button
 var effects_button: Button
 var utility_status: Label
 var locale: String = "en"
+var first_play_bar: VBoxContainer
+var first_play_status: Label
+var first_play_help: Label
+var first_play_action: Button
+var first_play_progress: ProgressBar
+var first_play_toggle: Button
+var first_play_notice: String=""
 var autosave: bool = true
 var auto_setting: Button
 var goals_panel: VBoxContainer
@@ -416,6 +424,7 @@ func _ready() -> void:
 	tutorial_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint_row.add_child(tutorial_banner)
+	setup_first_play(middle)
 	build_hint.tooltip_text = t("Wheel: zoom / Middle drag: pan / Right-click: cancel")
 	load_bar = ProgressBar.new()
 	load_bar.custom_minimum_size.y = 6
@@ -673,6 +682,10 @@ func advance() -> void:
 
 func toggle_running() -> void:
 	if sim.cash >= 0 and sim.scenario_state!="failed":
+		if sim.guided_first_play and FirstPlay.next(sim).kind!="done" and not running:
+			first_play_notice="Use the guide button to learn one action at a time, or hide the guide."
+			refresh()
+			return
 		running = not running
 	refresh()
 
@@ -779,6 +792,7 @@ func refresh() -> void:
 	refresh_strategy()
 	refresh_infrastructure()
 	refresh_next_action()
+	refresh_first_play()
 	refresh_premium_bids()
 	refresh_enterprise()
 	refresh_pulse()
@@ -1176,6 +1190,11 @@ func show_title() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(sub)
 	menu.add_child(action("Continue current company", close_title))
+	if not demo_mode:
+		var learn:=action("First time? Start guided tutorial", start_guided_company)
+		learn.custom_minimum_size.y=44
+		learn.add_theme_color_override("font_color",Color("#a8efca"))
+		menu.add_child(learn)
 	var start_button := action("Play demo chapter" if demo_mode else "Sandbox / new company", func(): new_game(); close_title())
 	start_button.add_theme_color_override("font_color",Color("#ffdb83"))
 	start_button.custom_minimum_size.y = 44
@@ -1212,9 +1231,11 @@ func show_title() -> void:
 	for name_text in ["English","한국어","日本語","简体中文"]:
 		languages.add_item(name_text)
 	languages.select(L10N.LANGS.find(locale))
+	languages.set_meta("language_selector",true)
 	languages.item_selected.connect(func(index: int): change_locale(L10N.LANGS[index]))
 	style_option(languages)
 	menu.add_child(languages)
+	menu.move_child(languages,1)
 	auto_setting = action("",func(): autosave = not autosave; write_settings(); refresh_audio_buttons())
 	menu.add_child(auto_setting)
 	var toggles := HBoxContainer.new()
@@ -1443,9 +1464,10 @@ func t(value: String) -> String:
 	return L10N.phrase(value,locale)
 
 func read_settings() -> void:
+	locale = "en" if qa_mode else L10N.detect_locale(OS.get_locale())
 	var config := ConfigFile.new()
 	if config.load(LaunchProfile.settings_path(demo_mode))==OK:
-		locale = str(config.get_value("game","locale","en"))
+		locale = str(config.get_value("game","locale",locale))
 		autosave = bool(config.get_value("game","autosave",true))
 		save_slot = clampi(int(config.get_value("game","slot",0)),0,2)
 		new_difficulty = str(config.get_value("game","difficulty","Standard"))
@@ -1468,7 +1490,7 @@ func read_settings() -> void:
 	if not new_difficulty in Simulation.DIFFICULTIES:
 		new_difficulty = "Standard"
 	if not locale in L10N.LANGS:
-		locale = "en"
+		locale = L10N.detect_locale(OS.get_locale())
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--locale=") and argument.trim_prefix("--locale=") in L10N.LANGS:
 			locale = argument.trim_prefix("--locale=")
@@ -1520,10 +1542,18 @@ func change_locale(value: String) -> void:
 func retranslate(node: Node) -> void:
 	if node is ConstructionMap:
 		node.locale = locale
+	if node is OptionButton and node.has_meta("language_selector"):
+		node.select(L10N.LANGS.find(locale))
 	if node is OptionButton and node.has_meta("options_l10n"):
 		var options: Array = node.get_meta("options_l10n")
 		for index in range(options.size()):
 			node.set_item_text(index,t(options[index]))
+	if node is OptionButton and node.has_meta("rack_count_options"):
+		for index in range(5):
+			node.set_item_text(index,t("%d racks") % (index+2))
+	if node is OptionButton and node.has_meta("rack_face_options"):
+		for index in range(4):
+			node.set_item_text(index,t("Rack front")+" "+["+X","+Y","-X","-Y"][index])
 	if node is OptionButton and node.has_meta("slot_options"):
 		for index in range(3):
 			node.set_item_text(index,t("Save slot %d") % (index+1))
@@ -1645,7 +1675,7 @@ func refresh_goals() -> void:
 	tutorial_label.text = message
 	tutorial_button.text = t("Review" if done or sim.tutorial_skipped else "Skip")
 	tutorial_button.disabled = done and not sim.tutorial_skipped
-	tutorial_banner.visible = not done and not sim.tutorial_skipped
+	tutorial_banner.visible = not done and not sim.tutorial_skipped and not sim.guided_first_play
 	tutorial_banner.text = t("Tutorial") + "  " + message
 	if not item.is_empty():
 		tutorial_banner.visible = true
@@ -1767,8 +1797,18 @@ func show_settings() -> void:
 	menu.custom_minimum_size.x = 460
 	menu.add_theme_constant_override("separation",12)
 	menu.add_child(label("Settings",28,BLUE))
+	menu.add_child(label("Language / 언어",15,MUTED))
+	var languages:=OptionButton.new()
+	for name_text in ["English","한국어","日本語","简体中文"]:
+		languages.add_item(name_text)
+	languages.select(L10N.LANGS.find(locale))
+	languages.set_meta("language_selector",true)
+	languages.item_selected.connect(func(index: int): change_locale(L10N.LANGS[index]))
+	style_option(languages)
+	menu.add_child(languages)
 	var screen := CheckButton.new()
 	screen.text = t("Fullscreen")
+	screen.set_meta("l10n","Fullscreen")
 	screen.button_pressed = fullscreen
 	screen.toggled.connect(func(value: bool): fullscreen = value; apply_window(); write_settings())
 	menu.add_child(screen)
@@ -1784,6 +1824,7 @@ func show_settings() -> void:
 	for mode in ["Low","Balanced","High"]:
 		quality.add_item(t(mode))
 	quality.select(graphics_quality)
+	quality.set_meta("options_l10n",["Low","Balanced","High"])
 	style_option(quality)
 	quality.item_selected.connect(func(index: int):
 		graphics_quality=index
@@ -2082,6 +2123,11 @@ func setup_overview(parent: VBoxContainer) -> void:
 	overview_panel = VBoxContainer.new()
 	parent.add_child(overview_panel)
 	overview_panel.add_child(label("Operations overview",20,BLUE))
+	first_play_toggle=action("Show first-play guide",func():
+		sim.guided_first_play=not sim.guided_first_play
+		running=false
+		refresh())
+	overview_panel.add_child(first_play_toggle)
 	var guide:=panel_box(overview_panel)
 	guide.add_child(label("Recommended next action",16,GREEN))
 	guide_text=label("",13,INK)
@@ -3533,7 +3579,7 @@ func refresh_next_action() -> void:
 	starter_progress.visible=sim.strategy.customer_driven and not sim.strategy.starter_rewarded
 	if starter_progress.visible:
 		starter_progress.text=t("First customer milestone · $1800")+"\n"+("✓ " if sim.customer_market.won>0 else "○ ")+t("Win a competitive customer bid")+"\n"+("✓ " if sim.staff.size()>0 else "○ ")+t("Hire one employee")+"\n"+("✓ " if sim.customer_market.expired>0 else "○ ")+t("Complete one customer lease")
-	guide_button.text=t("Inspect")+" · "+t(guide_target.capitalize())
+	guide_button.text=t("Inspect")+" · "+(t(str(Simulation.EQUIPMENT[guide_target].name)) if Simulation.EQUIPMENT.has(guide_target) else t("CABLE" if guide_target=="wire" else guide_target))
 	guide_button.tooltip_text=t(key)
 	guide_button.disabled=Simulation.EQUIPMENT.has(guide_target) and (not sim.can_buy(guide_target) or not sim.valid_cell(sim.first_free()))
 
@@ -3792,11 +3838,13 @@ func setup_infrastructure(parent: VBoxContainer) -> void:
 	infrastructure_tools.add_child(infrastructure_farm)
 	infrastructure_length=OptionButton.new()
 	for count in [2,3,4,5,6]:
-		infrastructure_length.add_item("%d racks" % count)
+		infrastructure_length.add_item(t("%d racks") % count)
+	infrastructure_length.set_meta("rack_count_options",true)
 	infrastructure_tools.add_child(infrastructure_length)
 	infrastructure_face=OptionButton.new()
-	for direction in ["+X"," +Y","-X","-Y"]:
+	for direction in ["+X","+Y","-X","-Y"]:
 		infrastructure_face.add_item(t("Rack front")+" "+direction)
+	infrastructure_face.set_meta("rack_face_options",true)
 	infrastructure_tools.add_child(infrastructure_face)
 	infrastructure_tools.add_child(action("Place rack row",func():
 		var role: String=sim.design.FARMS[infrastructure_farm.selected]
@@ -3872,3 +3920,121 @@ func prepare_infrastructure_fixture() -> bool:
 	sim.design.auto_wire(sim)
 	var m: Dictionary=sim.design.metrics(sim)
 	return int(m.aligned)>=8 and int(m.dual)>=11 and int(m.cores)>=2
+
+func start_guided_company() -> void:
+	var original: String=new_difficulty
+	new_difficulty="Relaxed"
+	new_game()
+	new_difficulty=original
+	write_settings()
+	sim.guided_first_play=true
+	first_play_notice=""
+	map_view.design_overlay=0
+	map_view.heat_view=false
+	open_sidebar("Overview")
+	close_title()
+	refresh()
+
+func setup_first_play(parent: VBoxContainer) -> void:
+	first_play_bar=panel_box(parent)
+	var row:=HBoxContainer.new()
+	first_play_bar.add_child(row)
+	var text_column:=VBoxContainer.new()
+	text_column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(text_column)
+	first_play_status=label("",16,BLUE)
+	first_play_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	text_column.add_child(first_play_status)
+	first_play_help=label("",13,INK)
+	first_play_help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	text_column.add_child(first_play_help)
+	var buttons:=VBoxContainer.new()
+	row.add_child(buttons)
+	first_play_action=action("",perform_first_play)
+	first_play_action.custom_minimum_size=Vector2(155,38)
+	first_play_action.add_theme_color_override("font_color",Color("#b8efce"))
+	buttons.add_child(first_play_action)
+	buttons.add_child(action("Hide guide",func(): sim.guided_first_play=false; first_play_notice=""; refresh()))
+	first_play_progress=ProgressBar.new()
+	first_play_progress.max_value=FirstPlay.STEPS
+	first_play_progress.show_percentage=false
+	first_play_progress.custom_minimum_size.y=6
+	style_meter(first_play_progress)
+	first_play_bar.add_child(first_play_progress)
+	first_play_bar.get_parent().hide()
+
+func refresh_first_play() -> void:
+	if not is_instance_valid(first_play_bar) or not is_instance_valid(first_play_toggle):
+		return
+	var allowed: bool=FirstPlay.allowed(sim)
+	first_play_toggle.visible=allowed
+	first_play_toggle.text=t("Hide guide" if sim.guided_first_play else "Show first-play guide")
+	first_play_bar.get_parent().visible=allowed and sim.guided_first_play
+	if not allowed or not sim.guided_first_play:
+		return
+	var plan: Dictionary=FirstPlay.next(sim)
+	var step: int=int(plan.step)
+	first_play_progress.value=step
+	first_play_action.disabled=not bool(plan.ready)
+	first_play_status.text=t("First customer tutorial · %d/%d") % [mini(step+1,FirstPlay.STEPS),FirstPlay.STEPS]
+	var info: String=""
+	match str(plan.kind):
+		"build":
+			var key: String=str(plan.key)
+			first_play_status.text+=" — "+t(str(Simulation.EQUIPMENT[key].name))
+			info=t(["A generator adds power capacity. Equipment cannot run without enough electricity.","Cooling removes server heat. High temperatures reduce service capacity.","Compute racks process customer requests. Add a second rack.","Database racks handle stored data. They can limit overall throughput.","Uplinks carry customer traffic. Add bandwidth to avoid a bottleneck."][step])
+			first_play_action.text=t("Install & connect $%d") % int(plan.cost)
+			if not plan.ready:
+				info+=" "+t("Not enough money or free floor space. Review Overview.")
+		"hire":
+			info=t("Hire an operations employee to maintain equipment and reduce wear.")
+			first_play_action.text=t("Hire employee $600")
+		"wire":
+			info=t("Some equipment is offline. Connect it to the existing network uplink.")
+			first_play_action.text=t("Connect equipment")
+		"bid":
+			var q: Dictionary=sim.customer_market.quote(sim,0)
+			info=t("Your capacity is ready. Win your first customer at $%d per day. Review the terms in Clients.") % int(q.fee)
+			first_play_action.text=t("Accept first bid")
+		"day":
+			info=t("Advance one day to earn service revenue. Each day also pays equipment upkeep and staff wages.")
+			first_play_action.text=t("Advance one day")
+		"incident":
+			info=t("A security incident is active. Open the security operations panel and respond before advancing.")
+			first_play_action.text=t("Open security")
+		"review":
+			info=t("The current bid needs more capacity, reputation or security. Review the customer requirements.")
+			first_play_action.text=t("Open customers")
+		"done":
+			first_play_status.text=t("First customer revenue received!")
+			info=t("You learned to install, connect, hire, bid and operate. Keep services online until the lease ends, then expand or explore infrastructure design.")
+			first_play_action.text=t("Continue playing")
+	if not first_play_notice.is_empty():
+		info+="\n"+t(first_play_notice)
+	first_play_help.text=info
+
+func perform_first_play() -> void:
+	var plan: Dictionary=FirstPlay.next(sim)
+	first_play_notice=""
+	match str(plan.kind):
+		"day":
+			advance()
+		"incident":
+			open_sidebar("SOC")
+		"review":
+			open_sidebar("Clients")
+		"done":
+			sim.guided_first_play=false
+		_:
+			if FirstPlay.perform(sim,plan):
+				map_view.exterior=false
+				map_view.cancel_selection()
+				if plan.kind=="build":
+					audio.play_effect("build")
+					open_sidebar("Overview")
+				elif plan.kind=="bid":
+					open_sidebar("Clients")
+					audio.play_effect("milestone")
+			else:
+				first_play_notice="Action unavailable. Check funds, space and device status."
+	refresh()
