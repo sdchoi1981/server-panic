@@ -170,8 +170,7 @@ func preview(kind:int,height:int)->TextureRect:
 	root.add_child(cam)
 	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
 	cam.size=2.35 if FAMILY[kind] in [0,1,2,5] else 1.8
-	cam.position=Vector3(3.6,2.8,4.2)
-	cam.look_at(Vector3(0,0.85 if FAMILY[kind] in [0,1,2,5] else 0.48,0))
+	cam.transform=Transform3D(Basis.IDENTITY,Vector3(3.6,2.8,4.2)).looking_at(Vector3(0,0.85 if FAMILY[kind] in [0,1,2,5] else 0.48,0))
 	cam.current=true
 	result.texture=view.get_texture()
 	return result
