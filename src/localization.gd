@@ -1,6 +1,21 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Auto-connect new equipment": ["새 장비 자동 연결","新しい機器を自動接続","自动连接新设备"],
+ "Capacity %d / Needed %d": ["처리 용량 %d / 필요 %d","処理能力 %d / 必要 %d","处理容量 %d / 所需 %d"],
+ "Last day profit: $%d": ["어제 수익: $%d","前日の利益: $%d","昨日利润：$%d"],
+ "Your first customer is waiting! Install the starter kit and earn $720/day plus $1000 upfront.": ["첫 고객이 기다려요! 기본 장비를 설치하면 하루 $720, 계약금 $1000을 받아요.","最初のお客様が待っています！基本機器を設置して日額$720と契約金$1000を得ましょう。","第一位客户在等你！安装入门设备，获得每天$720和$1000预付款。"],
+ "Your first customer is live! Run a day to collect revenue.": ["첫 고객의 서비스가 시작됐어요! 하루를 운영하고 매출을 받으세요.","最初のサービスが稼働！1日運営して収益を得ましょう。","第一位客户的服务已上线！运营一天收取收入。"],
+ "A busy launch is coming! Upgrade or pay to reduce traffic. Keep services running to earn $700.": ["접속자가 몰려와요! 장비를 늘리거나 비용을 내고 접속을 줄이세요. 이틀간 95% 이상 가동하면 $700 보너스!","アクセスが急増！設備を増やすか、料金を払って通信を抑えましょう。2日間95%以上の稼働で$700。","访问高峰即将到来！升级设备或付费限流。两天保持95%在线率，赚取$700。"],
+ "Handle the rush": ["접속 폭주 감당하기","アクセス急増に対応","应对流量高峰"],
+ "More traffic, more risk. Add capacity first.": ["접속자가 많아 위험해요. 먼저 장비를 늘리세요.","アクセス増でリスクも増えます。先に設備を増やしましょう。","流量越大风险越高。请先扩容。"],
+ "Limit traffic": ["접속량 줄이기","通信量を制限","限制流量"],
+ "Pay to reduce the traffic spike.": ["비용을 내고 접속 폭주를 줄여요.","料金を払いアクセスの急増を抑えます。","付费减少流量高峰。"],
+ "A shop wants to become your customer! Choose a price before day %d.": ["쇼핑몰이 고객이 되려 해요! %d일 차까지 가격을 제안하세요.","通販店が新規顧客に！%d日目までに価格を提案しましょう。","一家商店想成为你的客户！请在第%d天前报价。"],
+ "Likely win": ["수주 유력","受注見込み","有望中标"],
+ "Risky offer": ["수주 어려움","受注は難しい","中标困难"],
+ "Upgrade first": ["장비 보강 필요","設備強化が必要","需要升级"],
+ "Keep customers happy and earn a profit for three days in a row.": ["3일 연속 흑자와 95% 이상 가동률을 달성하세요.","3日連続で黒字と95%以上の稼働率を達成しましょう。","连续三天盈利并保持95%以上在线率。"],
  "New game": ["새 게임","ニューゲーム","新游戏"],
  "Continue": ["이어하기","続きから","继续游戏"],
  "Sandbox": ["샌드박스","サンドボックス","沙盒"],
