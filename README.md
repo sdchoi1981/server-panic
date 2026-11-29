@@ -133,3 +133,6 @@ Inspired by the garage-to-company progression of Game Dev Tycoon, approachable o
 
 ## RC51 Living Tycoon
 Larger rounded UI, prominent next-step action, customer portraits and visitor animation using existing character sprites, collapsible technical information, kit and manual placement delivery effects, model-driven milestone celebrations, facility growth feedback, colored tier rack accents, landscaping and a workplace furnishing shortcut into existing room construction. Adds real kit and first contract captures and expands actual-button tests. No new independent furniture catalog, unique sprites for all equipment tiers, or human-validated gameplay balance. No release packaging.
+
+## RC52 Visual Growth
+Fixes RC51's mismatched founder-details identifier. Existing room furniture slots can be customized through six priced furniture choices with actual asset thumbnails, valid-placement feedback and saved selections. Replacement uses existing blocked footprints to preserve employee walkways. Adds a post-founder checklist for facility expansion, market wins and staffing, stronger tier tint with matching inspector preview, localization and customer-first regression coverage. Does not claim a new independent sprite set, free furniture placement, or human-validated fun. No release packaging.

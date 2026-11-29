@@ -1,6 +1,19 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Office desk": ["사무용 책상","オフィスデスク","办公桌"],
+ "Control desk": ["관제 데스크","管制デスク","监控台"],
+ "Lounge sofa": ["휴게실 소파","ラウンジソファ","休息室沙发"],
+ "Indoor plant": ["실내 화분","観葉植物","室内绿植"],
+ "Coffee station": ["커피 코너","コーヒーコーナー","咖啡角"],
+ "Office cabinet": ["사무용 캐비닛","オフィスキャビネット","办公柜"],
+ "Replace existing furniture in a compatible room.": ["해당 공간의 기존 가구를 교체하세요.","対応する部屋の家具を交換しよう。","在适合的房间内更换现有家具。"],
+ "Furniture installed!": ["가구 설치 완료!","家具の設置完了！","家具安装完成！"],
+ "Choose a compatible furnished slot and check your funds.": ["교체 가능한 가구 칸과 보유 자금을 확인하세요.","交換可能な家具マスと資金を確認。","选择可更换家具的位置并确认资金。"],
+ "Expand to 7×7": ["시설 7×7 확장","施設を7×7に拡張","将设施扩建至7×7"],
+ "Win 2 market contracts": ["신규 시장 계약 2건 확보","市場契約を2件獲得","赢得2份市场合同"],
+ "Hire 3 employees": ["직원 3명 고용","従業員を3人雇用","雇用3名员工"],
+ "Next chapter: growing company": ["다음 목표: 성장 기업","次の目標：成長企業","下一目标：成长企业"],
  "Furnish your workplace": ["사무실 꾸미기","職場を整えよう","布置工作场所"],
  "Technical details": ["기술 정보","技術詳細","技术详情"],
  "Equipment ready!": ["장비 설치 완료!","設備の準備完了！","设备已就绪！"],

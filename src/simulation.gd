@@ -2,6 +2,9 @@ extends RefCounted
 
 const EquipmentLevels = preload("res://src/equipment_levels.gd")
 var equipment_levels: Dictionary = {}
+# Furniture choices replace existing furnished slots; no new blocked walkways.
+var furniture_choices: Dictionary = {}
+const FURNITURE = [{"name":"Office desk","price":220,"zone":"Office"},{"name":"Control desk","price":380,"zone":"SOC"},{"name":"Lounge sofa","price":260,"zone":"Break"},{"name":"Indoor plant","price":90,"zone":"Any"},{"name":"Coffee station","price":180,"zone":"Break"},{"name":"Office cabinet","price":140,"zone":"Office"}]
 
 const ScenarioCatalog = preload("res://src/scenario_catalog.gd")
 const Enterprise = preload("res://src/enterprise.gd")
@@ -142,6 +145,7 @@ func set_zone(cell: Vector2i, zone: String) -> bool:
 	if not valid_cell(cell) or not zone in ZONES or room_index(cell)>=0:
 		return false
 	var id := cell_id(cell)
+	furniture_choices.erase(id)
 	if zone == "Server":
 		zones.erase(id)
 	else:
@@ -167,7 +171,7 @@ func door_cell(room: Dictionary) -> Vector2i:
 	var rect := room_rect(room)
 	return Vector2i(rect.end.x-1,rect.position.y+floori(rect.size.y/2.0))
 
-func furniture_at(cell: Vector2i) -> int:
+func default_furniture_at(cell: Vector2i) -> int:
 	if not valid_cell(cell) or layout.has(cell_id(cell)):
 		return -1
 	var kind := zone_at(cell)
@@ -186,6 +190,25 @@ func furniture_at(cell: Vector2i) -> int:
 		"SOC": return 1
 		"Break": return [2,3,4][cell.y%3]
 	return -1
+
+func furniture_at(cell: Vector2i) -> int:
+	var original: int=default_furniture_at(cell)
+	if original<0:
+		return -1
+	return int(furniture_choices.get(cell_id(cell),original))
+
+func furniture_allowed(cell: Vector2i,choice: int) -> bool:
+	if choice<0 or choice>=FURNITURE.size() or default_furniture_at(cell)<0:
+		return false
+	var kind: String=str(FURNITURE[choice].zone)
+	return (kind=="Any" or zone_at(cell)==kind)
+
+func buy_furniture(cell: Vector2i,choice: int) -> bool:
+	if not furniture_allowed(cell,choice) or furniture_at(cell)==choice or cash<int(FURNITURE[choice].price):
+		return false
+	cash-=int(FURNITURE[choice].price)
+	furniture_choices[cell_id(cell)]=choice
+	return true
 
 func walkable(cell: Vector2i) -> bool:
 	return valid_cell(cell) and not layout.has(cell_id(cell)) and furniture_at(cell)<0
@@ -1029,7 +1052,7 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 12, "equipment_levels":equipment_levels.duplicate(), "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"market_economy":market_economy.snapshot(),"strategy":strategy.snapshot(),"design":design.snapshot(),"startup":startup.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
+	return {"version": 12, "equipment_levels":equipment_levels.duplicate(), "furniture_choices":furniture_choices.duplicate(), "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"market_economy":market_economy.snapshot(),"strategy":strategy.snapshot(),"design":design.snapshot(),"startup":startup.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
 
 func restore(data: Dictionary) -> bool:
 	if not int(data.get("version",0)) in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
@@ -1196,6 +1219,19 @@ func restore(data: Dictionary) -> bool:
 						valid = false
 			if valid:
 				add_room(rect,kind)
+	furniture_choices.clear()
+	var saved_furniture=data.get("furniture_choices",{})
+	if saved_furniture is Dictionary:
+		for id in saved_furniture:
+			if not saved_furniture[id] is int and not saved_furniture[id] is float:
+				continue
+			var parts: PackedStringArray=str(id).split(",")
+			if parts.size()!=2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+				continue
+			var cell: Vector2i=Vector2i(int(parts[0]),int(parts[1]))
+			var choice: int=int(saved_furniture[id])
+			if cell_id(cell)==str(id) and furniture_allowed(cell,choice):
+				furniture_choices[id]=choice
 	history.clear()
 	var saved_history = data.get("history",[])
 	if saved_history is Array:

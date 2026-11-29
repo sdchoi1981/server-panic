@@ -75,6 +75,7 @@ var living_model: int=0
 var visitor_since: float=0.0
 var visitor_stage: int=-1
 var delivery_pulses: Array=[]
+var furnishing_choice: int=-1
 var visitor_cache: Dictionary={}
 const COLORS = {"server": Color("#4ca7d8"), "database": Color("#a48ee3"), "network": Color("#4ad9bc"), "cache": Color("#e9bd73"), "firewall": Color("#ff8b79"), "ddos": Color("#ee687c"), "backup": Color("#8bb5d1"), "security": Color("#85cf93")}
 const ICONS = {
@@ -208,6 +209,7 @@ func reset_camera() -> void:
 	queue_redraw()
 
 func select_build(key: String) -> void:
+	furnishing_choice=-1
 	row_role=""
 	design_overlay=0 if design_overlay==4 else design_overlay
 	exterior = false
@@ -223,6 +225,7 @@ func select_build(key: String) -> void:
 	changed.emit()
 
 func select_move() -> void:
+	furnishing_choice=-1
 	row_role=""
 	design_overlay=0 if design_overlay==4 else design_overlay
 	exterior = false
@@ -238,6 +241,7 @@ func select_move() -> void:
 	changed.emit()
 
 func select_wire() -> void:
+	furnishing_choice=-1
 	row_role=""
 	design_overlay=0 if design_overlay==4 else design_overlay
 	exterior = false
@@ -281,6 +285,7 @@ func select_rotate() -> void:
 	changed.emit()
 
 func cancel_selection() -> void:
+	furnishing_choice=-1
 	row_role=""
 	design_overlay=0 if design_overlay==4 else design_overlay
 	rotating = false
@@ -341,7 +346,14 @@ func _gui_input(event: InputEvent) -> void:
 			var cell := cell_at(event.position)
 			if model.valid_cell(cell):
 				var occupied: bool = model.layout.has(model.cell_id(cell))
-				if not row_role.is_empty():
+				if furnishing_choice>=0:
+					if model.buy_furniture(cell,furnishing_choice):
+						message="Furniture installed!"
+						show_effect(cell,L10N.phrase("Furniture installed!",locale),Color("#6ee5ae"))
+						built.emit()
+					else:
+						message="Choose a compatible furnished slot and check your funds."
+				elif not row_role.is_empty():
 					var plan: Dictionary=model.design.plan(model,cell,row_length,row_face,row_role)
 					if plan.ok and model.design.build_row(model,cell,row_length,row_face,row_role):
 						for rack_cell in plan.cells:
@@ -616,6 +628,9 @@ func _draw_scene() -> void:
 		draw_delivery(delivery,tile,font)
 	if tray_view_active():
 		draw_overhead_network(tile,active)
+	if furnishing_choice>=0 and model.valid_cell(hover):
+		var allowed: bool=model.furniture_allowed(hover,furnishing_choice) and model.cash>=int(model.FURNITURE[furnishing_choice].price) and model.furniture_at(hover)!=furnishing_choice
+		draw_colored_polygon(tile_points(hover.x,hover.y),Color("#70e3a96b") if allowed else Color("#f47d766b"))
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
 		var p := project_cell(hover.x+0.5,hover.y+0.5)
 		var illustrated: bool = selected in RC29_KEYS or (Rc11Art.EQUIPMENT.has(selected) and Rc11Art.texture()!=null) or selected in Rc12Art.EQUIPMENT or selected in ENTERPRISE_KEYS
@@ -652,7 +667,7 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: 
 	if not key in RC29_KEYS:
 		draw_soft_shadow(p,tile.x*0.70,tile.y*0.48)
 	var sprite := equipment_art(key)
-	var tint: Color=Color.WHITE if tier<=1 else Color.WHITE.lerp(Color(EQUIPMENT_LEVELS.COLORS[tier-1]),0.22)
+	var tint: Color=tier_tint(tier)
 	if orientation==1:
 		draw_set_transform(p,0.0,Vector2(-1,1))
 		draw_texture_rect(sprite,Rect2(target.position-p,target.size),false,tint)
@@ -1868,3 +1883,19 @@ func draw_living_grounds(n: int,tile: Vector2) -> void:
 		draw_line(a,b,Color("#e3d4a2"),maxf(1.0,tile.x*0.035))
 		if i%2==0:
 			draw_plant(project_cell(float(i)+0.5,-0.65),tile.x*0.55)
+
+func select_furniture(choice: int) -> void:
+	cancel_selection()
+	exterior=false
+	furnishing_choice=choice
+	message="Choose a compatible furnished slot and check your funds."
+	changed.emit()
+
+static func furniture_art(choice: int) -> AtlasTexture:
+	var art:=AtlasTexture.new()
+	art.atlas=Rc13Art.WORLD
+	art.region=Rc13Art.world_region(Rc13Art.furniture_index(choice,0))
+	return art
+
+static func tier_tint(tier: int) -> Color:
+	return Color.WHITE if tier<=1 else Color.WHITE.lerp(Color(EQUIPMENT_LEVELS.COLORS[clampi(tier,1,5)-1]),0.32)
