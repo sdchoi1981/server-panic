@@ -4011,6 +4011,32 @@ func capture_video() -> void:
 	if sim.startup.stage!=7 or not await video_stage("20 / GRADUATION — profitable regional company","Overview",4.0):
 		get_tree().quit(1)
 		return
+	# Capture a real paid furniture replacement after graduation without altering chapter checkpoints.
+	var furnished: bool=false
+	for y in range(sim.grid_size-1):
+		for x in range(sim.grid_size-1):
+			var corner:=Vector2i(x,y)
+			if not sim.room_valid(Rect2i(corner,Vector2i(2,2)),"Office"):
+				continue
+			if not sim.construct_room(corner,corner+Vector2i.ONE,"Office"):
+				continue
+			if sim.buy_furniture(corner,3):
+				furnished=true
+				break
+		if furnished:
+			break
+	if not furnished:
+		get_tree().quit(1)
+		return
+	open_sidebar("Rooms")
+	furniture_buttons[3].pressed.emit()
+	video_caption.text="WORKPLACE — real paid furniture customization"
+	refresh()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if get_viewport().get_texture().get_image().save_png("res://build/video/furnished-workplace.png")!=OK:
+		get_tree().quit(1)
+		return
 	var report:=FileAccess.open("res://build/video/chapters.json",FileAccess.WRITE)
 	if report==null:
 		get_tree().quit(1)
