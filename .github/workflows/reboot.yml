@@ -32,7 +32,7 @@ jobs:
           set -o pipefail
           timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path reboot --audio-driver Dummy --resolution 1600x900 -- --capture-reboot 2>&1 | tee /tmp/reboot-render.log
           ! grep -E 'SCRIPT ERROR|Parse Error' /tmp/reboot-render.log
-          for shot in title startup first-customer equipment-shop customer-contracts company-growth expanded-showcase; do
+          for shot in title startup first-customer equipment-shop customer-contracts company-growth expanded-showcase campus-exterior; do
             test -s "reboot/build/$shot.png" || exit 1
           done
       - uses: actions/upload-artifact@v4
