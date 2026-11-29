@@ -2,6 +2,8 @@ extends Node3D
 const Business=preload("res://business.gd")
 const PremiumEquipment=preload("res://premium_equipment.gd")
 var equipment_art=PremiumEquipment.new()
+const CampusArt=preload("res://campus_art.gd")
+var campus_art=CampusArt.new()
 var model=Business.new()
 var site:Node3D
 var props:Node3D
@@ -154,8 +156,7 @@ func clear_node(node:Node3D)->void:
 		child.queue_free()
 
 func tree_at(parent:Node3D,x:float,z:float)->void:
-	var variant:String="oak" if posmod(roundi(x*13+z*7),3)==0 else "tree"
-	place_asset(parent,variant,Vector3(x,0,z),1.45+0.35*absf(sin(x*2.2+z)),true,x*0.8+z)
+	campus_art.tree(parent,Vector3(x,0,z),roundi(x*131+z*73))
 
 func plant(parent:Node3D,x:float,z:float)->void:
 	place_asset(parent,"plant",Vector3(x,0.10,z),0.46,true,x+z)
@@ -229,6 +230,7 @@ func rebuild_site()->void:
 		box3(site,Vector3(-1.75,0.73,n-1.96),Vector3(0.35,0.40,0.03),"#92d8c9")
 	build_architecture(n)
 	build_premium_campus(n)
+	build_room_details(n)
 	camera.size=n*1.16+3.8
 	camera.position=Vector3(n*0.5+15,14,n*0.5+18)
 	camera.look_at(Vector3(n*0.5+0.9,0,n*0.5-0.9))
@@ -248,7 +250,7 @@ func rebuild_workers()->void:
 	for i in range(model.staff):
 		var person:=Node3D.new()
 		workers.add_child(person)
-		place_asset(person,"worker_a" if i%2==0 else "worker_b",Vector3.ZERO,0.93,true)
+		campus_art.technician(person,i)
 		staff_nodes.append(person)
 
 
@@ -586,7 +588,8 @@ func _process(delta:float)->void:
 		var direction:float=1.0 if t<span else -1.0
 		p.position=Vector3(0.5+(t if t<span else span*2.0-t),0.09+absf(sin(phase*8.0+i))*0.025,2.5+3.0*(i%maxi(1,floori(float(model.size)/3.0))))
 		p.rotation.y=direction*PI/2.0
-		p.rotation.z=sin(phase*8.0+i)*0.035
+		p.rotation.z=sin(phase*8.0+i)*0.025
+		campus_art.animate(p,phase+i*0.6,true)
 	if running and not is_instance_valid(title_screen):
 		timer+=delta*speed
 		if timer>=10.0:
@@ -664,7 +667,7 @@ func save_frame(name:String)->bool:
 
 func capture_reboot()->void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
-	if asset_count<25:
+	if asset_count<12:
 		push_error("Imported world assets missing")
 		get_tree().quit(1)
 		return
@@ -737,8 +740,7 @@ func decorate_site(n:float)->void:
 		var x:float=float(i)+0.4
 		if absf(x-n*0.43)>1.0:
 			box3(site,Vector3(x,0.13,n+0.95),Vector3(0.65,0.23,0.38),"#426b47")
-			for j in range(3):
-				place_asset(site,"flowers",Vector3(x-0.20+j*0.20,0.25,n+0.95),0.23,true,j*2.1)
+			campus_art.flowerbed(site,Vector3(x,0.24,n+0.95),i+10)
 		if i%2==0:
 			box3(site,Vector3(x,0.36,n+1.22),Vector3(0.075,0.70,0.075),"#3c5154")
 			box3(site,Vector3(x,0.72,n+1.22),Vector3(0.13,0.13,0.13),"#f5d797")
@@ -987,8 +989,8 @@ func build_architecture(n:float)->void:
 		if i%2==0:
 			box3(site,Vector3(px-1.1,0.045,n+3.48),Vector3(1.55,0.08,0.68),"#a8a998")
 			box3(site,Vector3(px-1.1,0.125,n+3.48),Vector3(1.38,0.12,0.51),"#4a7849")
-			for j in range(5):
-				place_asset(site,"bush",Vector3(px-1.62+j*0.25,0.15,n+3.48),0.27,true,j*0.7)
+			for j in range(2):
+				campus_art.flowerbed(site,Vector3(px-1.4+j*0.62,0.19,n+3.48),i*3+j)
 	for i in range(6):
 		box3(site,Vector3(entry_x-0.8+i*0.32,0.047,n+2.2),Vector3(0.19,0.012,1.55),"#e4e2cf")
 	# Utility service pipes run outside the playable hall.
@@ -1202,3 +1204,54 @@ func update_world_bubbles()->void:
 		var target:Vector2=camera.unproject_position(places[i])
 		p.position=target-Vector2(p.size.x/2.0,p.size.y+12)
 		p.visible=not is_instance_valid(modal) and not is_instance_valid(title_screen) and target.x>20 and target.x<view.x-380 and target.y>150 and target.y<view.y-160 and (model.devices.size()>0 if i!=2 else model.staff>0)
+
+func build_room_details(n:float)->void:
+	# Glass-partitioned control room, amber lounge, and an actual loading door.
+	for i in range(3):
+		var z:float=0.4+i*1.05
+		box3(site,Vector3(-0.035,0.23,z),Vector3(0.055,0.34,0.98),"#4d757b")
+		var pane:=box3(site,Vector3(-0.035,0.61,z),Vector3(0.035,0.40,0.98),"#79aab8")
+		pane.material_override=glass_material()
+		pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		box3(site,Vector3(-0.035,0.83,z),Vector3(0.065,0.055,0.99),"#d9d6c6")
+		box3(site,Vector3(-0.035,0.46,z-0.49),Vector3(0.065,0.78,0.065),"#98b0b0")
+	for i in range(2):
+		var z:float=0.85+float(i)*1.45
+		# Add a luminous data display, mounted above the desk and facing the camera.
+		box3(site,Vector3(-1.28,0.79,z-0.19),Vector3(0.54,0.30,0.055),"#213b49")
+		box3(site,Vector3(-1.28,0.79,z-0.153),Vector3(0.48,0.24,0.02),"#316677")
+		for j in range(6):
+			var h:float=0.035+float((i+j*3)%5)*0.028
+			box3(site,Vector3(-1.47+j*0.075,0.69+h/2,z-0.14),Vector3(0.045,h,0.014),"#59e9ef")
+		campus_art.oval(site,Vector3(-0.60,0.65,z+0.18),Vector3(0.11,0.12,0.11),"#d2a674")
+	for i in range(3):
+		box3(site,Vector3(-1.88,0.41+i*0.20,n-1.9),Vector3(0.16,0.04,0.55),"#b38c55")
+		for j in range(4):
+			box3(site,Vector3(-1.88,0.49+i*0.20,n-2.10+j*0.12),Vector3(0.14,0.12,0.08),["#c78a62","#4b9298","#d4c676","#628bad"][j])
+	# Split glass bays on the front retain visibility into the playable floor.
+	for i in range(model.size):
+		var x:float=float(i)+0.5
+		if absf(x-n*0.43)>1.05 and x<n-1.35:
+			var panel_glass:=box3(site,Vector3(x,0.53,n+0.105),Vector3(0.91,0.57,0.045),"#79aab8")
+			panel_glass.material_override=glass_material()
+			panel_glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			box3(site,Vector3(x-0.47,0.53,n+0.13),Vector3(0.06,0.66,0.07),"#d4d6cc")
+			box3(site,Vector3(x,0.85,n+0.13),Vector3(0.96,0.065,0.10),"#b6c8c8")
+	var loading_x:float=n-0.72
+	for slat in range(6):
+		box3(site,Vector3(loading_x,0.87+slat*0.047,n+0.16),Vector3(1.22,0.038,0.075),"#6a858a")
+	for side in [-1,1]:
+		for i in range(6):
+			box3(site,Vector3(loading_x+side*0.72,0.16+i*0.17,n+0.23),Vector3(0.075,0.085,0.035),"#e7b658" if i%2==0 else "#283e46")
+	# Street curbs and a more complete campus boundary.
+	for i in range(model.size+4):
+		var x:float=float(i)-1.5
+		box3(site,Vector3(x,0.11,n+1.29),Vector3(0.96,0.13,0.14),"#aaa99a")
+		box3(site,Vector3(x,0.09,n+3.18),Vector3(0.96,0.13,0.14),"#c3c2ad")
+	for i in range(4):
+		var z:float=0.8+i*1.4
+		box3(site,Vector3(n+1.96,0.10,z),Vector3(0.16,0.12,1.32),"#a3a99d")
+	# Small EV charger with a status lamp.
+	box3(site,Vector3(n+1.7,0.38,n*0.47-0.5),Vector3(0.20,0.64,0.22),"#cad5cd")
+	box3(site,Vector3(n+1.7,0.53,n*0.47-0.375),Vector3(0.14,0.19,0.03),"#214751")
+	box3(site,Vector3(n+1.7,0.56,n*0.47-0.352),Vector3(0.09,0.08,0.015),"#59e9ef")
