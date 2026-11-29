@@ -42,7 +42,7 @@ func run() -> void:
 		return
 	model.day+=1
 	model.uptime=100.0
-	if not check(s.tick(model)==0 and s.remaining==1,"first successful day"):
+	if not check(s.tick(model)==0 and s.remaining==1 and s.tick(model)==0 and s.remaining==1,"first successful day and duplicate tick guard"):
 		return
 	model.day+=1
 	if not check(s.tick(model)==int(q.reward) and s.successes==1 and s.tick(model)==0 and is_equal_approx(model.demand(),base),"one-time payout and load removal"):
