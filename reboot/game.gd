@@ -111,8 +111,11 @@ func clear_node(node:Node3D)->void:
 
 func tree_at(parent:Node3D,x:float,z:float)->void:
 	box3(parent,Vector3(x,0.45,z),Vector3(0.16,0.9,0.16),"#795a3a")
-	for i in range(3):
-		sphere3(parent,Vector3(x+sin(float(i)*2.4)*0.23,1.0+0.16*i,z+cos(float(i)*2.4)*0.23),0.47,"#5b9956" if i%2==0 else "#83b95d")
+	for i in range(8):
+		var angle:float=float(i)*2.399
+		var height:float=0.98+float(i%3)*0.18
+		var radius:float=0.37 if i<6 else 0.32
+		sphere3(parent,Vector3(x+sin(angle)*0.31,height,z+cos(angle)*0.31),radius,["#477f4b","#619654","#79ad5c","#91b96b"][i%4])
 
 func plant(parent:Node3D,x:float,z:float)->void:
 	box3(parent,Vector3(x,0.16,z),Vector3(0.28,0.32,0.28),"#dfb979")
@@ -230,11 +233,24 @@ func rebuild_workers()->void:
 	for i in range(model.staff):
 		var person:=Node3D.new()
 		workers.add_child(person)
-		box3(person,Vector3(0,0.32,0),Vector3(0.22,0.32,0.16),"#357b87")
-		sphere3(person,Vector3(0,0.57,0),0.14,"#e8b583")
-		sphere3(person,Vector3(0,0.65,0),0.145,"#f0c34f")
-		for x in [-0.075,0.075]:
-			box3(person,Vector3(x,0.12,0),Vector3(0.09,0.21,0.11),"#314b5b")
+		var uniform:String=["#367c89","#397e94","#4d8978","#536c86"][i%4]
+		sphere3(person,Vector3(0,0.38,0),0.17,uniform).scale=Vector3(0.87,1.2,0.65)
+		box3(person,Vector3(0,0.36,0.115),Vector3(0.18,0.23,0.018),"#dfbd67")
+		sphere3(person,Vector3(0,0.66,0),0.174,"#e8b583")
+		sphere3(person,Vector3(0,0.77,-0.012),0.178,"#edbd42").scale=Vector3(1.1,0.64,1.05)
+		sphere3(person,Vector3(0,0.738,0.04),0.19,"#f6cb54").scale=Vector3(1.13,0.15,1.12)
+		for x in [-0.065,0.065]:
+			sphere3(person,Vector3(x,0.674,0.159),0.021,"#293b42")
+			sphere3(person,Vector3(x*2.5,0.62,0),0.047,"#dca479")
+		box3(person,Vector3(0,0.605,0.157),Vector3(0.064,0.015,0.014),"#aa7359")
+		for side in [-1,1]:
+			var arm:=sphere3(person,Vector3(side*0.17,0.38,0.015),0.071,uniform)
+			arm.scale=Vector3(0.82,1.85,0.88)
+			sphere3(person,Vector3(side*0.19,0.27,0.035),0.055,"#e8b583")
+			box3(person,Vector3(side*0.078,0.155,0),Vector3(0.11,0.22,0.12),"#314b5b")
+			sphere3(person,Vector3(side*0.078,0.075,0.046),0.08,"#24333b").scale=Vector3(0.75,0.6,1.25)
+		box3(person,Vector3(0.15,0.34,0.16),Vector3(0.10,0.145,0.025),"#24333b")
+		box3(person,Vector3(0.15,0.34,0.177),Vector3(0.076,0.115,0.01),"#73d0c5")
 		staff_nodes.append(person)
 
 func style(fill:Color,edge:Color)->StyleBoxFlat:
@@ -640,11 +656,16 @@ func decorate_site(n:float)->void:
 			box3(site,Vector3(x,0.30,n+0.02),Vector3(0.96,0.50,0.14),"#c2d5d6")
 			box3(site,Vector3(x,0.57,n+0.02),Vector3(0.96,0.09,0.19),"#f3e6cf")
 		box3(site,Vector3(float(i),0.91,0.11),Vector3(0.07,1.55,0.17),"#e1e1d9")
+		box3(site,Vector3(x,0.38,0.13),Vector3(0.93,0.055,0.08),"#a8c4c6")
+		box3(site,Vector3(x,1.53,0.13),Vector3(0.93,0.055,0.08),"#d8e5e2")
+		box3(site,Vector3(x,0.94,0.14),Vector3(0.025,1.15,0.06),"#b5d2d3")
 		box3(site,Vector3(-2.04,0.91,float(i)),Vector3(0.18,1.55,0.07),"#e1e1d9")
 	for x in [n*0.43-0.65,n*0.43+0.65]:
 		box3(site,Vector3(x,0.60,n+0.25),Vector3(0.05,1.03,0.07),"#385e65")
 		box3(site,Vector3(x,0.58,n+0.30),Vector3(0.06,0.25,0.06),"#d8be80")
 	box3(site,Vector3(n*0.43,1.25,n+0.6),Vector3(1.8,0.26,0.08),"#1d6a70")
+	for j in range(3):
+		box3(site,Vector3(n*0.43,0.08+j*0.016,n+0.35+j*0.16),Vector3(1.95,0.055,0.20),"#bdc7bf")
 	var sign:=Label3D.new()
 	sign.text="DATA CENTER"
 	sign.font_size=42
@@ -672,6 +693,9 @@ func decorate_site(n:float)->void:
 		box3(site,Vector3(x,h+0.05,-4.5),Vector3(2.2,0.10,2.1),"#c2c8b8")
 		for j in range(3):
 			box3(site,Vector3(x-0.7+j*0.7,h*0.65,-3.48),Vector3(0.43,0.45,0.045),"#4e7c89")
+		for floor_index in range(2):
+			box3(site,Vector3(x,h*0.28+float(floor_index)*h*0.42,-3.44),Vector3(2.14,0.05,0.07),"#cbd0bf")
+		box3(site,Vector3(x,h+0.23,-4.6),Vector3(0.92,0.36,0.72),"#769193")
 		tree_at(site,x+1.5,-2.9)
 	# Parking car, loading crates, and detailed office seating.
 	var car_x:float=n+1.05
@@ -683,6 +707,18 @@ func decorate_site(n:float)->void:
 			sphere3(site,Vector3(car_x+dx,0.13,car_z+dz),0.13,"#26353c")
 	for j in range(3):
 		box3(site,Vector3(n-0.48+j*0.23,0.23,n+0.67),Vector3(0.21,0.38,0.34),"#bd925a")
+		box3(site,Vector3(n-0.48+j*0.23,0.427,n+0.67),Vector3(0.045,0.012,0.34),"#e4c395")
+	for i in range(model.size*4):
+		for j in range(3):
+			box3(site,Vector3(float(i)*0.25-1.5,0.093,n+0.26+j*0.23),Vector3(0.24,0.015,0.22),"#c9c7b6" if (i+j)%2==0 else "#d8d2c0")
+	for i in range(2):
+		var z:float=0.8+float(i)*1.45
+		box3(site,Vector3(-1.08,0.47,z+0.75),Vector3(0.44,0.40,0.12),"#325b65")
+		box3(site,Vector3(-0.96,0.506,z+0.11),Vector3(0.36,0.026,0.13),"#d2d8d5")
+		box3(site,Vector3(-1.38,0.52,z),Vector3(0.09,0.13,0.09),"#f0ded1")
+	for i in range(8):
+		var px:float=-4.0+float(i)*1.6
+		tree_at(site,px,n+5.6)
 
 func make_meter()->ProgressBar:
 	var bar:=ProgressBar.new()
