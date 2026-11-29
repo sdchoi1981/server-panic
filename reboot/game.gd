@@ -28,6 +28,9 @@ var speed:float=1
 var phase:float=0
 var staff_nodes:Array[Node3D]=[]
 var materials:Dictionary={}
+var model_cache:Dictionary={}
+var asset_count:int=0
+var campus_lamps:Array[OmniLight3D]=[]
 var button_skins:Dictionary={}
 var sun:DirectionalLight3D
 var shop_group:int=0
@@ -115,13 +118,15 @@ func setup_world()->void:
 	env.background_color=Color("#779b8a")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#c4deee")
-	env.ambient_light_energy=0.36
+	env.ambient_light_energy=0.50
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	environment.environment=env
 	add_child(environment)
 	sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-40,-45,0)
 	sun.light_color=Color("#fff0c8")
-	sun.light_energy=0.75
+	sun.light_energy=1.15
+	sun.directional_shadow_max_distance=48.0
 	sun.shadow_enabled=true
 	add_child(sun)
 	camera=Camera3D.new()
@@ -144,20 +149,16 @@ func clear_node(node:Node3D)->void:
 		child.queue_free()
 
 func tree_at(parent:Node3D,x:float,z:float)->void:
-	box3(parent,Vector3(x,0.45,z),Vector3(0.16,0.9,0.16),"#795a3a")
-	for i in range(8):
-		var angle:float=float(i)*2.399
-		var height:float=0.98+float(i%3)*0.18
-		var radius:float=0.37 if i<6 else 0.32
-		sphere3(parent,Vector3(x+sin(angle)*0.31,height,z+cos(angle)*0.31),radius,["#477f4b","#619654","#79ad5c","#91b96b"][i%4])
+	var variant:String="oak" if posmod(roundi(x*13+z*7),3)==0 else "tree"
+	place_asset(parent,variant,Vector3(x,0,z),1.45+0.35*absf(sin(x*2.2+z)),true,x*0.8+z)
 
 func plant(parent:Node3D,x:float,z:float)->void:
-	box3(parent,Vector3(x,0.16,z),Vector3(0.28,0.32,0.28),"#dfb979")
-	for i in range(4):
-		sphere3(parent,Vector3(x+sin(float(i)*1.6)*0.12,0.42,z+cos(float(i)*1.6)*0.12),0.16,"#52995d")
+	place_asset(parent,"plant",Vector3(x,0.10,z),0.46,true,x+z)
 
 func rebuild_site()->void:
 	clear_node(site)
+	asset_count=0
+	campus_lamps.clear()
 	var n:float=float(model.size)
 	var length:float=n+5.0
 	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+40,0.35,length+40),"#648c60")
@@ -181,24 +182,19 @@ func rebuild_site()->void:
 	# Adjacent office and lounge are real geometry; equipment hall remains editable.
 	box3(site,Vector3(-1.1,0.04,n*0.5),Vector3(2.1,0.15,n),"#e9cf9f")
 	for i in range(2):
-		var z:float=0.8+float(i)*1.45
-		box3(site,Vector3(-1.08,0.43,z),Vector3(1.15,0.12,0.6),"#c89558")
-		for x in [-1.5,-0.65]:
-			box3(site,Vector3(x,0.24,z),Vector3(0.1,0.45,0.45),"#42616a")
-		box3(site,Vector3(-1.08,0.7,z-0.12),Vector3(0.62,0.36,0.08),"#263b45")
-		box3(site,Vector3(-1.08,0.71,z-0.067),Vector3(0.54,0.28,0.025),"#44c5bc")
-		box3(site,Vector3(-1.08,0.25,z+0.6),Vector3(0.45,0.3,0.45),"#3d6e76")
-	var lounge:float=n-1.1
-	box3(site,Vector3(-1.05,0.14,lounge),Vector3(1.8,0.025,1.85),"#b78f67")
-	for i in range(3):
-		box3(site,Vector3(-1.95,0.32+i*0.30,lounge-0.6),Vector3(0.28,0.07,0.75),"#ad7747")
-		for j in range(4):
-			box3(site,Vector3(-1.95,0.43+i*0.30,lounge-0.85+j*0.14),Vector3(0.20,0.20,0.10),["#308d8b","#c98c53","#789d76","#8babb9"][j])
-	box3(site,Vector3(-1.38,0.2,lounge),Vector3(1.0,0.4,0.68),"#dca04f")
-	box3(site,Vector3(-1.38,0.46,lounge-0.25),Vector3(1.0,0.5,0.17),"#e4b361")
-	box3(site,Vector3(-0.65,0.25,lounge+0.55),Vector3(0.62,0.5,0.46),"#bf915d")
-	plant(site,-1.7,n-0.25)
-	plant(site,-1.8,0.2)
+		var z:float=0.85+float(i)*1.45
+		place_asset(site,"desk",Vector3(-1.08,0.12,z),1.32,false)
+		place_asset(site,"monitor",Vector3(-1.30,0.60,z-0.05),0.53,false)
+		place_asset(site,"keyboard",Vector3(-0.93,0.62,z+0.15),0.34,false)
+		place_asset(site,"chair",Vector3(-1.08,0.12,z+0.62),0.68,true,PI)
+	var lounge:float=n-1.12
+	box3(site,Vector3(-1.05,0.14,lounge),Vector3(1.80,0.025,1.85),"#b78f67")
+	place_asset(site,"sofa",Vector3(-1.39,0.15,lounge),1.15,false,PI/2.0)
+	place_asset(site,"coffee",Vector3(-0.65,0.15,lounge+0.25),0.62,false)
+	place_asset(site,"shelf",Vector3(-1.82,0.12,lounge-0.78),0.92,true)
+	place_asset(site,"lamp",Vector3(-1.80,0.12,lounge+0.68),0.98,true)
+	plant(site,-0.30,n-0.25)
+	plant(site,-1.80,0.20)
 	# Glass entrance canopy and loading bay.
 	box3(site,Vector3(n*0.5,0.02,n+0.55),Vector3(n+4.1,0.12,1.0),"#e7d9bf")
 	box3(site,Vector3(n*0.43,1.15,n+0.27),Vector3(2.0,0.17,0.65),"#247e82")
@@ -210,13 +206,8 @@ func rebuild_site()->void:
 	box3(site,Vector3(n+1.0,0.015,n*0.55),Vector3(1.9,0.07,n+1),"#68737a")
 	for i in range(3):
 		box3(site,Vector3(n+1.0,0.06,n*0.5+float(i)*0.9),Vector3(1.5,0.015,0.035),"#f4f0db")
-	# Delivery truck and parked vehicle.
-	box3(site,Vector3(n+0.9,0.45,n-0.3),Vector3(0.72,0.75,1.25),"#faf4dd")
-	box3(site,Vector3(n+0.9,0.36,n+0.63),Vector3(0.7,0.55,0.65),"#398f91")
-	box3(site,Vector3(n+0.9,0.49,n+0.95),Vector3(0.56,0.26,0.025),"#95d7de")
-	for x in [n+0.57,n+1.23]:
-		for z in [n-0.65,n+0.61]:
-			sphere3(site,Vector3(x,0.15,z),0.15,"#27323a")
+	# Imported delivery vehicle and city trees replace primitive placeholders.
+	place_asset(site,"truck",Vector3(n+0.95,0.05,n+0.03),1.75,false,PI/2.0)
 	for i in range(5):
 		tree_at(site,-2.7,float(i)*n/4.0)
 		tree_at(site,float(i)*n/4.0,-1.3)
@@ -231,8 +222,8 @@ func rebuild_site()->void:
 		box3(site,Vector3(-1.75,0.58,n-2.2),Vector3(0.45,0.94,0.45),"#4c777b")
 		box3(site,Vector3(-1.75,0.73,n-1.96),Vector3(0.35,0.40,0.03),"#92d8c9")
 	build_architecture(n)
-	camera.size=n*1.25+3.7
-	camera.position=Vector3(n*0.5+12,15,n*0.5+15)
+	camera.size=n*1.20+3.5
+	camera.position=Vector3(n*0.5+15,14,n*0.5+18)
 	camera.look_at(Vector3(n*0.5+0.9,0,n*0.5-0.9))
 	rebuild_devices()
 
@@ -247,7 +238,7 @@ func rebuild_devices()->void:
 		box3(props,Vector3(x,0.10,z),Vector3(0.86,0.07,0.88),"#81989a")
 		var family:int=Business.FAMILY[kind]
 		if family in [0,1,2,5]:
-			box3(props,Vector3(x,0.93,z),Vector3(0.67,1.65,0.67),"#283d49")
+			beveled_rack(props,Vector3(x,0.93,z),Vector3(0.67,1.65,0.67),0.035,"#283d49")
 			box3(props,Vector3(x,1.76,z),Vector3(0.72,0.08,0.73),"#768b96")
 			for k in range(5):
 				box3(props,Vector3(x-0.21+k*0.10,1.812,z),Vector3(0.048,0.018,0.52),"#314957")
@@ -258,7 +249,7 @@ func rebuild_devices()->void:
 				box3(props,Vector3(x-0.08,0.31+0.18*i,z+0.373),Vector3(0.31,0.032,0.022),tint)
 				box3(props,Vector3(x+0.21,0.31+0.18*i,z+0.373),Vector3(0.04,0.04,0.025),"#95f6bf")
 		else:
-			box3(props,Vector3(x,0.54,z),Vector3(0.78,0.84,0.78),"#d3d9d6")
+			beveled_rack(props,Vector3(x,0.54,z),Vector3(0.78,0.84,0.78),0.035,"#d3d9d6")
 			box3(props,Vector3(x,0.99,z),Vector3(0.6,0.055,0.6),"#46606a")
 			if family==3:
 				cylinder3(props,Vector3(x,1.035,z),0.27,0.045,"#283e48")
@@ -286,25 +277,9 @@ func rebuild_workers()->void:
 	for i in range(model.staff):
 		var person:=Node3D.new()
 		workers.add_child(person)
-		var uniform:String=["#367c89","#397e94","#4d8978","#536c86"][i%4]
-		sphere3(person,Vector3(0,0.38,0),0.17,uniform).scale=Vector3(0.87,1.2,0.65)
-		box3(person,Vector3(0,0.36,0.115),Vector3(0.18,0.23,0.018),"#dfbd67")
-		sphere3(person,Vector3(0,0.66,0),0.174,"#e8b583")
-		sphere3(person,Vector3(0,0.77,-0.012),0.178,"#edbd42").scale=Vector3(1.1,0.64,1.05)
-		sphere3(person,Vector3(0,0.738,0.04),0.19,"#f6cb54").scale=Vector3(1.13,0.15,1.12)
-		for x in [-0.065,0.065]:
-			sphere3(person,Vector3(x,0.674,0.159),0.021,"#293b42")
-			sphere3(person,Vector3(x*2.5,0.62,0),0.047,"#dca479")
-		box3(person,Vector3(0,0.605,0.157),Vector3(0.064,0.015,0.014),"#aa7359")
-		for side in [-1,1]:
-			var arm:=sphere3(person,Vector3(side*0.17,0.38,0.015),0.071,uniform)
-			arm.scale=Vector3(0.82,1.85,0.88)
-			sphere3(person,Vector3(side*0.19,0.27,0.035),0.055,"#e8b583")
-			box3(person,Vector3(side*0.078,0.155,0),Vector3(0.11,0.22,0.12),"#314b5b")
-			sphere3(person,Vector3(side*0.078,0.075,0.046),0.08,"#24333b").scale=Vector3(0.75,0.6,1.25)
-		box3(person,Vector3(0.15,0.34,0.16),Vector3(0.10,0.145,0.025),"#24333b")
-		box3(person,Vector3(0.15,0.34,0.177),Vector3(0.076,0.115,0.01),"#73d0c5")
+		place_asset(person,"worker_a" if i%2==0 else "worker_b",Vector3.ZERO,0.93,true)
 		staff_nodes.append(person)
+
 
 func style(fill:Color,edge:Color)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
@@ -697,6 +672,10 @@ func save_frame(name:String)->bool:
 
 func capture_reboot()->void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+	if asset_count<25:
+		push_error("Imported world assets missing")
+		get_tree().quit(1)
+		return
 	if not await save_frame("title"):
 		get_tree().quit(1)
 		return
@@ -766,7 +745,7 @@ func decorate_site(n:float)->void:
 		if absf(x-n*0.43)>1.0:
 			box3(site,Vector3(x,0.13,n+0.95),Vector3(0.65,0.23,0.38),"#426b47")
 			for j in range(3):
-				sphere3(site,Vector3(x-0.20+j*0.20,0.30,n+0.95),0.08,["#e3a2ac","#ffdd90","#bf87b6"][j])
+				place_asset(site,"flowers",Vector3(x-0.20+j*0.20,0.25,n+0.95),0.23,true,j*2.1)
 		if i%2==0:
 			box3(site,Vector3(x,0.36,n+1.22),Vector3(0.075,0.70,0.075),"#3c5154")
 			box3(site,Vector3(x,0.72,n+1.22),Vector3(0.13,0.13,0.13),"#f5d797")
@@ -774,36 +753,17 @@ func decorate_site(n:float)->void:
 	box3(site,Vector3(n/2,0.0,n+4.3),Vector3(n+28,0.06,1.7),"#515c63")
 	for i in range(22):
 		box3(site,Vector3(i-7,0.045,n+4.3),Vector3(0.44,0.018,0.045),"#ead498")
-	for i in range(5):
-		var x:float=-5.0+i*3.2
-		var h:float=1.4+float(i%3)*0.8
-		box3(site,Vector3(x,h/2,-4.5),Vector3(2.1,h,2.0),"#8faaa7")
-		box3(site,Vector3(x,h+0.05,-4.5),Vector3(2.2,0.10,2.1),"#c2c8b8")
-		for j in range(3):
-			box3(site,Vector3(x-0.7+j*0.7,h*0.65,-3.48),Vector3(0.43,0.45,0.045),"#4e7c89")
-		for floor_index in range(2):
-			box3(site,Vector3(x,h*0.28+float(floor_index)*h*0.42,-3.44),Vector3(2.14,0.05,0.07),"#cbd0bf")
-		box3(site,Vector3(x,h+0.23,-4.6),Vector3(0.92,0.36,0.72),"#769193")
+	for i in range(8):
+		var x:float=-7.0+i*3.4
+		place_asset(site,["tower_a","tower_b","tower_c"][i%3],Vector3(x,0,-5.5-float(i%2)*1.2),2.8+float(i%3)*0.8,true,PI/2.0)
 		tree_at(site,x+1.5,-2.9)
-	# Parking car, loading crates, and detailed office seating.
-	var car_x:float=n+1.05
-	var car_z:float=n*0.45
-	box3(site,Vector3(car_x,0.22,car_z),Vector3(0.64,0.30,1.05),"#e2e6e1")
-	box3(site,Vector3(car_x,0.43,car_z-0.08),Vector3(0.52,0.20,0.52),"#678b99")
-	for dx in [-0.29,0.29]:
-		for dz in [-0.34,0.34]:
-			sphere3(site,Vector3(car_x+dx,0.13,car_z+dz),0.13,"#26353c")
+	place_asset(site,"car",Vector3(n+1.05,0.05,n*0.45),1.28,false,PI/2.0)
 	for j in range(3):
 		box3(site,Vector3(n-0.48+j*0.23,0.23,n+0.67),Vector3(0.21,0.38,0.34),"#bd925a")
 		box3(site,Vector3(n-0.48+j*0.23,0.427,n+0.67),Vector3(0.045,0.012,0.34),"#e4c395")
 	for i in range(model.size*4):
 		for j in range(3):
 			box3(site,Vector3(float(i)*0.25-1.5,0.093,n+0.26+j*0.23),Vector3(0.24,0.015,0.22),"#c9c7b6" if (i+j)%2==0 else "#d8d2c0")
-	for i in range(2):
-		var z:float=0.8+float(i)*1.45
-		box3(site,Vector3(-1.08,0.47,z+0.75),Vector3(0.44,0.40,0.12),"#325b65")
-		box3(site,Vector3(-0.96,0.506,z+0.11),Vector3(0.36,0.026,0.13),"#d2d8d5")
-		box3(site,Vector3(-1.38,0.52,z),Vector3(0.09,0.13,0.09),"#f0ded1")
 	for i in range(8):
 		var px:float=-4.0+float(i)*1.6
 		tree_at(site,px,n+5.6)
@@ -1040,7 +1000,7 @@ func build_architecture(n:float)->void:
 			box3(site,Vector3(px-1.1,0.045,n+3.48),Vector3(1.55,0.08,0.68),"#a8a998")
 			box3(site,Vector3(px-1.1,0.125,n+3.48),Vector3(1.38,0.12,0.51),"#4a7849")
 			for j in range(5):
-				sphere3(site,Vector3(px-1.62+j*0.25,0.22,n+3.48),0.13,["#7fad60","#5a9453","#86b464"][j%3])
+				place_asset(site,"bush",Vector3(px-1.62+j*0.25,0.15,n+3.48),0.27,true,j*0.7)
 	for i in range(6):
 		box3(site,Vector3(entry_x-0.8+i*0.32,0.047,n+2.2),Vector3(0.19,0.012,1.55),"#e4e2cf")
 	# Utility service pipes run outside the playable hall.
@@ -1073,3 +1033,77 @@ func play_cue(key:String)->void:
 	if audio_enabled and is_instance_valid(sound) and audio_cues.has(key):
 		sound.stream=audio_cues[key]
 		sound.play()
+
+# Fit genuine imported meshes to the world scale using their combined local AABB.
+func place_asset(parent:Node3D,key:String,pos:Vector3,target:float,by_height:bool,yaw:float=0.0)->Node3D:
+	if not model_cache.has(key):
+		var path:String="res://assets/models/"+key+".glb"
+		var resource:Resource=load(path)
+		if not resource is PackedScene:
+			push_error("Missing GLB: "+path)
+			return null
+		model_cache[key]=resource
+	var scene:PackedScene=model_cache[key]
+	var item:=scene.instantiate() as Node3D
+	if item==null:
+		push_error("Invalid GLB root: "+key)
+		return null
+	var holder:=Node3D.new()
+	parent.add_child(holder)
+	holder.position=pos
+	holder.rotation.y=yaw
+	holder.add_child(item)
+	var bounds:Dictionary={"box":AABB(),"valid":false}
+	mesh_bounds(item,Transform3D.IDENTITY,bounds)
+	if not bounds.valid:
+		push_error("Empty GLB: "+key)
+		holder.queue_free()
+		return null
+	var aabb:AABB=bounds.box
+	var unit:float=aabb.size.y if by_height else maxf(aabb.size.x,aabb.size.z)
+	var factor:float=target/maxf(unit,0.001)
+	item.scale*=factor
+	item.position-=Vector3(aabb.get_center().x,aabb.position.y,aabb.get_center().z)*factor
+	asset_count+=1
+	return holder
+
+func mesh_bounds(node:Node,transform:Transform3D,result:Dictionary)->void:
+	var local:Transform3D=transform
+	if node is Node3D:
+		local=transform*(node as Node3D).transform
+	if node is MeshInstance3D:
+		var mesh_node:=node as MeshInstance3D
+		if mesh_node.mesh!=null:
+			var box:AABB=local*mesh_node.get_aabb()
+			result.box=(result.box as AABB).merge(box) if result.valid else box
+			result.valid=true
+	for child in node.get_children():
+		mesh_bounds(child,local,result)
+
+# Chamfered industrial enclosure with real faces and normals.
+func beveled_rack(parent:Node3D,pos:Vector3,dimensions:Vector3,bevel:float,color:String)->MeshInstance3D:
+	var hx:float=dimensions.x/2.0
+	var hz:float=dimensions.z/2.0
+	var hy:float=dimensions.y/2.0
+	var points:Array[Vector2]=[Vector2(-hx+bevel,-hz),Vector2(hx-bevel,-hz),Vector2(hx,-hz+bevel),Vector2(hx,hz-bevel),Vector2(hx-bevel,hz),Vector2(-hx+bevel,hz),Vector2(-hx,hz-bevel),Vector2(-hx,-hz+bevel)]
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i in range(8):
+		var a:Vector2=points[i]
+		var b:Vector2=points[(i+1)%8]
+		var bottom_a:=Vector3(a.x,-hy,a.y)
+		var bottom_b:=Vector3(b.x,-hy,b.y)
+		var top_a:=Vector3(a.x,hy,a.y)
+		var top_b:=Vector3(b.x,hy,b.y)
+		for vertex in [bottom_a,bottom_b,top_a,top_a,bottom_b,top_b,Vector3(0,hy,0),top_a,top_b,Vector3(0,-hy,0),bottom_b,bottom_a]:
+			st.add_vertex(vertex)
+	st.generate_normals()
+	var node:=MeshInstance3D.new()
+	node.mesh=st.commit()
+	var material:StandardMaterial3D=mat(color).duplicate()
+	material.cull_mode=BaseMaterial3D.CULL_DISABLED
+	node.material_override=material
+	parent.add_child(node)
+	node.position=pos
+	return node
