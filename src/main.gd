@@ -1249,7 +1249,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC45  /  Grounded Facility", 12, MUTED)
+	var version := label("v1.0 RC46  /  First Play", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -3004,6 +3004,41 @@ func capture_playthrough() -> void:
 	if not await capture_checkpoint("03-grounded-trays","Overview"):
 		get_tree().quit(1)
 		return
+	playthrough_id="guided-first-play-ko"
+	if not reset_playthrough("","Relaxed"):
+		get_tree().quit(1)
+		return
+	sim.strategy.activate(sim)
+	sim.market_economy.activate(sim)
+	sim.customer_market.activate(sim)
+	sim.strategy.enable_customer_growth(sim)
+	sim.guided_first_play=true
+	locale="ko"
+	apply_font()
+	retranslate(self)
+	if not await capture_checkpoint("01-guide","Overview"):
+		get_tree().quit(1)
+		return
+	for i in range(12):
+		var plan: Dictionary=FirstPlay.next(sim)
+		if plan.kind=="done":
+			break
+		if plan.kind=="day":
+			advance()
+		elif not FirstPlay.perform(sim,plan):
+			push_error("Guided tutorial stalled: "+str(plan))
+			get_tree().quit(1)
+			return
+	if FirstPlay.next(sim).kind!="done" or sim.customer_market.total_net<=0:
+		get_tree().quit(1)
+		return
+	if not await capture_checkpoint("02-first-payment","Clients"):
+		get_tree().quit(1)
+		return
+	sim.guided_first_play=false
+	locale="en"
+	apply_font()
+	retranslate(self)
 	var manifest := FileAccess.open("res://build/playthrough/manifest.json",FileAccess.WRITE)
 	if manifest==null:
 		get_tree().quit(1)
