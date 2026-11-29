@@ -1,4 +1,5 @@
 extends Control
+const EQUIPMENT_LEVELS = preload("res://src/equipment_levels.gd")
 
 signal changed
 signal built
@@ -560,6 +561,13 @@ func _draw_scene() -> void:
 				var rack_key: String = str(model.layout[id])
 				draw_rack(rack_point,rack_key,tile,x+y,model.rotation_at(Vector2i(x,y)))
 				draw_operating_device(rack_point,tile,rack_key,id,model.rotation_at(Vector2i(x,y)))
+				var tier: int=model.equipment_level(id)
+				if tier>1 and tile.x>=30.0:
+					var badge_pos: Vector2=rack_point+Vector2(-tile.x*0.38,-tile.x*0.90)
+					var badge_color: Color=Color(EQUIPMENT_LEVELS.COLORS[tier-1])
+					draw_rect(Rect2(badge_pos-Vector2(10,10),Vector2(24,13)),Color("#182832"))
+					draw_rect(Rect2(badge_pos-Vector2(10,10),Vector2(24,13)),badge_color,false,1.0)
+					draw_string(font,badge_pos-Vector2(7,0),"L%d" % tier,HORIZONTAL_ALIGNMENT_LEFT,-1,10,badge_color)
 				if str(model.layout[id]) in ["server","database","backup"]:
 					draw_rack_number(Vector2i(x,y),tile,font,model.rotation_at(Vector2i(x,y)))
 				if id in model.infected or id in model.isolated:
