@@ -16,6 +16,7 @@ const ConstructionMap = preload("res://src/construction_map.gd")
 const CozyAudio = preload("res://src/cozy_audio.gd")
 const CAMPUS_BRAND = preload("res://assets/art/campus_brand.svg")
 const L10N = preload("res://src/localization.gd")
+const EquipmentHelp = preload("res://src/equipment_help.gd")
 const SaveService = preload("res://src/save_service.gd")
 const AUTO_PATH = "user://autosave.json"
 const SETTINGS_PATH = "user://settings.cfg"
@@ -204,6 +205,8 @@ var metric_accents: Dictionary = {}
 var campus_status: Label
 var shop_row: HBoxContainer
 var shop_toggle: Button
+var shop_hover_key: String = ""
+var founder_auto_wire: CheckButton
 var focus_button: Button
 var focus_sidebar: ScrollContainer
 var campus_focus_active := false
@@ -397,7 +400,7 @@ func _ready() -> void:
 	map_view = ConstructionMap.new()
 	map_view.changed.connect(refresh)
 	map_view.inspected.connect(inspect_equipment)
-	map_view.built.connect(func(): audio.play_effect("build"))
+	map_view.built.connect(on_equipment_built)
 	map_view.model = sim
 	map_view.graphics_quality = graphics_quality
 	map_view.locale = locale
@@ -525,6 +528,8 @@ func _ready() -> void:
 		btn.add_theme_stylebox_override("hover",premium_frame(Color("#38575b"),Color("#e4bc73"),true))
 		btn.tooltip_text = "%s / Daily upkeep: $%d / %d W" % [item.name, item.upkeep, Simulation.WATTS[k]]
 		shop.add_child(btn)
+		btn.mouse_entered.connect(func(): set_shop_hover(k))
+		btn.mouse_exited.connect(func(): clear_shop_hover(k))
 		buy_buttons[k] = btn
 		btn.visible = k in SHOP_GROUPS[shop_category]
 	var bottom := panel_box(root)
@@ -691,6 +696,7 @@ func toggle_speed() -> void:
 	refresh()
 
 func select_shop(category: String) -> void:
+	shop_hover_key = ""
 	set_shop_visible(true)
 	shop_category = category
 	map_view.cancel_selection()
@@ -699,6 +705,33 @@ func select_shop(category: String) -> void:
 
 func purchase(key: String) -> void:
 	map_view.select_build(key)
+	refresh_build_hint()
+
+func on_equipment_built() -> void:
+	audio.play_effect("build")
+	if sim.startup.active() and is_instance_valid(founder_auto_wire) and founder_auto_wire.button_pressed and map_view.selected in Simulation.NETWORK_KEYS:
+		sim.startup.wire(sim)
+
+func set_shop_hover(key: String) -> void:
+	shop_hover_key=key
+	refresh_build_hint()
+
+func clear_shop_hover(key: String) -> void:
+	if shop_hover_key==key:
+		shop_hover_key=""
+		refresh_build_hint()
+
+func refresh_build_hint() -> void:
+	if not is_instance_valid(build_hint):
+		return
+	build_hint.text=t(map_view.message)
+	if not shop_hover_key.is_empty():
+		build_hint.text=t(str(Simulation.EQUIPMENT[shop_hover_key].name))+" · "+EquipmentHelp.description(shop_hover_key,locale)
+	elif Simulation.EQUIPMENT.has(map_view.selected) and map_view.message.begins_with("Place "):
+		build_hint.text=t("Place %s on a free tile.") % t(str(Simulation.EQUIPMENT[map_view.selected].name))
+		build_hint.tooltip_text=EquipmentHelp.description(map_view.selected,locale)
+		return
+	build_hint.tooltip_text=t("Wheel: zoom / Middle drag: pan / Right-click: cancel")
 
 func expand_room() -> void:
 	if sim.expand():
@@ -829,7 +862,7 @@ func refresh() -> void:
 		var btn: Button = buy_buttons[key]
 		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer","router":"Router","switch":"Switch","balancer":"Balancer","ups":"UPS","generator":"Generator","cooler":"Cooler","ids":"IDS","ips":"IPS","siem":"SIEM","gpu":"GPU","liquid":"Liquid","storage":"Storage"}
 		btn.text = "%s ×%d\n$%d" % [t(short_names[key]),sim.equipment[key],item.cost]
-		btn.tooltip_text = "%s\n%s" % [t(str(item.name)),t("Cost $%d · Upkeep $%d/day\nPower %d W") % [item.cost,item.upkeep,Simulation.WATTS[key]]] + "\n"+t(device_hint(key))
+		btn.tooltip_text = "%s\n%s\n%s" % [t(str(item.name)), EquipmentHelp.description(key,locale), t("Cost $%d · Upkeep $%d/day\nPower %d W") % [item.cost,item.upkeep,Simulation.WATTS[key]]]
 		btn.disabled = not sim.can_buy(key) or not sim.valid_cell(sim.first_free())
 		btn.modulate = Color("#a5f5cc") if map_view.selected == key else Color.WHITE
 	for i in contract_buttons:
@@ -851,9 +884,7 @@ func refresh() -> void:
 	for line in sim.logs:
 		translated_logs.append(L10N.log_line(str(line),locale))
 	log_view.text = "\n".join(translated_logs)
-	build_hint.text = t(map_view.message)
-	if not map_view.selected.is_empty() and map_view.message.begins_with("Place "):
-		build_hint.text = t("Place %s on a free tile.") % t(str(Simulation.EQUIPMENT[map_view.selected].name))
+	refresh_build_hint()
 	expand_button.disabled = sim.cash < Simulation.EXPANSION_COST or sim.grid_size >= Simulation.MAX_GRID
 	refresh_founder()
 	map_view.queue_redraw()
@@ -1267,7 +1298,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC47  /  Founder Journey", 12, MUTED)
+	var version := label("v1.0 RC48  /  Casual Tycoon", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1985,7 +2016,7 @@ func refresh_inspector() -> void:
 		if id in edge:
 			connected += 1
 	var state := "Infected" if id in sim.infected else ("Isolated" if id in sim.isolated else ("Online" if sim.active_network().has(id) or not sim.is_network_device(id) else "Offline"))
-	inspector_details.text = "%s: %s\n%s: $%d\n%s: $%d/day\n%s: %d W\n%s: %d" % [t("Status"),t(state),t("Purchase price"),item.cost,t("Daily upkeep"),item.upkeep,t("Power"),Simulation.WATTS[inspect_key],t("Cables"),connected]
+	inspector_details.text = EquipmentHelp.description(inspect_key,locale)+"\n"+"%s: %s\n%s: $%d\n%s: $%d/day\n%s: %d W\n%s: %d" % [t("Status"),t(state),t("Purchase price"),item.cost,t("Daily upkeep"),item.upkeep,t("Power"),Simulation.WATTS[inspect_key],t("Cables"),connected]
 	sell_button.text = t("Confirm sale" if sale_armed else "Sell equipment") + "  $%d" % sim.sale_value(inspect_cell)
 	sell_button.disabled = id in sim.infected
 	sell_button.modulate = Color("#ffc0a0") if sale_armed else Color.WHITE
@@ -2009,6 +2040,9 @@ func set_shop_visible(value: bool) -> void:
 	if not is_instance_valid(shop_row):
 		return
 	shop_row.visible = value
+	if not value:
+		shop_hover_key=""
+		refresh_build_hint()
 	shop_toggle.text = t("Hide equipment" if value else "Show equipment")
 
 # Shared game skin: subdued teal metal, gold selection accents and a tactile lower edge.
@@ -4024,6 +4058,10 @@ func setup_founder(parent: VBoxContainer) -> void:
 		btn.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		card.add_child(btn)
 		founder_buttons.append(btn)
+	founder_auto_wire=CheckButton.new()
+	founder_auto_wire.button_pressed=true
+	founder_auto_wire.text=t("Auto-connect new equipment")
+	card.add_child(founder_auto_wire)
 	founder_wire=action("Connect installed equipment",func(): sim.startup.wire(sim); refresh())
 	card.add_child(founder_wire)
 	founder_upgrade=action("",func(): sim.startup.upgrade(sim); refresh())
@@ -4094,7 +4132,9 @@ func refresh_founder() -> void:
 	founder_heading.text="%d/7 · %s" % [mini(f.stage+1,7),t(f.TITLES[f.stage])]
 	founder_meter.value=f.stage
 	founder_name.visible=f.stage==0
-	founder_wire.visible=active and f.stage in [1,3,5,6]
+	founder_auto_wire.visible=active and f.stage in [1,3,5,6]
+	founder_auto_wire.text=t("Auto-connect new equipment")
+	founder_wire.visible=founder_auto_wire.visible
 	founder_upgrade.visible=active and f.stage in [3,5,6] and f.upgrade_cost(sim)>0
 	founder_upgrade.text=t("Install capacity upgrade")+" · $%d" % f.upgrade_cost(sim)
 	founder_upgrade.disabled=sim.cash<f.upgrade_cost(sim)
@@ -4102,8 +4142,10 @@ func refresh_founder() -> void:
 	founder_result.text=t(f.result)
 	for btn in founder_buttons:
 		btn.hide()
+		btn.tooltip_text=""
 	var funds: String=t("Cash $%d · Upkeep $%d/day") % [sim.cash,sim.upkeep()]
-	var cap: String=t("Connected capacity %d RPS · Demand %d RPS") % [roundi(sim.capacity()),roundi(sim.demand())]
+	var cap: String=t("Capacity %d / Needed %d") % [roundi(sim.capacity()),roundi(sim.demand())]
+	var today: String=t("Last day profit: $%d") % sim.daily_profit
 	match f.stage:
 		0:
 			founder_body.text=t("Choose a company name and lease. No equipment or customers yet.")+"\n"+funds
@@ -4111,18 +4153,20 @@ func refresh_founder() -> void:
 				var item: Dictionary=f.RENT[i]
 				set_founder_button(i,t(str(item.name))+" · $%d\n$%d/day · %d×%d" % [item.deposit,item.daily,item.grid,item.grid],sim.cash>=int(item.deposit))
 		1:
-			founder_body.text=t("Local web hosting: 350 RPS · $720/day · $1000 setup payment. Build and connect one server, database and uplink.")+"\n"+cap+"\n"+funds
+			founder_body.text=t("Your first customer is waiting! Install the starter kit and earn $720/day plus $1000 upfront.")+"\n"+cap+"\n"+funds
 			set_founder_button(0,t("Install starter kit")+" · $%d" % f.kit_cost(sim),sim.cash>=f.kit_cost(sim) and f.kit_cost(sim)>0)
 			set_founder_button(1,t("Sign first customer"),f.first_ready(sim))
 			set_founder_button(2,t("Build manually"))
 		2:
-			founder_body.text=t("Your first customer is live. Run the first service day and collect real revenue.")+"\n"+cap+"\n"+funds
+			founder_body.text=t("Your first customer is live! Run a day to collect revenue.")+"\n"+cap+"\n"+funds
 			set_founder_button(0,t("Run first service day"))
 		3:
-			founder_body.text=t("Launch traffic can triple for two days. Expand capacity or pay to limit traffic. Two days at 95% uptime earn $700.")+"\n"+cap+"\n"+funds
+			founder_body.text=t("A busy launch is coming! Upgrade or pay to reduce traffic. Keep services running to earn $700.")+"\n"+cap+"\n"+funds
 			if f.launch_choice<0:
-				set_founder_button(0,t("Serve full traffic"))
-				set_founder_button(1,t("Paid traffic shaping")+" · $450",sim.cash>=450)
+				set_founder_button(0,t("Handle the rush")+" · $0")
+				founder_buttons[0].tooltip_text=t("More traffic, more risk. Add capacity first.")
+				set_founder_button(1,t("Limit traffic")+" · $450",sim.cash>=450)
+				founder_buttons[1].tooltip_text=t("Pay to reduce the traffic spike.")
 			else:
 				founder_body.text+="\n"+t("Launch days %d/2 · SLA days %d/2") % [f.launch_days,f.launch_good]
 				set_founder_button(0,t("Run launch day"))
@@ -4130,13 +4174,15 @@ func refresh_founder() -> void:
 			founder_body.text=t("Hire an operator to reduce wear and unlock the next contract.")+"\n"+funds
 			set_founder_button(0,t("Hire operator")+" · $600",sim.cash>=600 or not sim.staff.is_empty())
 		5:
-			founder_body.text=t("Retailer tender: 650 extra RPS. Deadline day %d. Compare the fee, margin and rival score.") % f.bid_deadline+"\n"+cap+"\n"+funds
+			founder_body.text=t("A shop wants to become your customer! Choose a price before day %d.") % f.bid_deadline+"\n"+cap+"\n"+funds
 			for i in range(3):
 				var q: Dictionary=f.quote(sim,i)
-				set_founder_button(i,t(["Budget","Standard","Premium"][i])+" · $%d/day\n" % int(q.fee)+t("Bid %d/%d · Net $%d/day") % [int(q.score),int(q.threshold),int(q.net)],q.eligible)
+				var chance: String=t("Likely win" if q.wins else ("Risky offer" if q.eligible else "Upgrade first"))
+				set_founder_button(i,t(["Budget","Standard","Premium"][i])+" · $%d/day\n" % int(q.fee)+chance,q.eligible)
+				founder_buttons[i].tooltip_text=t("Bid %d/%d · Net $%d/day") % [int(q.score),int(q.threshold),int(q.net)]
 			set_founder_button(3,t("Advance tender day"))
 		6:
-			founder_body.text=t("Maintain at least 95% uptime and positive daily profit for 3 consecutive days.")+"\n"+t("Stable profitable days %d/3") % f.profitable_days+"\n"+cap+"\n"+funds
+			founder_body.text=t("Keep customers happy and earn a profit for three days in a row.")+"\n"+t("Stable profitable days %d/3") % f.profitable_days+"\n"+today+"\n"+cap+"\n"+funds
 			set_founder_button(0,t("Run service day"))
 		7:
 			founder_body.text=f.company+"\n"+t("Regional provider unlocked! $2200 growth grant.")+"\n"+t("Advanced customers, strategy and facility design are now available.")
