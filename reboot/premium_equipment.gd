@@ -134,6 +134,24 @@ func build(parent:Node3D,kind:int,level:int=1)->Node3D:
 				part(p,Vector3(-0.22,0.20+i*0.14,0.412),Vector3(0.09,0.038,0.018),tint,0.0,0.5)
 		for i in range(level-1):
 			part(p,Vector3(-0.22+i*0.13,h+0.16,-0.32),Vector3(0.085,0.045,0.07),"#ffd078",0.2,0.3)
+	# Rear service panels, cable ports and side cooling intake distinguish real racks from solid blocks.
+	if family in [0,1,2,5]:
+		var tall:float=1.63 if family!=2 else 1.38
+		part(p,Vector3(0,tall*0.50+0.11,-0.339),Vector3(0.56,tall*0.88,0.035),"#142733")
+		for i in range(6):
+			var y:float=0.25+i*(tall-0.30)/6.0
+			part(p,Vector3(0,y,-0.365),Vector3(0.47,0.065,0.022),"#4b6371",0.30)
+			for j in range(4):
+				part(p,Vector3(-0.16+j*0.10,y,-0.383),Vector3(0.055,0.030,0.012),tint,0.0,0.35)
+		for side in [-1,1]:
+			part(p,Vector3(side*0.371,tall*0.72,0.12),Vector3(0.014,0.32,0.28),"#425d6a",0.35)
+			for i in range(4):
+				part(p,Vector3(side*0.382,tall*0.72-0.10+i*0.065,0.12),Vector3(0.008,0.021,0.22),"#152733")
+	else:
+		for i in range(3):
+			part(p,Vector3(-0.22+i*0.22,0.36,-0.386),Vector3(0.16,0.38,0.028),"#435e69",0.25)
+			for j in range(4):
+				part(p,Vector3(-0.22+i*0.22,0.23+j*0.08,-0.405),Vector3(0.12,0.018,0.014),"#263e49")
 	return p
 
 func preview(kind:int,height:int)->TextureRect:
