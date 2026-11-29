@@ -1,6 +1,19 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Furnish your workplace": ["사무실 꾸미기","職場を整えよう","布置工作场所"],
+ "Technical details": ["기술 정보","技術詳細","技术详情"],
+ "Equipment ready!": ["장비 설치 완료!","設備の準備完了！","设备已就绪！"],
+ "Capacity upgraded!": ["처리 용량 증가!","処理能力アップ！","容量已提升！"],
+ "Facility expanded!": ["시설 확장 완료!","施設を拡張！","设施已扩建！"],
+ "Equipment upgraded!": ["장비 업그레이드 완료!","設備アップグレード完了！","设备升级成功！"],
+ "Your company is open!": ["회사 창업 성공!","会社を設立しました！","公司开业！"],
+ "First customer!": ["첫 고객 확보!","最初の顧客を獲得！","第一位客户！"],
+ "First service day complete!": ["첫 운영 성공!","初日の運営完了！","首日运营完成！"],
+ "Launch complete!": ["출시 대응 완료!","ローンチ完了！","上线完成！"],
+ "Welcome to the team!": ["새 직원 합류!","チームへようこそ！","欢迎加入团队！"],
+ "New customer!": ["신규 고객 확보!","新規顧客を獲得！","获得新客户！"],
+ "Regional provider unlocked!": ["지역 사업자 단계 해금!","地域事業者を解放！","解锁区域服务商！"],
  "Required security and AI equipment": ["필요한 보안 및 AI 장비","必要なセキュリティ・AI設備","所需安全与 AI 设备"],
  "Required reputation": ["필요 평판","必要な評判","所需声誉"],
  "Contract length %d days": ["계약 기간 %d일","契約期間 %d 日","合同期限 %d 天"],

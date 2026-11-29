@@ -27,12 +27,22 @@ func run() -> void:
 	game.founder_buttons[0].pressed.emit()
 	if not check(game.sim.startup.stage==1 and game.founder_offer.text.contains("$720") and game.founder_offer.text.contains("$1000"),"real customer order before buying"):
 		return
+	if not check(game.founder_portrait.texture!=null and game.founder_offer_card.visible and not game.founder_details.visible,"visible customer card with collapsed details"):
+		return
+	game.founder_details_toggle.pressed.emit()
+	if not check(game.founder_details.visible,"technical details still accessible"):
+		return
+	game.founder_details_toggle.pressed.emit()
 	game.pulse_action.pressed.emit()
+	if not check(game.map_view.delivery_pulses.size()==3 and game.celebration.visible,"kit delivery feedback"):
+		return
 	if not check(game.sim.startup.first_ready(game.sim) and game.founder_checklist.text.contains("✓"),"one-click order preparation"):
 		return
 	var before: int=game.sim.cash
 	game.pulse_action.pressed.emit()
 	if not check(game.sim.startup.stage==2 and game.sim.cash==before+1000 and game.stats["TRAFFIC"].text=="1","actual contract payment and customer count"):
+		return
+	if not check(game.celebration.visible and game.celebration.text.contains("+$1000"),"real first contract celebration"):
 		return
 	game.toggle_running()
 	if not check(game.running,"live time available during safe founder stage"):
@@ -55,6 +65,11 @@ func run() -> void:
 	for i in range(3):
 		game.pulse_action.pressed.emit()
 	if not check(game.sim.startup.stage==7 and game.sim.customer_market.enabled,"graduation into existing market"):
+		return
+	if not check(game.celebration.text.contains("+$2200"),"real graduation feedback"):
+		return
+	game.founder_buttons[1].pressed.emit()
+	if not check(game.current_sidebar=="Rooms","workplace furnishing shortcut"):
 		return
 	game.new_game("",true)
 	if not check(not game.sim.startup.enabled and game.metric_titles["TRAFFIC"].text=="TRAFFIC","sandbox original HUD"):
