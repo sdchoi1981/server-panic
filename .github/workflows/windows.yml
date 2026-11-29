@@ -61,6 +61,8 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/market_economy_test.gd
       - name: Strategic growth tests
         run: timeout 60 godot --headless --path . --script res://tests/strategic_growth_test.gd
+      - name: First play and localization tests
+        run: timeout 60 godot --headless --path . --script res://tests/first_play_test.gd
       - name: Infrastructure design tests
         run: timeout 60 godot --headless --path . --script res://tests/infrastructure_design_test.gd
       - name: Strategy balance regression
@@ -230,6 +232,9 @@ jobs:
               assert visual[stage]["exterior"] and visual[stage]["campus_tier"] == tier
           assert visual["04-incident-interior"]["incident"] == "Power outage"
           assert not visual["04-incident-interior"]["exterior"]
+          guided = {x["stage"]: x for x in rows if x["scenario"] == "guided-first-play-ko"}
+          assert set(guided) == {"01-guide","02-first-payment"}
+          assert guided["02-first-payment"]["market_won"] == 1 and guided["02-first-payment"]["market_net"] > 0
           design = {x["stage"]: x for x in rows if x["scenario"] == "infrastructure-design"}
           assert set(design) == {"01-aisles","02-network","03-grounded-trays"}
           for item in design.values():
