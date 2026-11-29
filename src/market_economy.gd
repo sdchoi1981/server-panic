@@ -29,7 +29,7 @@ var rival_leases: Array=[]
 var rival_paid: Array[int]=[0,0,0]
 
 func allowed(model) -> bool:
-	return model.scenario_id in ["","endless"] and model.scenario_state!="failed"
+	return not model.startup.active() and model.scenario_id in ["","endless"] and model.scenario_state!="failed"
 
 func activate(model) -> bool:
 	if enabled or not allowed(model):
