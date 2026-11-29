@@ -35,8 +35,6 @@ var stats: Dictionary = {}
 var metric_titles: Dictionary = {}
 var founder_offer: Label
 var founder_checklist: Label
-var founder_next: Button
-var founder_clock: Label
 var buy_buttons: Dictionary = {}
 var contract_buttons: Dictionary = {}
 var log_view: RichTextLabel
@@ -3893,7 +3891,21 @@ func capture_video() -> void:
 	if not await video_stage("16 / FOUNDER — empty facility and lease choice","Overview",3.0):
 		get_tree().quit(1)
 		return
-	if not sim.startup.rent(sim,0,"Northstar Hosting") or not sim.startup.build_kit(sim) or not sim.startup.first_contract(sim):
+	founder_name.text="Northstar Hosting"
+	founder_buttons[0].pressed.emit()
+	if sim.startup.stage!=1:
+		get_tree().quit(1)
+		return
+	refresh()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var order_image:=get_viewport().get_texture().get_image()
+	if order_image.save_png("res://build/video/first-customer-order.png")!=OK:
+		get_tree().quit(1)
+		return
+	pulse_action.pressed.emit()
+	pulse_action.pressed.emit()
+	if sim.startup.stage!=2:
 		get_tree().quit(1)
 		return
 	if not await video_stage("17 / FIRST SALE — contract and installation payment","Overview",3.0):
@@ -3903,18 +3915,22 @@ func capture_video() -> void:
 	if not await video_stage("18 / LAUNCH ALERT — capacity or traffic shaping","Overview",3.0):
 		get_tree().quit(1)
 		return
-	if not sim.startup.choose_launch(sim,1):
+	founder_buttons[1].pressed.emit()
+	if sim.startup.launch_choice!=1:
 		get_tree().quit(1)
 		return
 	advance()
 	advance()
-	if not sim.startup.hire(sim) or not sim.startup.upgrade(sim):
+	pulse_action.pressed.emit()
+	founder_upgrade.pressed.emit()
+	if sim.startup.stage!=5 or sim.startup.upgrade_cost(sim)!=0:
 		get_tree().quit(1)
 		return
 	if not await video_stage("19 / TENDER — compare margin and rival score","Overview",3.0):
 		get_tree().quit(1)
 		return
-	if not sim.startup.bid(sim,0) or sim.startup.stage!=6:
+	founder_buttons[0].pressed.emit()
+	if sim.startup.stage!=6:
 		get_tree().quit(1)
 		return
 	for i in range(3):
