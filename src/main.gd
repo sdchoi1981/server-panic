@@ -108,6 +108,7 @@ var inspector_art: TextureRect
 var inspector_title: Label
 var inspector_details: Label
 var sell_button: Button
+var upgrade_button: Button
 var inspect_cell := Vector2i(-1,-1)
 var inspect_model: int = 0
 var inspect_key: String = ""
@@ -863,7 +864,7 @@ func refresh() -> void:
 		var btn: Button = buy_buttons[key]
 		var short_names := {"server":"Server", "database":"Database", "cache":"Cache", "network":"Network", "firewall":"Firewall", "ddos":"DDoS guard", "backup":"Backup", "security":"Engineer","router":"Router","switch":"Switch","balancer":"Balancer","ups":"UPS","generator":"Generator","cooler":"Cooler","ids":"IDS","ips":"IPS","siem":"SIEM","gpu":"GPU","liquid":"Liquid","storage":"Storage"}
 		btn.text = "%s ×%d\n$%d" % [t(short_names[key]),sim.equipment[key],item.cost]
-		btn.tooltip_text = "%s\n%s\n%s" % [t(str(item.name)), EquipmentHelp.description(key,locale), t("Cost $%d · Upkeep $%d/day\nPower %d W") % [item.cost,item.upkeep,Simulation.WATTS[key]]]
+		btn.tooltip_text = "%s\n%s\n%s" % [t(str(item.name)), EquipmentHelp.description(key,locale), t("Cost $%d · Upkeep $%d/day\nPower %d W") % [item.cost,item.upkeep,Simulation.WATTS[key]]]+"\n"+t("Starts at Lv.1. Upgrade installed equipment up to Lv.5.")
 		btn.disabled = not sim.can_buy(key) or not sim.valid_cell(sim.first_free())
 		btn.modulate = Color("#a5f5cc") if map_view.selected == key else Color.WHITE
 	for i in contract_buttons:
@@ -1299,7 +1300,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC48  /  Casual Tycoon", 12, MUTED)
+	var version := label("v1.0 RC49  /  Equipment Evolution", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1979,6 +1980,9 @@ func setup_inspector(parent: VBoxContainer) -> void:
 	inspector_details = label("",14,INK)
 	inspector_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inspector_panel.add_child(inspector_details)
+	upgrade_button=action("",upgrade_inspected)
+	upgrade_button.custom_minimum_size.y=40
+	inspector_panel.add_child(upgrade_button)
 	sell_button = action("",sell_inspected)
 	inspector_panel.add_child(sell_button)
 	var note := label("Sale returns 60% of purchase price and removes linked cables. Infected devices must be restored first.",12,MUTED)
@@ -2008,19 +2012,44 @@ func refresh_inspector() -> void:
 		inspector_details.text = ""
 		sell_button.text = t("Sell equipment")
 		sell_button.disabled = true
+		upgrade_button.hide()
 		return
 	var item: Dictionary = Simulation.EQUIPMENT[inspect_key]
 	inspector_art.texture = ConstructionMap.equipment_art(inspect_key)
-	inspector_title.text = t(str(item.name))
+	var level: int=sim.equipment_level(id)
+	var spec: Dictionary=sim.device_stats(id)
+	inspector_title.text = t(str(item.name))+" · Lv.%d" % level
 	var connected := 0
 	for edge in sim.links:
 		if id in edge:
 			connected += 1
 	var state := "Infected" if id in sim.infected else ("Isolated" if id in sim.isolated else ("Online" if sim.active_network().has(id) or not sim.is_network_device(id) else "Offline"))
-	inspector_details.text = EquipmentHelp.description(inspect_key,locale)+"\n"+"%s: %s\n%s: $%d\n%s: $%d/day\n%s: %d W\n%s: %d" % [t("Status"),t(state),t("Purchase price"),item.cost,t("Daily upkeep"),item.upkeep,t("Power"),Simulation.WATTS[inspect_key],t("Cables"),connected]
+	inspector_details.text = EquipmentHelp.description(inspect_key,locale)+"\n"+"%s: %s\n%s: $%d\n%s: $%d/day\n%s: %d W\n%s: %d" % [t("Status"),t(state),t("Purchase price"),spec.cost,t("Daily upkeep"),spec.upkeep,t("Power"),spec.watts,t("Cables"),connected]
+	upgrade_button.show()
+	upgrade_button.disabled=not sim.can_upgrade(id) or demo_mode
+	upgrade_button.tooltip_text=""
+	if level>=5:
+		upgrade_button.text=t("Maximum level")
+	elif level>=sim.equipment_unlock_level():
+		upgrade_button.text=t("Lv.%d locked") % (level+1)
+		upgrade_button.tooltip_text=t("Grow your facility to unlock higher levels.")
+	else:
+		var next: Dictionary=sim.device_stats(id,level+1)
+		upgrade_button.text=t("Upgrade to Lv.%d · $%d") % [level+1,sim.upgrade_cost(id)]
+		upgrade_button.tooltip_text=t("Strength %d → %d | Power %d → %d W | Upkeep $%d → $%d/day") % [level,level+1,spec.watts,next.watts,spec.upkeep,next.upkeep]
+		inspector_details.text+="\n"+t("Strength %d → %d") % [level,level+1]
 	sell_button.text = t("Confirm sale" if sale_armed else "Sell equipment") + "  $%d" % sim.sale_value(inspect_cell)
 	sell_button.disabled = id in sim.infected
 	sell_button.modulate = Color("#ffc0a0") if sale_armed else Color.WHITE
+
+func upgrade_inspected() -> void:
+	if demo_mode or inspect_model!=sim.get_instance_id() or inspect_key.is_empty() or sim.layout.get(sim.cell_id(inspect_cell),"")!=inspect_key:
+		return
+	if sim.upgrade_at(inspect_cell):
+		audio.play_effect("milestone")
+		map_view.show_effect(inspect_cell,"Lv.%d" % sim.equipment_level(sim.cell_id(inspect_cell)),GREEN)
+		sale_armed=false
+	refresh()
 
 func sell_inspected() -> void:
 	if inspect_key.is_empty() or sim.layout.get(sim.cell_id(inspect_cell),"")!=inspect_key or inspect_model!=sim.get_instance_id():
@@ -3592,11 +3621,11 @@ func refresh_next_action() -> void:
 		guide_target="Strategy"
 		key="Hot racks detected. Inspect the local heat map."
 	elif sim.capacity()<sim.demand()*1.15 or (sim.strategy.customer_driven and sim.customer_market.leases.size()<3 and not sim.customer_market.current(sim).is_empty() and sim.capacity()<float(sim.customer_market.quote(sim,0).peak)*0.90):
-		var online: Dictionary=sim.online_counts()
+		var online: Dictionary=sim.online_strengths()
 		var compute: float=float(online.server)*850.0*(1.0+int(sim.tech.compute)*0.20)
 		var database: float=float(online.database)*900.0*(1.0+int(online.cache)*0.22)
 		var network: float=float(online.network)*1200.0
-		guide_target="wire" if int(online.server)<int(sim.equipment.server) or int(online.database)<int(sim.equipment.database) or int(online.network)<int(sim.equipment.network) else ("network" if network<=minf(compute,database) else ("server" if compute<=database else "database"))
+		guide_target="wire" if int(sim.online_counts().server)<int(sim.equipment.server) or int(sim.online_counts().database)<int(sim.equipment.database) or int(sim.online_counts().network)<int(sim.equipment.network) else ("network" if network<=minf(compute,database) else ("server" if compute<=database else "database"))
 		key="Prepare 15% traffic headroom before taking another client."
 	elif not sim.customer_market.current(sim).is_empty() and sim.customer_market.leases.size()<3:
 		guide_target="Clients"
