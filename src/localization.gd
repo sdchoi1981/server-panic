@@ -1,6 +1,23 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Startup": ["스타트업","スタートアップ","初创企业"],
+ "Regional data center": ["지역 데이터센터","地域データセンター","区域数据中心"],
+ "Enterprise data center": ["기업 전문 데이터센터","企業向けデータセンター","企业级数据中心"],
+ "Cloud provider": ["클라우드 전문 기업","クラウド事業者","云服务商"],
+ "Global data center": ["글로벌 데이터센터 기업","グローバルデータセンター","全球数据中心"],
+ "Claim promotion": ["회사 승급","昇格を受け取る","领取晋级"],
+ "Company level up!": ["회사 레벨업!","会社レベルアップ！","公司升级！"],
+ "Your company is ready to grow!": ["회사 승급 준비 완료!","会社の昇格準備完了！","公司已准备晋级！"],
+ "All company ranks achieved!": ["모든 회사 성장 단계 달성!","全ランク達成！","已达成所有公司等级！"],
+ "Next rank": ["다음 단계","次のランク","下一等级"],
+ "Expand to %d×%d": ["%d×%d 시설 확장","施設を %d×%d に拡張","扩建至 %d×%d"],
+ "Market contracts won": ["시장 계약 수주","契約獲得","赢得市场合同"],
+ "Employees": ["직원","従業員","员工"],
+ "Completed contracts": ["완료 계약","完了契約","已完成合同"],
+ "Successful customer events": ["고객 이벤트 성공","顧客イベント成功","成功客户活动"],
+ "Connected GPU capacity": ["연결된 GPU 성능","接続済み GPU 能力","已连接 GPU 容量"],
+ "Your wins %d · Rival wins %d": ["우리 회사 수주 %d · 경쟁사 합계 %d","自社受注 %d・競合合計 %d","本公司中标 %d · 竞争对手合计 %d"],
  "Customer stories": ["고객 스토리","顧客ストーリー","客户故事"],
  "A customer needs your help!": ["고객이 도움을 요청했어요!","お客様が助けを求めています！","客户需要你的帮助！"],
  "A small game studio needs extra hosting for its weekend launch.": ["작은 게임 개발사가 주말 출시를 위해 추가 서버 용량을 요청했어요.","小さなゲーム会社が週末の発売に追加容量を求めています。","一家小游戏工作室需要额外容量支持周末发布。"],
