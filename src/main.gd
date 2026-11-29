@@ -550,7 +550,9 @@ func _ready() -> void:
 	apply_window()
 	refresh()
 	var args := OS.get_cmdline_user_args()
-	if args.has("--capture-store"):
+	if args.has("--capture-video"):
+		capture_video.call_deferred()
+	elif args.has("--capture-store"):
 		capture_store.call_deferred()
 	elif args.has("--capture-benchmark"):
 		capture_benchmark.call_deferred()
@@ -658,6 +660,10 @@ func advance() -> void:
 		if sim.cyber_active():
 			running = false
 			select_sidebar(true)
+		elif sim.strategy.customer_driven:
+			# A new utility or capacity incident deserves the same pause as a cyber attack.
+			running=false
+			open_sidebar("Overview")
 	elif sim.scenario_state=="failed" and prior_scenario_state!="failed":
 		audio.play_effect("failure")
 	elif sim.customer_market.renewed>prior_renewed or sim.strategy.milestones.size()>prior_milestones or sim.decisions.successes>prior_decisions or sim.business_depth.completed>previous_bids or sim.polish.completed>previous_opportunities or sim.enterprise.milestones.size()>previous_milestones or sim.scenario_state=="won" and prior_scenario_state!="won":
@@ -1226,7 +1232,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC41  /  Visual Operations", 12, MUTED)
+	var version := label("v1.0 RC42  /  Operations Review", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -3510,6 +3516,7 @@ func refresh_next_action() -> void:
 	if starter_progress.visible:
 		starter_progress.text=t("First customer milestone · $1800")+"\n"+("✓ " if sim.customer_market.won>0 else "○ ")+t("Win a competitive customer bid")+"\n"+("✓ " if sim.staff.size()>0 else "○ ")+t("Hire one employee")+"\n"+("✓ " if sim.customer_market.expired>0 else "○ ")+t("Complete one customer lease")
 	guide_button.text=t("Inspect")+" · "+t(guide_target.capitalize())
+	guide_button.tooltip_text=t(key)
 	guide_button.disabled=Simulation.EQUIPMENT.has(guide_target) and (not sim.can_buy(guide_target) or not sim.valid_cell(sim.first_free()))
 
 func go_to_recommended() -> void:
@@ -3558,3 +3565,155 @@ func refresh_retention() -> void:
 		ui.renewal.text=t("Renewal scheduled") if bool(lease.get("renew",false)) else t("Renew at $%d/day") % market.renewal_price(sim,lease)
 		ui.renewal.disabled=not market.can_renew(sim,lease)
 		ui.renewal.tooltip_text=t("Requires at most two missed SLA days, no current miss, and 15% capacity headroom.")
+
+# RC42: deterministic, continuously rendered QA film. No screenshots are stitched.
+# It uses the same purchase, bidding, response and daily-settlement APIs as gameplay.
+var video_caption: Label
+var video_chapters: Array=[]
+var video_start_frame: int=0
+
+func video_stage(chapter: String, panel: String, seconds: float=2.0, outside: bool=false) -> bool:
+	map_view.exterior=outside
+	open_sidebar(panel)
+	map_view.cancel_selection()
+	refresh()
+	video_caption.text=chapter
+	await get_tree().process_frame
+	if panel=="Clients" and sim.strategy.customer_driven and is_instance_valid(market_retention) and market_retention.is_visible_in_tree() and not sim.customer_market.leases.is_empty():
+		focus_sidebar.ensure_control_visible(market_retention)
+	await RenderingServer.frame_post_draw
+	if not hud_fits():
+		push_error("Video HUD outside viewport: "+chapter)
+		return false
+	video_chapters.append({"chapter":chapter,"frame":Engine.get_process_frames()-video_start_frame,"day":sim.day,"cash":sim.cash,"uptime":sim.uptime,"incident":sim.incident,"scenario":sim.scenario_id,"state":sim.scenario_state,"grid":sim.grid_size,"customers":sim.customer_market.leases.size(),"wins":sim.customer_market.won,"completed_terms":sim.customer_market.expired,"churn":sim.customer_market.churn,"renewals":sim.customer_market.renewed,"exterior":outside,"panel":panel})
+	await get_tree().create_timer(seconds).timeout
+	return true
+
+func video_build(targets: Dictionary) -> bool:
+	for key in targets:
+		while int(sim.equipment[key])<int(targets[key]):
+			var cell: Vector2i=PlaythroughRoutes.free_equipment_cell(sim)
+			if not PlaythroughRoutes.build_to(sim,{key:int(sim.equipment[key])+1}):
+				return false
+			map_view.construction_pulses.append({"cell":cell,"start":map_view.phase})
+			audio.play_effect("build")
+			refresh()
+			await get_tree().create_timer(0.32).timeout
+	return true
+
+func capture_video() -> void:
+	autosave=false
+	running=false
+	graphics_quality=1
+	map_view.graphics_quality=1
+	video_start_frame=Engine.get_process_frames()
+	var overlay:=PanelContainer.new()
+	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	overlay.add_theme_stylebox_override("panel",premium_frame(Color("#102837ed"),Color("#6eb3b5"),false))
+	map_view.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	overlay.offset_top=-42.0
+	overlay.offset_bottom=-5.0
+	overlay.offset_left=8.0
+	overlay.offset_right=-8.0
+	video_caption=label("",16,INK)
+	video_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	video_caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	video_caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(video_caption)
+	if not reset_playthrough("","Relaxed"):
+		get_tree().quit(1)
+		return
+	sim.strategy.activate(sim)
+	sim.customer_market.activate(sim)
+	sim.market_economy.activate(sim)
+	sim.strategy.enable_customer_growth(sim)
+	sim.customer_market.standby=true
+	if not await video_stage("01 / STARTUP — first customer","Overview",3.0):
+		get_tree().quit(1)
+		return
+	if not await video_build({"server":2,"database":2,"network":2,"cooler":2,"generator":1}) or not sim.hire_staff():
+		get_tree().quit(1)
+		return
+	if not await video_stage("02 / TENDER — compare prices and SLA","Clients",3.5):
+		get_tree().quit(1)
+		return
+	if not sim.customer_market.bid(sim,0) or sim.customer_market.leases.size()!=1:
+		get_tree().quit(1)
+		return
+	audio.play_effect("milestone")
+	advance()
+	if not await video_stage("03 / FIRST PAYMENT — real daily revenue","Clients",3.0):
+		get_tree().quit(1)
+		return
+	while not sim.customer_market.leases.is_empty() and sim.cash>=0 and sim.day<15:
+		for lease in sim.customer_market.leases:
+			if sim.customer_market.can_credit(sim,lease):
+				sim.customer_market.credit(sim,int(lease.id))
+		if sim.strategy.pending:
+			sim.strategy.choose_story(sim,0 if sim.cash>=2500 else 1)
+		if sim.cyber_active():
+			if not sim.infected.is_empty():
+				sim.respond("restore")
+			elif sim.incident=="DDoS":
+				sim.respond("mitigate")
+			else:
+				sim.respond("contain")
+		if sim.wear>20.0:
+			sim.repair_facility()
+		advance()
+		await get_tree().create_timer(0.45).timeout
+	if not await video_stage("04 / CUSTOMER OUTCOME — actual contract result","Clients",3.0):
+		get_tree().quit(1)
+		return
+	if not reset_playthrough("c3") or not PlaythroughRoutes.prepare(sim,"c3"):
+		get_tree().quit(1)
+		return
+	if not await video_stage("05 / BLACKOUT CAMPAIGN — backup power ready","Goals",3.0):
+		get_tree().quit(1)
+		return
+	while sim.day<3:
+		advance()
+		await get_tree().create_timer(0.5).timeout
+	if sim.incident!="Power outage" or not await video_stage("06 / GRID FAILURE — live backup equipment","Overview",4.0):
+		get_tree().quit(1)
+		return
+	while sim.scenario_state=="active" and sim.day<15:
+		advance()
+		await get_tree().create_timer(0.45).timeout
+	if not await video_stage("07 / BLACKOUT DEBRIEF — actual campaign result","Goals",3.0):
+		get_tree().quit(1)
+		return
+	if not reset_playthrough("c4") or not PlaythroughRoutes.prepare(sim,"c4"):
+		get_tree().quit(1)
+		return
+	if not await video_stage("08 / SECURITY — staff and operations room","SOC",3.0):
+		get_tree().quit(1)
+		return
+	while sim.day<3:
+		advance()
+		await get_tree().create_timer(0.5).timeout
+	if sim.incident!="Ransomware" or not await video_stage("09 / RANSOMWARE — inspect active incident","SOC",4.0):
+		get_tree().quit(1)
+		return
+	while sim.scenario_state=="active" and sim.day<22:
+		if not PlaythroughRoutes.respond_day(sim,"c4"):
+			get_tree().quit(1)
+			return
+		advance()
+		await get_tree().create_timer(0.45).timeout
+	if not await video_stage("10 / SECURITY DEBRIEF — actual campaign result","Goals",3.0):
+		get_tree().quit(1)
+		return
+	map_view.lighting_mode=2
+	if not await video_stage("11 / CAMPUS — night operations","Overview",3.5,true):
+		get_tree().quit(1)
+		return
+	var report:=FileAccess.open("res://build/video/chapters.json",FileAccess.WRITE)
+	if report==null:
+		get_tree().quit(1)
+		return
+	report.store_string(JSON.stringify({"mode":"scripted fixed-step gameplay, not realtime performance","seed":42,"fps":24,"start_frame":video_start_frame,"chapters":video_chapters},"  "))
+	report.close()
+	print("VIDEO complete: %d real gameplay chapters" % video_chapters.size())
+	get_tree().quit(0)
