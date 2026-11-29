@@ -39,6 +39,9 @@ var palette_cache:Dictionary={}
 var metric_bubbles:Array[Label]=[]
 var metric_panels:Array[PanelContainer]=[]
 var campus_env:Environment
+var dusk_mode:bool=false
+var city_windows:StandardMaterial3D
+var lighting_button:Button
 var fill_sun:DirectionalLight3D
 var roof_sections:Array[Node3D]=[]
 var roof_button:Button
@@ -139,10 +142,10 @@ func setup_world()->void:
 	var environment:=WorldEnvironment.new()
 	var env:=Environment.new()
 	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("#789494")
+	env.background_color=Color("#849ca4")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#e0e3f3")
-	env.ambient_light_energy=0.30
+	env.ambient_light_energy=0.37
 	env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
 	campus_env=env
 	environment.environment=env
@@ -150,7 +153,11 @@ func setup_world()->void:
 	sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-36,-52,0)
 	sun.light_color=Color("#ffe2be")
-	sun.light_energy=0.70
+	sun.light_energy=0.83
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_blend_splits=true
+	sun.shadow_bias=0.035
+	sun.shadow_normal_bias=0.65
 	sun.directional_shadow_max_distance=48.0
 	sun.shadow_enabled=true
 	add_child(sun)
@@ -191,7 +198,7 @@ func rebuild_site()->void:
 	roof_sections.clear()
 	var n:float=float(model.size)
 	var length:float=n+5.0
-	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+24,0.35,length+24),"#648c60")
+	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+50,0.35,length+50),"#648c60")
 	box3(site,Vector3(n/2-0.8,-0.14,n/2+0.6),Vector3(n+8.2,0.20,n+6.0),"#899b81")
 	box3(site,Vector3(n/2,-0.03,n/2),Vector3(n+0.32,0.16,n+0.32),"#a8afb2")
 	for x in range(model.size):
@@ -257,9 +264,11 @@ func rebuild_site()->void:
 	build_room_details(n)
 	build_signature_facade(n)
 	build_campus_envelope(n)
-	camera.size=n*1.16+3.8
-	camera.position=Vector3(n*0.5+15,12.8,n*0.5+18)
-	camera.look_at(Vector3(n*0.5+0.9,0,n*0.5-0.9))
+	build_city_district(n)
+	apply_lighting(dusk_mode)
+	camera.size=n*1.24+4.5
+	camera.position=Vector3(n*0.5+15,15.2,n*0.5+18)
+	camera.look_at(Vector3(n*0.5+0.7,0,n*0.5-1.0))
 	rebuild_devices()
 
 func rebuild_devices()->void:
@@ -577,6 +586,8 @@ func open_menu(key:String)->void:
 		"Settings":
 			v.add_child(label("Display settings",26,GOLD))
 			v.add_child(button("Toggle sound",func():audio_enabled=not audio_enabled))
+			lighting_button=button("Lighting: dusk" if dusk_mode else "Lighting: daylight",toggle_lighting)
+			v.add_child(lighting_button)
 			v.add_child(button("Toggle fullscreen",func():
 				get_window().mode=Window.MODE_WINDOWED if get_window().mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN))
 		"Equipment":
@@ -641,6 +652,7 @@ func advance_day()->void:
 			flash("Daily profit  +$%d" % model.profit)
 func show_title()->void:
 	game_hud.hide()
+	dusk_mode=true
 	exterior_mode=false
 	populate_showcase()
 	title_screen=Control.new()
@@ -650,21 +662,23 @@ func show_title()->void:
 	var v:=panel(title_screen)
 	var p:PanelContainer=v.get_parent()
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	p.offset_left=45
-	p.offset_right=540
-	p.offset_top=-305
-	p.offset_bottom=305
+	p.offset_left=52
+	p.offset_right=510
+	p.offset_top=-310
+	p.offset_bottom=310
 	p.add_theme_stylebox_override("panel",gradient_skin("panel"))
-	sun.rotation_degrees=Vector3(-25,-65,0)
-	sun.light_color=Color("#ffd19a")
-	fill_sun.light_energy=0.24
-	camera.look_at(Vector3(float(model.size)*0.5-1.55,0,float(model.size)*0.5+1.45))
+	apply_lighting(true)
+	camera.size=float(model.size)*1.34+4.8
+	camera.look_at(Vector3(float(model.size)*0.5-1.7,0,float(model.size)*0.5+1.3))
 	var logo:=TextureRect.new()
 	logo.texture=preload("res://art/title_logo.svg")
 	logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.custom_minimum_size=Vector2(0,130)
+	logo.custom_minimum_size=Vector2(0,108)
 	v.add_child(logo)
+	var eyebrow:=label("BUILD  /  OPERATE  /  EXPAND",16,MINT)
+	eyebrow.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(eyebrow)
 	var name:=label("DATA CENTER",34)
 	name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(name)
@@ -674,7 +688,10 @@ func show_title()->void:
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
 	v.add_child(label("Build your company. Grow your empire.",20,MINT))
-	v.add_child(button("New Game",start_new,true))
+	var new_game:=button("New company",start_new,true)
+	make_action(new_game)
+	new_game.custom_minimum_size.y=58
+	v.add_child(new_game)
 	continue_button=button("Continue",continue_game)
 	continue_button.disabled=not FileAccess.file_exists(SAVE_PATH)
 	v.add_child(continue_button)
@@ -723,6 +740,7 @@ func _unhandled_input(event:InputEvent)->void:
 			KEY_C: open_menu("Clients")
 			KEY_N: advance_day()
 			KEY_R: toggle_exterior()
+			KEY_L: toggle_lighting()
 	if event is InputEventMouseMotion and selected>=0:
 		var cell:Vector2i=cell_at(event.position)
 		move_placement_preview(cell)
@@ -746,6 +764,7 @@ func _unhandled_input(event:InputEvent)->void:
 			camera.size=minf(35,camera.size*1.1)
 
 func start_new()->void:
+	dusk_mode=false
 	exterior_mode=false
 	if is_instance_valid(title_screen):
 		title_screen.queue_free()
@@ -841,6 +860,11 @@ func capture_reboot()->void:
 		get_tree().quit(1)
 		return
 	toggle_exterior()
+	toggle_lighting()
+	if not await save_frame("campus-dusk"):
+		get_tree().quit(1)
+		return
+	toggle_lighting()
 	get_tree().quit(0)
 
 func decorate_site(n:float)->void:
@@ -1060,6 +1084,7 @@ func save_game()->void:
 	flash("Company saved")
 
 func continue_game()->void:
+	dusk_mode=false
 	exterior_mode=false
 	var data:Variant=JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	var restored=Business.new()
@@ -1567,3 +1592,100 @@ func cancel_placement()->void:
 		placement_ghost.queue_free()
 		placement_ghost=null
 	update_placement_panel()
+
+func toggle_lighting()->void:
+	dusk_mode=not dusk_mode
+	apply_lighting(dusk_mode)
+	if is_instance_valid(lighting_button):
+		lighting_button.text="Lighting: dusk" if dusk_mode else "Lighting: daylight"
+
+func apply_lighting(dusk:bool)->void:
+	if not is_instance_valid(campus_env):
+		return
+	campus_env.background_color=Color("#647d91") if dusk else Color("#9bb7bf")
+	campus_env.ambient_light_color=Color("#9cb6df") if dusk else Color("#dce9f4")
+	campus_env.ambient_light_energy=0.31 if dusk else 0.37
+	sun.rotation_degrees=Vector3(-24,-65,0) if dusk else Vector3(-43,-47,0)
+	sun.light_color=Color("#ffbd7c") if dusk else Color("#fff0d7")
+	sun.light_energy=0.72 if dusk else 0.83
+	fill_sun.light_color=Color("#8bb9fc") if dusk else Color("#b5d8ef")
+	fill_sun.light_energy=0.26 if dusk else 0.16
+	for light in campus_lamps:
+		if is_instance_valid(light):
+			light.light_energy=0.9 if dusk else 0.18
+	if is_instance_valid(city_windows):
+		city_windows.emission_energy_multiplier=0.7 if dusk else 0.06
+
+# A continuous city district, with instanced glazing and road markings instead of a blank lawn.
+func build_city_district(n:float)->void:
+	var district:=Node3D.new()
+	district.name="CityDistrict"
+	site.add_child(district)
+	box3(district,Vector3(n/2,-0.12,-8.15),Vector3(n+34,0.17,8.9),"#a9b4af")
+	box3(district,Vector3(-8.4,-0.12,n/2),Vector3(8.9,0.17,n+20),"#a9b4af")
+	box3(district,Vector3(n/2,-0.02,-4.30),Vector3(n+34,0.08,2.15),"#525d65")
+	box3(district,Vector3(-5.0,-0.018,n/2),Vector3(2.15,0.08,n+22),"#525d65")
+	for i in range(int(n)+25):
+		var x:float=i-12.0
+		box3(district,Vector3(x,0.031,-4.30),Vector3(0.52,0.018,0.04),"#e8d4a4")
+		if i%2==0:
+			box3(district,Vector3(-5.0,0.034,x),Vector3(0.04,0.018,0.52),"#e8d4a4")
+	for j in range(2):
+		var z:float=-5.68-j*0.03
+		for i in range(int(n)+18):
+			box3(district,Vector3(i-8.0,0.022,z),Vector3(0.98,0.055,0.28),"#c4c9bd")
+	# Taller skyline blocks behind the existing trees and lower imported structures.
+	var windows:Array[Transform3D]=[]
+	for i in range(9):
+		var w:float=2.4+float(i%3)*0.43
+		var h:float=2.7+float((i*7)%5)*0.76
+		var x:float=-12.0+float(i)*4.0
+		var z:float=-10.7-float(i%2)*2.1
+		add_city_building(district,Vector3(x,0,z),Vector3(w,h,2.6),i,windows)
+	for i in range(4):
+		var z:float=-1.1+float(i)*4.0
+		add_city_building(district,Vector3(-9.1,0,z),Vector3(2.7,2.7+float(i%3)*0.8,2.5),i+9,windows)
+	# One draw call for each facade orientation; instanced windows remain in world space.
+	var multimesh:=MultiMesh.new()
+	multimesh.transform_format=MultiMesh.TRANSFORM_3D
+	var mesh:=BoxMesh.new()
+	mesh.size=Vector3(0.38,0.31,0.045)
+	multimesh.mesh=mesh
+	multimesh.instance_count=windows.size()
+	for i in range(windows.size()):
+		multimesh.set_instance_transform(i,windows[i])
+	var glazing:=MultiMeshInstance3D.new()
+	glazing.multimesh=multimesh
+	city_windows=StandardMaterial3D.new()
+	city_windows.albedo_color=Color("#406b83")
+	city_windows.roughness=0.27
+	city_windows.emission_enabled=true
+	city_windows.emission=Color("#f4bd78")
+	glazing.material_override=city_windows
+	glazing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	district.add_child(glazing)
+	for i in range(4):
+		place_asset(district,"car",Vector3(-3.1+i*3.7,0.06,-4.76),1.16,false,PI/2)
+	# A raised pedestrian park connects the service annex and street.
+	for i in range(3):
+		var x:float=-2.0+i*(n+4)/2.0
+		box3(district,Vector3(x,0.09,-3.25),Vector3(1.7,0.18,0.78),"#bec9bd")
+		box3(district,Vector3(x,0.19,-3.25),Vector3(1.52,0.06,0.62),"#507a4d")
+		campus_art.flowerbed(district,Vector3(x,0.23,-3.25),80+i)
+		for j in range(2):
+			box3(district,Vector3(x-0.45+j*0.9,0.25,-3.72),Vector3(0.10,0.48,0.12),"#58656a")
+		box3(district,Vector3(x,0.49,-3.72),Vector3(1.18,0.09,0.27),"#b68a5b")
+
+func add_city_building(parent:Node3D,p:Vector3,d:Vector3,index:int,windows:Array[Transform3D])->void:
+	var colors:Array[String]=["#b1c1c7","#859aa5","#a4a7a0","#7f98a7"]
+	box3(parent,p+Vector3(0,d.y/2,0),d,colors[index%4])
+	box3(parent,p+Vector3(0,d.y+0.08,0),Vector3(d.x+0.14,0.16,d.z+0.14),"#607985")
+	box3(parent,p+Vector3(0,d.y+0.27,0),Vector3(d.x*0.55,0.30,d.z*0.50),"#a0b0b5")
+	for floor in range(floori((d.y-0.3)/0.60)):
+		var y:float=0.58+floor*0.60
+		for col in range(maxi(1,floori((d.x-0.2)/0.55))):
+			var x:float=-d.x/2+0.32+col*0.55
+			windows.append(Transform3D(Basis.IDENTITY,p+Vector3(x,y,d.z/2+0.026)))
+		for col in range(maxi(1,floori((d.z-0.2)/0.55))):
+			var z:float=-d.z/2+0.32+col*0.55
+			windows.append(Transform3D(Basis(Vector3.UP,PI/2),p+Vector3(d.x/2+0.026,y,z)))
