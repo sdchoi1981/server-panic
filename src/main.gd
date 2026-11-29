@@ -704,6 +704,7 @@ func select_shop(category: String) -> void:
 		buy_buttons[key].visible = key in SHOP_GROUPS[category] and sim.startup.allowed_equipment(key)
 
 func purchase(key: String) -> void:
+	shop_hover_key=""
 	map_view.select_build(key)
 	refresh_build_hint()
 
@@ -4161,7 +4162,7 @@ func refresh_founder() -> void:
 			founder_body.text=t("Your first customer is live! Run a day to collect revenue.")+"\n"+cap+"\n"+funds
 			set_founder_button(0,t("Run first service day"))
 		3:
-			founder_body.text=t("A busy launch is coming! Upgrade or pay to reduce traffic. Keep services running to earn $700.")+"\n"+cap+"\n"+funds
+			founder_body.text=t("A busy launch is coming! Upgrade or pay to reduce traffic. Keep 95% uptime for two days to earn $700.")+"\n"+cap+"\n"+funds
 			if f.launch_choice<0:
 				set_founder_button(0,t("Handle the rush")+" · $0")
 				founder_buttons[0].tooltip_text=t("More traffic, more risk. Add capacity first.")
@@ -4182,7 +4183,7 @@ func refresh_founder() -> void:
 				founder_buttons[i].tooltip_text=t("Bid %d/%d · Net $%d/day") % [int(q.score),int(q.threshold),int(q.net)]
 			set_founder_button(3,t("Advance tender day"))
 		6:
-			founder_body.text=t("Keep customers happy and earn a profit for three days in a row.")+"\n"+t("Stable profitable days %d/3") % f.profitable_days+"\n"+today+"\n"+cap+"\n"+funds
+			founder_body.text=t("Earn a profit and keep 95% uptime for three days in a row.")+"\n"+t("Stable profitable days %d/3") % f.profitable_days+"\n"+today+"\n"+cap+"\n"+funds
 			set_founder_button(0,t("Run service day"))
 		7:
 			founder_body.text=f.company+"\n"+t("Regional provider unlocked! $2200 growth grant.")+"\n"+t("Advanced customers, strategy and facility design are now available.")
