@@ -1,5 +1,7 @@
 extends SceneTree
 const Game=preload("res://main.tscn")
+const EquipmentHelp=preload("res://src/equipment_help.gd")
+const Simulation=preload("res://src/simulation.gd")
 const SaveService=preload("res://src/save_service.gd")
 func check(ok: bool,msg: String) -> bool:
 	if not ok:
@@ -27,6 +29,36 @@ func run() -> void:
 		return
 	if not check(game.sim.startup.rent(game.sim,0,"Entry Test"),"lease selection"):
 		return
+	for key in Simulation.EQUIPMENT:
+		for lang in EquipmentHelp.LANGS:
+			if not check(not EquipmentHelp.description(key,lang).is_empty(),"every equipment has a localized description"):
+				return
+	game.locale="ko"
+	game.refresh()
+	if not check(game.buy_buttons["server"].tooltip_text.contains(EquipmentHelp.description("server","ko")),"localized shop help"):
+		return
+	game.set_shop_hover("server")
+	if not check(game.build_hint.text.contains(EquipmentHelp.description("server","ko")),"hover reveals practical benefit"):
+		return
+	game.clear_shop_hover("server")
+	for key in ["server","database","network"]:
+		game.purchase(key)
+		if not check(game.sim.buy(key),"manual placement of "+key):
+			return
+		game.map_view.built.emit()
+	if not check(game.sim.startup.first_ready(game.sim) and game.sim.links.size()==2,"default auto wiring makes manually placed starter devices work"):
+		return
+	game.founder_auto_wire.button_pressed=false
+	game.purchase("server")
+	if not check(game.sim.buy("server"),"second server placement"):
+		return
+	game.map_view.built.emit()
+	if not check(game.sim.links.size()==2,"manual wiring preference respected"):
+		return
+	game.founder_wire.pressed.emit()
+	if not check(game.sim.links.size()==3,"manual connect action still works"):
+		return
+	game.locale="en"
 	var original=game.sim
 	game.show_title()
 	game.title_continue.pressed.emit()
@@ -53,5 +85,5 @@ func run() -> void:
 		return
 	game.queue_free()
 	await process_frame
-	print("RC47 default entry regression passed")
+	print("RC48 default entry and casual equipment regression passed")
 	quit(0)
