@@ -1,5 +1,7 @@
 extends Node3D
 const Business=preload("res://business.gd")
+const PremiumEquipment=preload("res://premium_equipment.gd")
+var equipment_art=PremiumEquipment.new()
 var model=Business.new()
 var site:Node3D
 var props:Node3D
@@ -236,53 +238,8 @@ func rebuild_devices()->void:
 	clear_node(props)
 	for cell in model.devices:
 		var item:Dictionary=model.devices[cell]
-		var kind:int=int(item.kind)
-		var x:float=cell.x+0.5
-		var z:float=cell.y+0.5
-		var tint:String="#"+str(Business.ITEMS[kind].color)
-		if kind in [10,19]:
-			tint="#af83e9"
-		box3(props,Vector3(x,0.12,z),Vector3(0.86,0.07,0.88),"#576c76")
-		for edge in [-0.37,0.37]:
-			box3(props,Vector3(x+edge,0.16,z),Vector3(0.025,0.015,0.76),"#59e9ef")
-		var family:int=Business.FAMILY[kind]
-		if family in [0,1,2,5]:
-			beveled_rack(props,Vector3(x,0.93,z),Vector3(0.67,1.65,0.67),0.035,"#283d49")
-			box3(props,Vector3(x,1.76,z),Vector3(0.72,0.08,0.73),"#768b96")
-			for k in range(5):
-				box3(props,Vector3(x-0.21+k*0.10,1.812,z),Vector3(0.048,0.018,0.52),"#314957")
-			for dx in [-0.30,0.30]:
-				box3(props,Vector3(x+dx,0.93,z+0.35),Vector3(0.055,1.52,0.045),"#84959a")
-			for i in range(8):
-				box3(props,Vector3(x,0.31+0.18*i,z+0.347),Vector3(0.56,0.125,0.045),"#142b38")
-				box3(props,Vector3(x-0.08,0.31+0.18*i,z+0.373),Vector3(0.31,0.032,0.022),tint)
-				box3(props,Vector3(x+0.21,0.31+0.18*i,z+0.373),Vector3(0.04,0.04,0.025),"#95f6bf")
-				for port in range(4):
-					box3(props,Vector3(x-0.20+port*0.08,0.27+0.18*i,z+0.373),Vector3(0.038,0.017,0.019),"#758d99")
-		else:
-			beveled_rack(props,Vector3(x,0.54,z),Vector3(0.78,0.84,0.78),0.035,"#d3d9d6")
-			box3(props,Vector3(x,0.99,z),Vector3(0.6,0.055,0.6),"#46606a")
-			if family==3:
-				cylinder3(props,Vector3(x,1.035,z),0.27,0.045,"#283e48")
-				cylinder3(props,Vector3(x,1.07,z),0.065,0.04,"#9cbdbe")
-				for blade in range(6):
-					var angle:float=blade*TAU/6.0
-					var fin:=box3(props,Vector3(x+cos(angle)*0.13,1.07,z+sin(angle)*0.13),Vector3(0.18,0.035,0.065),"#91a9ad")
-					fin.rotation.y=-angle
-			else:
-				for i in range(5):
-					box3(props,Vector3(x,0.99,z-0.22+i*0.11),Vector3(0.54,0.07,0.035),"#a2b5b8")
-			box3(props,Vector3(x,0.54,z+0.405),Vector3(0.29,0.29,0.04),tint)
-		if family in [0,1,2,5]:
-			box3(props,Vector3(x+0.34,0.95,z),Vector3(0.025,1.4,0.48),"#344a55")
-			for vent in range(12):
-				box3(props,Vector3(x+0.356,0.34+vent*0.10,z),Vector3(0.012,0.028,0.40),"#182f39")
-			box3(props,Vector3(x+0.36,0.24,z+0.15),Vector3(0.012,0.10,0.14),"#f9c46e")
-			box3(props,Vector3(x,0.19,z+0.48),Vector3(0.79,0.035,0.19),"#4b6c78")
-			for j in range(5):
-				box3(props,Vector3(x-0.30+j*0.15,0.211,z+0.48),Vector3(0.035,0.013,0.15),"#8ba5ad")
-		for level in range(int(item.level)-1):
-			box3(props,Vector3(x-0.24+level*0.14,1.85 if family in [0,1,2,5] else 1.06,z),Vector3(0.095,0.06,0.1),"#f5cc69")
+		var rack:Node3D=equipment_art.build(props,int(item.kind),int(item.level))
+		rack.position=Vector3(cell.x+0.5,0.10,cell.y+0.5)
 	rebuild_workers()
 
 func rebuild_workers()->void:
@@ -321,6 +278,8 @@ func button(text:String,cb:Callable,primary:bool=false)->Button:
 	b.add_theme_stylebox_override("normal",gradient_skin("gold" if primary else "teal"))
 	b.add_theme_stylebox_override("hover",gradient_skin("gold_hover" if primary else "mint"))
 	b.add_theme_stylebox_override("pressed",gradient_skin("pressed"))
+	b.add_theme_stylebox_override("disabled",gradient_skin("disabled"))
+	b.add_theme_color_override("font_disabled_color",Color("#91a5a1"))
 	b.add_theme_color_override("font_color",Color("#163d41") if primary else CREAM)
 	b.pressed.connect(func():play_cue("click"))
 	b.pressed.connect(cb)
@@ -455,7 +414,9 @@ func refresh()->void:
 		task_labels[i].add_theme_color_override("font_color",MINT if done[i] else CREAM)
 	utility_meters[0].value=100.0*model.demand()/maxf(1.0,model.capacity())
 	utility_meters[1].value=100.0*model.power()/maxf(1.0,model.supply())
+	utility_meters[1].modulate=Color("#ff9c87") if model.power()>model.supply() else Color.WHITE
 	utility_meters[2].value=100.0*model.heat()/maxf(1.0,model.cooling())
+	utility_meters[2].modulate=Color("#ff9c87") if model.heat()>model.cooling() else Color.WHITE
 	if metric_bubbles.size()==3:
 		metric_bubbles[0].text="RACKS  %d / %d" % [model.devices.size(),model.size*(model.size-floori(float(model.size)/3.0))]
 		metric_bubbles[1].text="POWER  %.1f / %.1f kW" % [model.power()/1000.0,model.supply()/1000.0]
@@ -684,15 +645,21 @@ func populate_showcase()->void:
 	for x in range(1,7):
 		for z in [0,1,3,4]:
 			model.place(0 if x%3==0 else (1 if x%3==1 else 2),Vector2i(x,z))
-	for x in range(1,5):
+	for x in range(8):
 		model.place(3 if x%2==0 else 4,Vector2i(x,6))
+	for x in range(4):
+		model.place(4,Vector2i(x,7))
 	for i in range(4):
 		model.hire()
+	for i in range(Business.CLIENTS.size()):
+		model.accept(i)
+	model.advance()
 	rebuild_site()
 
 func save_frame(name:String)->bool:
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
+	for frame in range(3):
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
 	return get_viewport().get_texture().get_image().save_png("res://build/"+name+".png")==OK
 
 func capture_reboot()->void:
@@ -862,7 +829,8 @@ func gradient_skin(key:String)->StyleBoxTexture:
 		"gold_hover":["#fffbd9","#ffdc78","#dfa33a","#fff0bd"],
 		"teal":["#327f7e","#17585d","#10383e","#7fd9c6"],
 		"mint":["#4a9d90","#21766e","#18524e","#a4ffda"],
-		"pressed":["#23585c","#19454c","#12343b","#72b0a8"]
+		"pressed":["#23585c","#19454c","#12343b","#72b0a8"],
+		"disabled":["#394d50","#304347","#26393e","#53696c"]
 	}
 	var colors:Array=palettes[key]
 	var svg:String='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="%s"/><stop offset=".45" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient></defs><rect x="2" y="3" width="96" height="59" rx="14" fill="#0b272d"/><rect x="2" y="1" width="96" height="57" rx="13" fill="url(#g)" stroke="%s" stroke-width="2"/><path d="M15 6H85" stroke="#ffffff" opacity=".3" stroke-width="2" stroke-linecap="round"/></svg>' % colors
@@ -906,12 +874,12 @@ func build_shop(v:VBoxContainer)->void:
 		var data:Dictionary=Business.ITEMS[kind]
 		var card:=panel(tiles)
 		(card.get_parent() as PanelContainer).custom_minimum_size.x=248
-		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#e4e9da"),GOLD if kind==shop_choice else Color("#90c6b5")))
-		card.add_child(equipment_picture(kind,92))
+		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#e6eee7"),GOLD if kind==shop_choice else Color("#8bb9ad")))
+		card.add_child(equipment_picture(kind,112))
 		var name_label:=label(str(data.name),19,Color("#1b4247"))
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		card.add_child(name_label)
-		card.add_child(label("$%d" % data.cost,21,Color("#1c6855")))
+		card.add_child(label("$%d  ·  $%d/day" % [data.cost,data.upkeep],19,Color("#1c6855")))
 		card.add_child(button("Select",func():
 			shop_choice=kind
 			open_menu("Equipment"),kind==shop_choice))
@@ -919,7 +887,7 @@ func build_shop(v:VBoxContainer)->void:
 	(details.get_parent() as PanelContainer).custom_minimum_size.x=400
 	var item:Dictionary=Business.ITEMS[shop_choice]
 	details.add_child(label(str(item.name),26,GOLD))
-	details.add_child(equipment_picture(shop_choice,135))
+	details.add_child(equipment_picture(shop_choice,170))
 	var desc:=label(str(item.desc),19)
 	desc.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(desc)
@@ -932,13 +900,7 @@ func build_shop(v:VBoxContainer)->void:
 	details.add_child(buy)
 
 func equipment_picture(kind:int,height:int)->TextureRect:
-	var art:=TextureRect.new()
-	var family:int=Business.FAMILY[kind]
-	art.texture=load("res://art/"+["compute","database","network","cooling","ups","firewall"][family]+".svg")
-	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size.y=height
-	return art
+	return equipment_art.preview(kind,height)
 
 func shop_indices()->Array[int]:
 	var groups:Array=[[0,1,2,6,7,8,9,11],[4,12,13],[3,14,15],[5,16,17,18],[10,19]]
