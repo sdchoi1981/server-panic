@@ -3520,6 +3520,8 @@ func refresh_customer_market() -> void:
 		checks.append(("✓ " if sim.reputation>=float(item.rep) else "○ ")+t("Required reputation"))
 		market_offer.text=t("Customer order")+" · "+t(str(item.name))+"\n"+t("Daily income $%d") % int(standard.fee)+"\n"+t("Contract length %d days") % int(item.term)+"\n"+"\n".join(checks)
 		market_offer.tooltip_text=t("%d RPS · %.0f%% SLA · %d days") % [int(item.load),float(item.sla),int(item.term)]+"\n"+t("Required reputation %d · Security %d · GPU %d") % [int(item.rep),int(item.security),int(item.gpu)]
+		if int(standard.rival.index)>=0:
+			market_offer.text+="\n"+t("Competing bid: %s · $%d/day") % [Enterprise.RIVALS[int(standard.rival.index)],int(standard.rival.fee)]
 	else:
 		market_offer.tooltip_text=""
 	for tier in range(3):
