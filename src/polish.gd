@@ -13,7 +13,7 @@ var last_result: String = ""
 var growth_claimed: Array[String] = []
 const GROWTH = [{"id":"campus","title":"Regional campus","goal":"10×10, 4 staff, office and SOC","reward":6000},{"id":"global","title":"Global network","goal":"3 level-3 regions with compute modules","reward":16000},{"id":"ai","title":"AI infrastructure","goal":"2 online GPUs, 2 liquid units, paid inference at 95% SLA","reward":10000},{"id":"empire","title":"Cloud empire","goal":"12×12, 6 staff, break room and 100 profitable cloud days","reward":25000}]
 func eligible(model) -> bool:
-	return model.scenario_id in ["","endless"] and model.scenario_state!="failed"
+	return not model.startup.active() and model.scenario_id in ["","endless"] and model.scenario_state!="failed"
 func current() -> Dictionary:
 	return OFFERS[index] if index>=0 and index<OFFERS.size() else {}
 func accept(model) -> bool:
