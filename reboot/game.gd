@@ -347,6 +347,7 @@ func open_menu(key:String)->void:
 	close_menu()
 	selected=-1
 	cursor.hide()
+	ui.move_child(overlay,ui.get_child_count()-1)
 	var v:=panel(overlay)
 	modal=v.get_parent()
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -425,6 +426,7 @@ func show_title()->void:
 	title_screen=Control.new()
 	ui.add_child(title_screen)
 	title_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title_screen.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var v:=panel(title_screen)
 	var p:PanelContainer=v.get_parent()
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
