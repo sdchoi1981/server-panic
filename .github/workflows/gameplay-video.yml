@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/video
-          timeout 600 xvfb-run -a -s "-screen 0 1440x900x24" godot --path . --resolution 1280x800 --write-movie "$PWD/build/video/gameplay.avi" --fixed-fps 24 -- --capture-video 2>&1 | tee /tmp/gameplay-video.log
+          timeout 600 xvfb-run -a -s "-screen 0 1440x900x24" godot --audio-driver Dummy --path . --resolution 1280x800 --write-movie "$PWD/build/video/gameplay.avi" --fixed-fps 24 -- --capture-video 2>&1 | tee /tmp/gameplay-video.log
           if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/gameplay-video.log; then exit 1; fi
           grep -F 'VIDEO complete: 11 real gameplay chapters' /tmp/gameplay-video.log
           test -s build/video/gameplay.avi
