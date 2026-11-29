@@ -7,6 +7,8 @@ const StrategicGrowth = preload("res://src/strategic_growth.gd")
 var strategy = StrategicGrowth.new()
 const InfrastructureDesign = preload("res://src/infrastructure_design.gd")
 var design = InfrastructureDesign.new()
+const StartupJourney = preload("res://src/startup_journey.gd")
+var startup = StartupJourney.new()
 const MarketEconomy = preload("res://src/market_economy.gd")
 var market_economy = MarketEconomy.new()
 const CustomerMarket = preload("res://src/customer_market.gd")
@@ -505,7 +507,7 @@ func demand() -> float:
 	return total + business_depth.extra_demand() + customer_market.extra_demand()+strategy.story_load()
 
 func upkeep() -> int:
-	var total := 110 + roundi(power_draw()/1000.0*6.0*market_economy.tariff(day)) + payroll()+strategy.facility_overhead(self)
+	var total := 110 + startup.rent_daily() + roundi(power_draw()/1000.0*6.0*market_economy.tariff(day)) + payroll()+strategy.facility_overhead(self)
 	for key in EQUIPMENT:
 		total += int(equipment[key]) * int(EQUIPMENT[key].upkeep)
 	return total
@@ -514,7 +516,7 @@ func income() -> int:
 	var total := 0
 	for index in contracts:
 		total += int(CONTRACTS[index].income)
-	return total
+	return total+startup.fee_adjustment(self)
 
 func cell_id(cell: Vector2i) -> String:
 	return "%d,%d" % [cell.x, cell.y]
@@ -544,7 +546,7 @@ func rebuild_layout() -> void:
 				layout[cell_id(cell)] = key
 
 func can_buy(key: String) -> bool:
-	return EQUIPMENT.has(key) and cash >= int(EQUIPMENT[key].cost) and int(equipment[key]) < int(EQUIPMENT[key].max)
+	return startup.allowed_equipment(key) and EQUIPMENT.has(key) and cash >= int(EQUIPMENT[key].cost) and int(equipment[key]) < int(EQUIPMENT[key].max)
 
 func buy(key: String) -> bool:
 	return buy_at(key, first_free())
@@ -612,6 +614,8 @@ func expand() -> bool:
 	return true
 
 func sign_contract(index: int) -> bool:
+	if startup.active():
+		return false
 	if index < 0 or index >= CONTRACTS.size() or contracts.has(index) or not strategy.legacy_contract_allowed(index):
 		return false
 	if reputation < float(CONTRACTS[index].rep):
@@ -621,6 +625,8 @@ func sign_contract(index: int) -> bool:
 	return true
 
 func cancel_contract(index: int) -> bool:
+	if startup.active():
+		return false
 	if not contracts.has(index) or index == 0:
 		return false
 	contracts.erase(index)
@@ -858,7 +864,7 @@ func update_victory() -> void:
 		log_event("Milestone: regional cloud champion!")
 
 func tick() -> void:
-	if scenario_state=="failed" or cash<0:
+	if scenario_state=="failed" or cash<0 or not startup.can_advance(self):
 		return
 	day += 1
 	strategy.before_day(self)
@@ -873,7 +879,7 @@ func tick() -> void:
 			incident_days = int(scenario.event_length)
 			log_event("Incident: %s detected!" % incident)
 	var scripted: bool = not scenario.is_empty() and scenario_id!="endless" and scenario_state=="active"
-	if not scripted and incident_days == 0 and day > (8 if difficulty=="Relaxed" else (3 if difficulty=="Expert" else 4)) and rng.randf() < incident_probability():
+	if not startup.active() and not scripted and incident_days == 0 and day > (8 if difficulty=="Relaxed" else (3 if difficulty=="Expert" else 4)) and rng.randf() < incident_probability():
 		var events := ["DDoS", "Data breach", "Ransomware", "Hardware failure", "Traffic surge", "Power outage"]
 		incident = events[rng.randi_range(0, events.size() - 1)]
 		incident_days = rng.randi_range(3, 5) if incident in CYBER_EVENTS else rng.randi_range(1, 3)
@@ -910,7 +916,7 @@ func tick() -> void:
 				if customer_market.standby_active(self,"Hardware failure"):
 					penalty*=0.25
 			"Traffic surge":
-				traffic *= 1.35 if customer_market.standby_active(self,"Traffic surge") else 2.2
+				traffic *= startup.launch_multiplier() if startup.active() else (1.35 if customer_market.standby_active(self,"Traffic surge") else 2.2)
 	uptime = clampf(minf(100.0, capacity() / maxf(1.0, traffic) * 100.0) - penalty, 0.0, 100.0)
 	if power_factor() < 0.99:
 		log_event("Power shortage: capacity reduced.")
@@ -955,11 +961,12 @@ func tick() -> void:
 	business_depth.settle(self)
 	decisions.tick(self)
 	strategy.finish_day(self)
+	startup.after_day(self)
 	if cash < 0:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"market_economy":market_economy.snapshot(),"strategy":strategy.snapshot(),"design":design.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
+	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"market_economy":market_economy.snapshot(),"strategy":strategy.snapshot(),"design":design.snapshot(),"startup":startup.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
 
 func restore(data: Dictionary) -> bool:
 	if not int(data.get("version",0)) in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
@@ -973,11 +980,18 @@ func restore(data: Dictionary) -> bool:
 		if index < 0 or index >= CONTRACTS.size() or new_contracts.has(index):
 			return false
 		new_contracts.append(index)
-	if not new_contracts.has(0):
+	var founder=StartupJourney.new()
+	founder.restore(data.get("startup",{}))
+	if founder.enabled and not str(data.get("scenario_id","")).is_empty():
+		return false
+	if not new_contracts.has(0) and not (founder.enabled and founder.stage<=1 and new_contracts.is_empty()):
+		return false
+	if founder.enabled and ((founder.stage<=1 and not new_contracts.is_empty()) or (founder.stage==6 and not new_contracts.has(1)) or (founder.stage>=1 and founder.lease<0)):
 		return false
 	for key in EQUIPMENT:
 		equipment[key] = clampi(int(data.equipment.get(key,0)), 0, int(EQUIPMENT[key].max))
 	contracts = new_contracts
+	startup=founder
 	cash = int(data.get("cash", 12000))
 	day = maxi(1, int(data.get("day", 1)))
 	reputation = clampf(float(data.get("reputation", 55.0)), 0.0, 100.0)

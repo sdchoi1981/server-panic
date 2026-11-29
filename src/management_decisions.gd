@@ -16,7 +16,7 @@ var last: String = ""
 var last_day: int = 0
 
 func available(model) -> bool:
-	return model.scenario_id in ["","endless"] and model.scenario_state!="failed" and model.cash>=0
+	return not model.startup.active() and model.scenario_id in ["","endless"] and model.scenario_state!="failed" and model.cash>=0
 
 func current(model) -> Dictionary:
 	return DEALS[index] if available(model) and (active or model.day>=due_day) else {}
