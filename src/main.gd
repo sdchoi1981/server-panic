@@ -40,6 +40,9 @@ var founder_portrait: TextureRect
 var founder_details_toggle: Button
 var founder_details_open: bool=false
 var founder_details: VBoxContainer
+var furniture_buttons: Dictionary={}
+var business_rank_label: Label
+var business_rank_meter: ProgressBar
 var celebration: Label
 var celebration_tween: Tween
 var celebration_model: int=0
@@ -1339,7 +1342,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC51  /  Living Tycoon", 12, MUTED)
+	var version := label("v1.0 RC52  /  Visual Growth", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -1773,6 +1776,19 @@ func setup_rooms(parent: VBoxContainer) -> void:
 	rooms_panel = VBoxContainer.new()
 	parent.add_child(rooms_panel)
 	rooms_panel.add_child(label("Room planning",20,BLUE))
+	var decor:=panel_box(rooms_panel)
+	decor.add_child(label("Furnish your workplace",18,GREEN))
+	var decor_hint:=label("Replace existing furniture in a compatible room.",13,MUTED)
+	decor_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	decor.add_child(decor_hint)
+	for index in range(Simulation.FURNITURE.size()):
+		var choice: int=index
+		var item: Dictionary=Simulation.FURNITURE[index]
+		var button:=action("",func(): map_view.select_furniture(choice); refresh())
+		button.text=t(str(item.name))+" · $%d" % int(item.price)
+		button.custom_minimum_size.y=34
+		decor.add_child(button)
+		furniture_buttons[index]=button
 	var note := label("Build a room by selecting two opposite corners. Minimum 2x2.",13,MUTED)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rooms_panel.add_child(note)
@@ -1797,6 +1813,12 @@ func setup_rooms(parent: VBoxContainer) -> void:
 func refresh_rooms() -> void:
 	if not is_instance_valid(room_status):
 		return
+	for index in furniture_buttons:
+		var item: Dictionary=Simulation.FURNITURE[index]
+		var button: Button=furniture_buttons[index]
+		button.text=t(str(item.name))+" · $%d" % int(item.price)
+		button.disabled=sim.cash<int(item.price)
+		button.modulate=Color("#b8eed0") if map_view.furnishing_choice==index else Color.WHITE
 	for zone in room_build_buttons:
 		var button: Button = room_build_buttons[zone]
 		button.text = t("Build") + " " + t(zone) + "  $610+"
@@ -4153,6 +4175,15 @@ func setup_founder(parent: VBoxContainer) -> void:
 	founder_meter.custom_minimum_size.y=9
 	style_meter(founder_meter)
 	card.add_child(founder_meter)
+	business_rank_label=label("",15,GREEN)
+	business_rank_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(business_rank_label)
+	business_rank_meter=ProgressBar.new()
+	business_rank_meter.max_value=3
+	business_rank_meter.show_percentage=false
+	business_rank_meter.custom_minimum_size.y=7
+	style_meter(business_rank_meter)
+	card.add_child(business_rank_meter)
 	founder_body=label("",14,INK)
 	founder_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(founder_body)
@@ -4277,6 +4308,18 @@ func refresh_founder() -> void:
 	founder_heading.text="%d/7 · %s" % [mini(f.stage+1,7),t(f.TITLES[f.stage])]
 	founder_offer.text=""
 	founder_checklist.text=""
+	business_rank_label.visible=f.stage==7
+	business_rank_meter.visible=f.stage==7
+	if f.stage==7:
+		var goals: Array=[sim.grid_size>=7,sim.customer_market.won>=2,sim.staff.size()>=3]
+		var total: int=0
+		var checklist: PackedStringArray=[]
+		for index in range(goals.size()):
+			if goals[index]:
+				total+=1
+			checklist.append(("✓ " if goals[index] else "○ ")+t(["Expand to 7×7","Win 2 market contracts","Hire 3 employees"][index]))
+		business_rank_label.text=t("Next chapter: growing company")+"\n"+"\n".join(checklist)
+		business_rank_meter.value=total
 	founder_offer_card.visible=f.stage in [1,2,3,5,6,7]
 	founder_offer.visible=founder_offer_card.visible
 	founder_portrait.visible=f.stage in [1,3,5]
