@@ -48,7 +48,7 @@ func current(model) -> Dictionary:
 	return OFFERS[i] if i>=0 else {}
 
 func requirements(model, item: Dictionary) -> bool:
-	return int(model.online_counts().gpu)>=int(item.gpu) and model.equipped_regions()>=int(item.regions)
+	return int(model.online_strengths().gpu)>=int(item.gpu) and model.equipped_regions()>=int(item.regions)
 
 func can_accept(model) -> bool:
 	var item: Dictionary = current(model)

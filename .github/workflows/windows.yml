@@ -63,6 +63,8 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/strategic_growth_test.gd
       - name: Default new game and continue tests
         run: XDG_DATA_HOME="$(mktemp -d)" XDG_CONFIG_HOME="$(mktemp -d)" timeout 60 godot --headless --path . --script res://tests/default_entry_test.gd
+      - name: Equipment evolution tests
+        run: timeout 60 godot --headless --path . --script res://tests/equipment_levels_test.gd
       - name: Founder journey tests
         run: timeout 60 godot --headless --path . --script res://tests/startup_journey_test.gd
       - name: Infrastructure design tests
