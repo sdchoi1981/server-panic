@@ -71,6 +71,15 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/customer_stories_test.gd
       - name: Company growth tests
         run: timeout 60 godot --headless --path . --script res://tests/company_growth_test.gd
+      - name: RC56 founder balance and save checkpoint audit
+        run: timeout 180 godot --headless --path . --script res://tests/founder_balance_qa.gd
+      - name: Upload founder QA report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RC56-Founder-QA
+          path: build/qa/
+          if-no-files-found: warn
       - name: Founder journey tests
         run: timeout 60 godot --headless --path . --script res://tests/startup_journey_test.gd
       - name: Infrastructure design tests
@@ -255,7 +264,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for resolution in 1440x900 1920x1080; do
+          for resolution in 1280x800 1440x900 1920x1080; do
             timeout 90 xvfb-run -a -s "-screen 0 2048x1200x24" godot --audio-driver Dummy --path . --resolution "$resolution" -- --capture-benchmark 2>&1 | tee /tmp/benchmark-$resolution.log
             if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' /tmp/benchmark-$resolution.log; then exit 1; fi
             python3 - <<'PY'
