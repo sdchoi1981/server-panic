@@ -36,7 +36,7 @@ func run() -> void:
 		return
 	game.founder_details_toggle.pressed.emit()
 	game.set_shop_hover("server")
-	if not check(game.equipment_detail_bar.text.contains("$") and game.equipment_detail_bar.text.contains("Server"),"equipment benefits and real purchase price"):
+	if not check(game.equipment_detail_bar.text.contains("$%d" % int(game.sim.EQUIPMENT["server"].cost)) and game.equipment_detail_bar.text.contains(game.t(str(game.sim.EQUIPMENT["server"].name))),"equipment benefits and real purchase price"):
 		return
 	game.clear_shop_hover("server")
 	game.pulse_action.pressed.emit()
