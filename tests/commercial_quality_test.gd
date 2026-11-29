@@ -11,7 +11,7 @@ func _initialize() -> void:
 	var cells: Dictionary={}
 	for key in Simulation.EQUIPMENT:
 		var tex: AtlasTexture=Map.equipment_art(key)
-		if not check(tex.atlas==Map.RC29_ATLAS and tex.region.size==Vector2(200,200) and not cells.has(tex.region.position),"new unique atlas cell "+key):
+		if not check(tex.atlas==Map.INDUSTRIAL_ATLAS and tex.region.size==Vector2(256,256) and not cells.has(tex.region.position),"new unique atlas cell "+key):
 			return
 		cells[tex.region.position]=true
 	var model=Simulation.new()
@@ -57,5 +57,5 @@ func _initialize() -> void:
 	old.erase("decisions")
 	if not check(scenario.restore(old) and not scenario.decisions.active,"legacy save"):
 		return
-	print("RC29 atlas coverage and decision regression passed.")
+	print("RC43 industrial atlas coverage and decision regression passed.")
 	quit(0)
