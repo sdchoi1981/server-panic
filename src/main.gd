@@ -3578,6 +3578,7 @@ func video_stage(chapter: String, panel: String, seconds: float=2.0, outside: bo
 	map_view.cancel_selection()
 	refresh()
 	video_caption.text=chapter
+	print("VIDEO chapter: "+chapter+" day="+str(sim.day))
 	await get_tree().process_frame
 	if panel=="Clients" and sim.strategy.customer_driven and is_instance_valid(market_retention) and market_retention.is_visible_in_tree() and not sim.customer_market.leases.is_empty():
 		focus_sidebar.ensure_control_visible(market_retention)
@@ -3672,13 +3673,17 @@ func capture_video() -> void:
 	if not await video_stage("05 / BLACKOUT CAMPAIGN — backup power ready","Goals",3.0):
 		get_tree().quit(1)
 		return
-	while sim.day<3:
+	for step in range(2):
+		if sim.day>=3:
+			break
 		advance()
 		await get_tree().create_timer(0.5).timeout
 	if sim.incident!="Power outage" or not await video_stage("06 / GRID FAILURE — live backup equipment","Overview",4.0):
 		get_tree().quit(1)
 		return
-	while sim.scenario_state=="active" and sim.day<15:
+	for step in range(15):
+		if sim.scenario_state!="active" or sim.day>=15:
+			break
 		advance()
 		await get_tree().create_timer(0.45).timeout
 	if not await video_stage("07 / BLACKOUT DEBRIEF — actual campaign result","Goals",3.0):
@@ -3690,13 +3695,17 @@ func capture_video() -> void:
 	if not await video_stage("08 / SECURITY — staff and operations room","SOC",3.0):
 		get_tree().quit(1)
 		return
-	while sim.day<3:
+	for step in range(2):
+		if sim.day>=3:
+			break
 		advance()
 		await get_tree().create_timer(0.5).timeout
 	if sim.incident!="Ransomware" or not await video_stage("09 / RANSOMWARE — inspect active incident","SOC",4.0):
 		get_tree().quit(1)
 		return
-	while sim.scenario_state=="active" and sim.day<22:
+	for step in range(22):
+		if sim.scenario_state!="active" or sim.day>=22:
+			break
 		if not PlaythroughRoutes.respond_day(sim,"c4"):
 			get_tree().quit(1)
 			return
