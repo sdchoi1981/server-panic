@@ -139,3 +139,6 @@ Fixes RC51's mismatched founder-details identifier. Existing room furniture slot
 
 ## RC53 Customer Stories
 Graduated founder companies receive optional, lease-specific customer requests for game launches, retail festivals, banking trials and AI premieres. Paid support reduces extra demand and reward; full hosting retains the full load and potential payout. Two days of real service performance determine success; revenue enters daily settlement. Decline, expiry and failure do not invent rewards. Save/load persists choices. Original campaign and sandbox balance remain unchanged. No new random incident generator or art overhaul; human playtest still required.
+
+## RC54 Business Empire
+Five permanent founder company ranks (startup, regional, enterprise, cloud, global). Each promotion is an explicit once-only grant gated by real facility size, market wins, staff, reputation, completed leases, event successes and connected GPU strength. The existing facility-based equipment unlocks remain unchanged. Shows a live checklist and actual rival bid totals. Legacy saves begin with unclaimed ranks. Single-site progression only; no multi-site relocation or additional asset overhaul. No release packaging. Human playtest pending.
