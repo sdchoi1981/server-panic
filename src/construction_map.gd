@@ -667,7 +667,7 @@ func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: 
 	if not key in RC29_KEYS:
 		draw_soft_shadow(p,tile.x*0.70,tile.y*0.48)
 	var sprite := equipment_art(key)
-	var tint: Color=Color.WHITE if tier<=1 else Color.WHITE.lerp(Color(EQUIPMENT_LEVELS.COLORS[tier-1]),0.22)
+	var tint: Color=tier_tint(tier)
 	if orientation==1:
 		draw_set_transform(p,0.0,Vector2(-1,1))
 		draw_texture_rect(sprite,Rect2(target.position-p,target.size),false,tint)
@@ -1890,3 +1890,12 @@ func select_furniture(choice: int) -> void:
 	furnishing_choice=choice
 	message="Choose a compatible furnished slot and check your funds."
 	changed.emit()
+
+static func furniture_art(choice: int) -> AtlasTexture:
+	var art:=AtlasTexture.new()
+	art.atlas=Rc13Art.WORLD
+	art.region=Rc13Art.world_region(Rc13Art.furniture_index(choice,0))
+	return art
+
+static func tier_tint(tier: int) -> Color:
+	return Color.WHITE if tier<=1 else Color.WHITE.lerp(Color(EQUIPMENT_LEVELS.COLORS[clampi(tier,1,5)-1]),0.32)
