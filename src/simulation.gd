@@ -1,5 +1,8 @@
 extends RefCounted
 
+const EquipmentLevels = preload("res://src/equipment_levels.gd")
+var equipment_levels: Dictionary = {}
+
 const ScenarioCatalog = preload("res://src/scenario_catalog.gd")
 const Enterprise = preload("res://src/enterprise.gd")
 var enterprise = Enterprise.new()
@@ -464,23 +467,71 @@ func online_counts() -> Dictionary:
 	_ensure_network()
 	return _network_counts.duplicate()
 
+func equipment_level(id: String) -> int:
+	return clampi(int(equipment_levels.get(id,1)),1,EquipmentLevels.MAX_LEVEL)
+
+func device_stats(id: String, level: int = 0) -> Dictionary:
+	if not layout.has(id):
+		return {}
+	var key: String=str(layout[id])
+	return EquipmentLevels.stats(EQUIPMENT[key],int(WATTS[key]),equipment_level(id) if level==0 else level)
+
+func equipment_unlock_level() -> int:
+	return EquipmentLevels.unlocked(grid_size,startup.active(),startup.stage)
+
+func upgrade_cost(id: String) -> int:
+	if not layout.has(id) or equipment_level(id)>=EquipmentLevels.MAX_LEVEL:
+		return 0
+	return int(device_stats(id,equipment_level(id)+1).cost)-int(device_stats(id).cost)
+
+func can_upgrade(id: String) -> bool:
+	return layout.has(id) and equipment_level(id)<equipment_unlock_level() and not id in infected and not id in isolated and cash>=upgrade_cost(id)
+
+func upgrade_at(cell: Vector2i) -> bool:
+	var id: String=cell_id(cell)
+	if not can_upgrade(id):
+		return false
+	cash-=upgrade_cost(id)
+	equipment_levels[id]=equipment_level(id)+1
+	return true
+
+func effective_equipment(key: String) -> int:
+	var total: int=int(equipment.get(key,0))
+	for id in equipment_levels:
+		if layout.get(id)==key:
+			total+=equipment_level(str(id))-1
+	return total
+
+func online_strengths() -> Dictionary:
+	var result: Dictionary=online_counts()
+	for id in equipment_levels:
+		if _network_active.has(id) and layout.has(id):
+			result[layout[id]]+=equipment_level(str(id))-1
+	return result
+
 func network_capacity() -> float:
-	var online := online_counts()
+	var online := online_strengths()
 	var compute: float = online.server * 850.0 * (1.0 + int(tech.compute)*0.20)
 	var database: float = online.database * 900.0 * (1.0 + online.cache * 0.22)
 	var network: float = online.network * 1200.0
-	return minf(compute, minf(database, network))*strategy.compute_multiplier()*(float(design.metrics(self).network) if design.enabled else 1.0)
+	var counts: Dictionary=online_counts()
+	# Upgraded transit/storage gear improves service efficiency, without altering legacy L1 behavior.
+	var improvements: int=int(online.router+online.switch+online.balancer+online.storage-counts.router-counts.switch-counts.balancer-counts.storage)
+	return minf(compute, minf(database, network))*(1.0+minf(0.60,float(improvements)*0.04))*strategy.compute_multiplier()*(float(design.metrics(self).network) if design.enabled else 1.0)
 
 func power_draw() -> float:
 	var total := 0.0
 	for key in EQUIPMENT:
 		total += float(equipment[key]) * float(WATTS[key])
+	for id in equipment_levels:
+		if layout.has(id):
+			total+=float(device_stats(str(id)).watts)-float(WATTS[layout[id]])
 	return total * (1.0-int(tech.efficiency)*0.08)*strategy.power_multiplier(self)*(float(design.metrics(self).power) if design.enabled else 1.0)
 
 func power_supply() -> float:
 	var grid: float = 0.0 if incident == "Power outage" and incident_days > 0 else BASE_POWER
-	var backup: float = float(equipment.ups) * 2500.0 if grid == 0.0 else 0.0
-	return grid + float(equipment.generator) * 6000.0 + backup + (6000.0 if grid==0.0 and customer_market.standby_active(self,"Power outage") else 0.0)
+	var backup: float = float(effective_equipment("ups")) * 2500.0 if grid == 0.0 else 0.0
+	return grid + float(effective_equipment("generator")) * 6000.0 + backup + (6000.0 if grid==0.0 and customer_market.standby_active(self,"Power outage") else 0.0)
 
 func power_factor() -> float:
 	return minf(1.0,power_supply()/maxf(1.0,power_draw()))
@@ -489,7 +540,7 @@ func heat_output() -> float:
 	return maxf(0.0,power_draw()-float(equipment.cooler)*700.0*(1.0-int(tech.efficiency)*0.08))*0.95*strategy.heat_multiplier(self)*(float(design.metrics(self).heat) if design.enabled else 1.0)
 
 func cooling_supply() -> float:
-	return (BASE_COOLING + (float(equipment.cooler)*4500.0+float(equipment.liquid)*9000.0)*power_factor())*(1.0+int(tech.cooling)*0.15)*strategy.cooling_multiplier()
+	return (BASE_COOLING + (float(effective_equipment("cooler"))*4500.0+float(effective_equipment("liquid"))*9000.0)*power_factor())*(1.0+int(tech.cooling)*0.15)*strategy.cooling_multiplier()
 
 func temperature() -> float:
 	return 24.0 + maxf(0.0,heat_output()-cooling_supply())/350.0
@@ -510,6 +561,9 @@ func upkeep() -> int:
 	var total := 110 + startup.rent_daily() + roundi(power_draw()/1000.0*6.0*market_economy.tariff(day)) + payroll()+strategy.facility_overhead(self)
 	for key in EQUIPMENT:
 		total += int(equipment[key]) * int(EQUIPMENT[key].upkeep)
+	for id in equipment_levels:
+		if layout.has(id):
+			total+=int(device_stats(str(id)).upkeep)-int(EQUIPMENT[layout[id]].upkeep)
 	return total
 
 func income() -> int:
@@ -536,6 +590,7 @@ func rebuild_layout() -> void:
 	design.faces.clear()
 	design.assignments.clear()
 	layout.clear()
+	equipment_levels.clear()
 	for key in EQUIPMENT:
 		for i in range(int(equipment[key])):
 			var cell := first_free()
@@ -564,7 +619,7 @@ func sale_value(cell: Vector2i) -> int:
 	var id := cell_id(cell)
 	if not layout.has(id):
 		return 0
-	return floori(float(EQUIPMENT[layout[id]].cost)*0.60)
+	return floori(float(device_stats(id).cost)*0.60)
 
 func sell_at(cell: Vector2i) -> bool:
 	var id := cell_id(cell)
@@ -575,6 +630,7 @@ func sell_at(cell: Vector2i) -> bool:
 	cash += value
 	equipment[key] -= 1
 	layout.erase(id)
+	equipment_levels.erase(id)
 	design.remove(id)
 	rotations.erase(id)
 	isolated.erase(id)
@@ -590,6 +646,9 @@ func move_at(source: Vector2i, target: Vector2i) -> bool:
 	if not valid_cell(source) or not valid_cell(target) or not layout.has(from_id) or layout.has(to_id) or not equipment_allowed(target):
 		return false
 	layout[to_id] = layout[from_id]
+	if equipment_levels.has(from_id):
+		equipment_levels[to_id]=equipment_levels[from_id]
+		equipment_levels.erase(from_id)
 	design.move(from_id,to_id)
 	layout.erase(from_id)
 	if rotations.has(from_id):
@@ -643,8 +702,8 @@ func cyber_active() -> bool:
 	return incident in CYBER_EVENTS and incident_days > 0
 
 func detection_score() -> int:
-	var online := online_counts()
-	return mini(100, 20 + int(online.ids)*25 + int(online.siem)*30 + int(equipment.security)*10 + research_level*10 + (staff_skill("Security")+strategy.security_bonus())*5 + zone_bonus("Security")*5)
+	var online := online_strengths()
+	return mini(100, 20 + int(online.ids)*25 + int(online.siem)*30 + effective_equipment("security")*10 + research_level*10 + (staff_skill("Security")+strategy.security_bonus())*5 + zone_bonus("Security")*5)
 
 func start_cyber(kind: String, days: int = 4) -> void:
 	if not kind in CYBER_EVENTS:
@@ -715,7 +774,7 @@ func respond(kind: String) -> bool:
 					isolated.append(id)
 			log_event("SOC: containment enabled.")
 		"restore":
-			var online := online_counts()
+			var online := online_strengths()
 			var limit: int = 1 + int(online.backup) + research_level
 			for i in range(mini(limit, infected.size())):
 				var id: String = infected.pop_front()
@@ -891,12 +950,12 @@ func tick() -> void:
 	automated_response()
 	auto_cost -= cash
 	traffic = demand() * rng.randf_range(0.85, 1.15)
-	var online := online_counts()
+	var online := online_strengths()
 	if cyber_active():
 		var advance_stage: bool = response_guard == 0 and (detection_score() < 60 or day % 2 == 0)
 		cyber_stage = clampi(cyber_stage+1 if advance_stage else cyber_stage,1,5)
 		spread_infection(online)
-		online = online_counts()
+		online = online_strengths()
 	var severity: float = 1.0 + maxf(0.0,cyber_stage-1)*0.20
 	var response_factor: float = 0.35 if response_guard > 0 else 1.0
 	var penalty := 0.0
@@ -906,13 +965,13 @@ func tick() -> void:
 			"DDoS":
 				traffic += demand() * 3.5 * severity * response_factor * maxf(0.05, pow(0.40, online.ddos) * pow(0.8, online.ips+research_level))
 			"Data breach":
-				penalty = 25.0 * severity * response_factor * pow(0.55, online.firewall + equipment.security + online.ips + research_level)
-				loss = roundi(1800.0 * severity * response_factor * pow(0.45, online.firewall + equipment.security + online.ips + research_level))
+				penalty = 25.0 * severity * response_factor * pow(0.55, online.firewall + effective_equipment("security") + online.ips + research_level)
+				loss = roundi(1800.0 * severity * response_factor * pow(0.45, online.firewall + effective_equipment("security") + online.ips + research_level))
 			"Ransomware":
-				penalty = 70.0 * severity * response_factor * pow(0.50, online.backup + equipment.security + research_level)
-				loss = roundi(2600.0 * severity * response_factor * pow(0.40, online.backup + equipment.security + research_level))
+				penalty = 70.0 * severity * response_factor * pow(0.50, online.backup + effective_equipment("security") + research_level)
+				loss = roundi(2600.0 * severity * response_factor * pow(0.40, online.backup + effective_equipment("security") + research_level))
 			"Hardware failure":
-				penalty = 22.0 / maxf(1.0, equipment.server + staff_skill("Operations"))
+				penalty = 22.0 / maxf(1.0, effective_equipment("server") + staff_skill("Operations"))
 				if customer_market.standby_active(self,"Hardware failure"):
 					penalty*=0.25
 			"Traffic surge":
@@ -966,7 +1025,7 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"market_economy":market_economy.snapshot(),"strategy":strategy.snapshot(),"design":design.snapshot(),"startup":startup.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
+	return {"version": 12, "equipment_levels":equipment_levels.duplicate(), "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"market_economy":market_economy.snapshot(),"strategy":strategy.snapshot(),"design":design.snapshot(),"startup":startup.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
 
 func restore(data: Dictionary) -> bool:
 	if not int(data.get("version",0)) in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
@@ -1025,6 +1084,14 @@ func restore(data: Dictionary) -> bool:
 		layout = saved_layout.duplicate()
 	else:
 		rebuild_layout()
+	equipment_levels.clear()
+	var saved_levels = data.get("equipment_levels",{})
+	if valid_layout and saved_levels is Dictionary:
+		for id in saved_levels:
+			if layout.has(id) and (saved_levels[id] is int or saved_levels[id] is float):
+				var level: int=clampi(int(saved_levels[id]),1,EquipmentLevels.MAX_LEVEL)
+				if level>1:
+					equipment_levels[id]=level
 	links.clear()
 	if int(data.get("version",1)) < 3:
 		migrate_links()
