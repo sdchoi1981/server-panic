@@ -38,7 +38,7 @@ var milestones: Array[String]=[]
 var _layout_hash: int=-1
 var _layout_result: Dictionary={}
 func allowed(model) -> bool:
-	return model.scenario_id in ["","endless"] and model.scenario_state!="failed"
+	return not model.startup.active() and model.scenario_id in ["","endless"] and model.scenario_state!="failed"
 func activate(model) -> bool:
 	if enabled or not allowed(model):
 		return false
