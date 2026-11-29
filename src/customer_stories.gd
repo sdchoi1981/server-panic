@@ -20,6 +20,7 @@ var failures: int=0
 var declined: int=0
 var last_result: String=""
 var last_reward: int=0
+var last_tick_day: int=0
 
 func allowed(model) -> bool:
 	return model.startup.enabled and not model.startup.active() and model.scenario_id.is_empty() and model.customer_market.enabled and model.scenario_state=="active"
@@ -81,8 +82,9 @@ func tick(model) -> int:
 	if not allowed(model):
 		return 0
 	if active():
-		if model.day<=started_day:
+		if model.day<=started_day or model.day<=last_tick_day:
 			return 0
+		last_tick_day=model.day
 		var q: Dictionary=quote(choice)
 		if not lease_exists(model) or model.uptime<float(q.sla) or not model.customer_market.requirements(model,model.customer_market.SECTORS[sector],false):
 			failures+=1
@@ -118,7 +120,7 @@ func tick(model) -> int:
 	return 0
 
 func snapshot() -> Dictionary:
-	return {"lease_id":lease_id,"sector":sector,"offered_day":offered_day,"choice":choice,"started_day":started_day,"remaining":remaining,"last_seen":last_seen,"next_day":next_day,"successes":successes,"failures":failures,"declined":declined,"last_result":last_result,"last_reward":last_reward}
+	return {"lease_id":lease_id,"sector":sector,"offered_day":offered_day,"choice":choice,"started_day":started_day,"remaining":remaining,"last_seen":last_seen,"next_day":next_day,"successes":successes,"failures":failures,"declined":declined,"last_result":last_result,"last_reward":last_reward,"last_tick_day":last_tick_day}
 
 func restore(data) -> void:
 	if not data is Dictionary:
@@ -136,6 +138,7 @@ func restore(data) -> void:
 	declined=maxi(0,int(data.get("declined",0)))
 	last_result=str(data.get("last_result","")).substr(0,100)
 	last_reward=clampi(int(data.get("last_reward",0)),0,3600)
+	last_tick_day=maxi(0,int(data.get("last_tick_day",started_day)))
 	if lease_id<0 or (choice>=0 and remaining==0):
 		lease_id=-1
 		choice=-1
