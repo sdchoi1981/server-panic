@@ -35,6 +35,9 @@ var shop_choice:int=0
 var continue_button:Button
 var notice:Label
 var notice_until:float=0
+var sound:AudioStreamPlayer
+var audio_cues:Dictionary={}
+var audio_enabled:bool=true
 const SAVE_PATH="user://reboot_company.json"
 const TEAL=Color("#123e43")
 const MINT=Color("#8ee8c1")
@@ -43,6 +46,7 @@ const CREAM=Color("#fff1d4")
 func _ready()->void:
 	setup_world()
 	setup_ui()
+	setup_sound()
 	show_title()
 	if OS.get_cmdline_user_args().has("--capture-reboot"):
 		capture_reboot.call_deferred()
@@ -52,6 +56,20 @@ func mat(hex:String)->StandardMaterial3D:
 		var m:=StandardMaterial3D.new()
 		m.albedo_color=Color(hex)
 		m.roughness=0.62
+		if hex in ["#648c60","#e7e0d2","#dcd7c9","#c3d6d5","#525d65"]:
+			var noise:=FastNoiseLite.new()
+			noise.seed=87
+			noise.frequency=0.12
+			var tex:=NoiseTexture2D.new()
+			tex.width=128
+			tex.height=128
+			tex.seamless=true
+			tex.noise=noise
+			var ramp:=Gradient.new()
+			ramp.colors=PackedColorArray([Color(hex).darkened(0.06),Color(hex).lightened(0.04)])
+			tex.color_ramp=ramp
+			m.albedo_color=Color.WHITE
+			m.albedo_texture=tex
 		if hex in ["#79aab8","#c2d5d6"]:
 			m.roughness=0.18
 			m.metallic=0.18
@@ -153,9 +171,12 @@ func rebuild_site()->void:
 		for side in range(2):
 			var p:Vector3=Vector3(i+0.5,0.92,0) if side==0 else Vector3(-2.14,0.92,i+0.5)
 			var dims:Vector3=Vector3(1.0,1.84,0.13) if side==0 else Vector3(0.13,1.84,1.0)
-			box3(site,p,dims,"#e9e1cf")
-			var pane:Vector3=Vector3(0.84,1.18,0.15) if side==0 else Vector3(0.15,1.18,0.84)
-			box3(site,p+Vector3(0,0.12,0),pane,"#79aab8")
+			box3(site,p-Vector3(0,0.68,0),Vector3(dims.x,0.48,dims.z),"#e9e1cf")
+			box3(site,p+Vector3(0,0.76,0),Vector3(dims.x,0.32,dims.z),"#e9e1cf")
+			var pane:Vector3=Vector3(0.91,1.2,0.06) if side==0 else Vector3(0.06,1.2,0.91)
+			var glass:=box3(site,p+Vector3(0,0.08,0),pane,"#79aab8")
+			glass.material_override=glass_material()
+			glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			box3(site,p+Vector3(0,0.94,0),Vector3(dims.x,0.15,dims.z),"#faf0d9")
 	# Adjacent office and lounge are real geometry; equipment hall remains editable.
 	box3(site,Vector3(-1.1,0.04,n*0.5),Vector3(2.1,0.15,n),"#e9cf9f")
@@ -209,6 +230,7 @@ func rebuild_site()->void:
 	if model.furniture>1:
 		box3(site,Vector3(-1.75,0.58,n-2.2),Vector3(0.45,0.94,0.45),"#4c777b")
 		box3(site,Vector3(-1.75,0.73,n-1.96),Vector3(0.35,0.40,0.03),"#92d8c9")
+	build_architecture(n)
 	camera.size=n*1.25+3.7
 	camera.position=Vector3(n*0.5+12,15,n*0.5+15)
 	camera.look_at(Vector3(n*0.5+0.9,0,n*0.5-0.9))
@@ -238,8 +260,16 @@ func rebuild_devices()->void:
 		else:
 			box3(props,Vector3(x,0.54,z),Vector3(0.78,0.84,0.78),"#d3d9d6")
 			box3(props,Vector3(x,0.99,z),Vector3(0.6,0.055,0.6),"#46606a")
-			for i in range(5):
-				box3(props,Vector3(x,0.99,z-0.22+i*0.11),Vector3(0.54,0.07,0.035),"#a2b5b8")
+			if family==3:
+				cylinder3(props,Vector3(x,1.035,z),0.27,0.045,"#283e48")
+				cylinder3(props,Vector3(x,1.07,z),0.065,0.04,"#9cbdbe")
+				for blade in range(6):
+					var angle:float=blade*TAU/6.0
+					var fin:=box3(props,Vector3(x+cos(angle)*0.13,1.07,z+sin(angle)*0.13),Vector3(0.18,0.035,0.065),"#91a9ad")
+					fin.rotation.y=-angle
+			else:
+				for i in range(5):
+					box3(props,Vector3(x,0.99,z-0.22+i*0.11),Vector3(0.54,0.07,0.035),"#a2b5b8")
 			box3(props,Vector3(x,0.54,z+0.405),Vector3(0.29,0.29,0.04),tint)
 		if family in [0,1,2,5]:
 			box3(props,Vector3(x+0.34,0.95,z),Vector3(0.025,1.4,0.48),"#344a55")
@@ -302,6 +332,7 @@ func button(text:String,cb:Callable,primary:bool=false)->Button:
 	b.add_theme_stylebox_override("hover",gradient_skin("gold_hover" if primary else "mint"))
 	b.add_theme_stylebox_override("pressed",gradient_skin("pressed"))
 	b.add_theme_color_override("font_color",Color("#163d41") if primary else CREAM)
+	b.pressed.connect(func():play_cue("click"))
 	b.pressed.connect(cb)
 	return b
 func panel(parent:Control)->VBoxContainer:
@@ -449,6 +480,8 @@ func next_action()->void:
 		open_menu("Expand")
 	elif model.accept(idx):
 		refresh()
+		flash("New customer signed!")
+		play_cue("reward")
 	else:
 		open_menu("Equipment")
 
@@ -484,6 +517,7 @@ func open_menu(key:String)->void:
 	match key:
 		"Settings":
 			v.add_child(label("Display settings",26,GOLD))
+			v.add_child(button("Toggle sound",func():audio_enabled=not audio_enabled))
 			v.add_child(button("Toggle fullscreen",func():
 				get_window().mode=Window.MODE_WINDOWED if get_window().mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN))
 		"Equipment":
@@ -620,6 +654,8 @@ func _unhandled_input(event:InputEvent)->void:
 			if selected>=0 and model.place(selected,cell):
 				rebuild_devices()
 				refresh()
+				flash("Installed: "+str(Business.ITEMS[selected].name))
+				play_cue("build")
 			elif selected<0 and model.devices.has(cell):
 				inspected=cell
 				open_menu("Upgrade")
@@ -953,3 +989,87 @@ func flash(message:String)->void:
 		notice.text=message
 		notice.show()
 		notice_until=phase+2.7
+
+func glass_material()->StandardMaterial3D:
+	if not materials.has("glass"):
+		var m:=StandardMaterial3D.new()
+		m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color=Color(0.43,0.76,0.83,0.34)
+		m.roughness=0.12
+		m.metallic=0.12
+		m.rim_enabled=true
+		m.rim=0.45
+		materials["glass"]=m
+	return materials["glass"]
+
+func cylinder3(parent:Node3D,pos:Vector3,radius:float,height:float,color:String)->MeshInstance3D:
+	var node:=MeshInstance3D.new()
+	var mesh:=CylinderMesh.new()
+	mesh.top_radius=radius
+	mesh.bottom_radius=radius
+	mesh.height=height
+	mesh.radial_segments=32
+	node.mesh=mesh
+	node.material_override=mat(color)
+	parent.add_child(node)
+	node.position=pos
+	return node
+
+func build_architecture(n:float)->void:
+	# Real cutaway facade: raised plinth, dark fascia, entrance glazing and loading canopy.
+	box3(site,Vector3(n/2-1.05,-0.055,n/2),Vector3(n+2.35,0.26,n+0.25),"#b3bcb6")
+	box3(site,Vector3(n/2-1.0,1.95,-0.05),Vector3(n+2.25,0.14,0.30),"#e6e0d1")
+	box3(site,Vector3(-2.14,1.95,n/2),Vector3(0.29,0.14,n+0.15),"#e6e0d1")
+	box3(site,Vector3(n/2-1.0,1.84,-0.13),Vector3(n+2.25,0.05,0.12),"#387d83")
+	box3(site,Vector3(-2.16,1.84,n/2),Vector3(0.12,0.05,n),"#387d83")
+	var entry_x:float=n*0.43
+	for dx in [-0.45,0.45]:
+		var glass:=box3(site,Vector3(entry_x+dx,0.60,n+0.23),Vector3(0.84,1.02,0.035),"#79aab8")
+		glass.material_override=glass_material()
+		glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		box3(site,Vector3(entry_x+dx,0.60,n+0.25),Vector3(0.025,1.02,0.04),"#b9d0c7")
+		box3(site,Vector3(entry_x+dx*0.26,0.57,n+0.27),Vector3(0.04,0.18,0.04),"#d8ba75")
+	var loading_x:float=n-0.7
+	box3(site,Vector3(loading_x,1.23,n+0.15),Vector3(1.65,0.13,0.75),"#48666c")
+	for dx in [-0.70,0.70]:
+		box3(site,Vector3(loading_x+dx,0.66,n+0.15),Vector3(0.10,1.28,0.12),"#b6b7aa")
+	# Landscape islands and curbs instead of uniform green.
+	for i in range(model.size):
+		var px:float=float(i)
+		if i%2==0:
+			box3(site,Vector3(px-1.1,0.045,n+3.48),Vector3(1.55,0.08,0.68),"#a8a998")
+			box3(site,Vector3(px-1.1,0.125,n+3.48),Vector3(1.38,0.12,0.51),"#4a7849")
+			for j in range(5):
+				sphere3(site,Vector3(px-1.62+j*0.25,0.22,n+3.48),0.13,["#7fad60","#5a9453","#86b464"][j%3])
+	for i in range(6):
+		box3(site,Vector3(entry_x-0.8+i*0.32,0.047,n+2.2),Vector3(0.19,0.012,1.55),"#e4e2cf")
+	# Utility service pipes run outside the playable hall.
+	for j in range(2):
+		var pipe:=cylinder3(site,Vector3(n+0.18,0.36+j*0.16,n*0.29),0.045,n*0.48,"#429ca9" if j==0 else "#d5aa51")
+		pipe.rotation.x=PI/2
+		for i in range(3):
+			box3(site,Vector3(n+0.18,0.15+j*0.16,n*0.10+i*n*0.20),Vector3(0.13,0.30,0.12),"#596e70")
+
+func setup_sound()->void:
+	sound=AudioStreamPlayer.new()
+	add_child(sound)
+	for key in ["click","build","reward"]:
+		var seconds:float=0.09 if key=="click" else (0.22 if key=="build" else 0.48)
+		var count:int=int(22050*seconds)
+		var samples:=PackedByteArray()
+		samples.resize(count*2)
+		for i in range(count):
+			var t:float=float(i)/22050.0
+			var hz:float=640.0 if key=="click" else (440.0 if key=="build" else 523.25*pow(1.25,floorf(t/0.12)))
+			var amp:float=sin(PI*float(i)/float(count))*0.16
+			samples.encode_s16(i*2,int(sin(TAU*hz*t)*amp*32767.0))
+		var stream:=AudioStreamWAV.new()
+		stream.format=AudioStreamWAV.FORMAT_16_BITS
+		stream.mix_rate=22050
+		stream.data=samples
+		audio_cues[key]=stream
+
+func play_cue(key:String)->void:
+	if audio_enabled and is_instance_valid(sound) and audio_cues.has(key):
+		sound.stream=audio_cues[key]
+		sound.play()
