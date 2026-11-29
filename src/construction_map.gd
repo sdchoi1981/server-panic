@@ -225,6 +225,7 @@ func select_build(key: String) -> void:
 	changed.emit()
 
 func select_move() -> void:
+	furnishing_choice=-1
 	row_role=""
 	design_overlay=0 if design_overlay==4 else design_overlay
 	exterior = false
@@ -240,6 +241,7 @@ func select_move() -> void:
 	changed.emit()
 
 func select_wire() -> void:
+	furnishing_choice=-1
 	row_role=""
 	design_overlay=0 if design_overlay==4 else design_overlay
 	exterior = false
