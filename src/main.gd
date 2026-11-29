@@ -45,6 +45,9 @@ var business_rank_label: Label
 var business_rank_meter: ProgressBar
 var business_rank_claim: Button
 var celebration: Label
+var celebration_plate: PanelContainer
+var company_banner: Label
+var equipment_detail_bar: Label
 var celebration_tween: Tween
 var celebration_model: int=0
 var celebration_stage: int=-1
@@ -303,6 +306,10 @@ func _ready() -> void:
 	brand.add_theme_constant_override("outline_size", 2)
 	brand_box.add_child(brand)
 	brand.hide()
+	company_banner=label("",16,GREEN)
+	company_banner.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	company_banner.custom_minimum_size.x=100
+	brand_box.add_child(company_banner)
 	
 	pause_button = action("START", toggle_running)
 	header.add_child(pause_button)
@@ -320,7 +327,7 @@ func _ready() -> void:
 	for key in ["DAY", "CASH", "DAILY PROFIT", "TRAFFIC", "AVAILABILITY", "REPUTATION"]:
 		var panel := panel_box(metrics)
 		var frame := (panel.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-		frame.bg_color = Color("#2b393a") if key in ["CASH","DAILY PROFIT"] else Color("#26343d")
+		frame.bg_color = Color("#364d42") if key in ["CASH","DAILY PROFIT"] else Color("#29424b")
 		frame.border_color = Color("#a48b59") if key in ["CASH","DAILY PROFIT"] else Color("#314953")
 		frame.border_width_left = 2
 		frame.border_width_right = 0
@@ -343,7 +350,7 @@ func _ready() -> void:
 		accent.custom_minimum_size.y = 2
 		panel.add_child(accent)
 		metric_accents[key] = accent
-		var value := label("--", 22, Color("#ffdda0") if key=="CASH" else INK)
+		var value := label("--", 24 if key in ["CASH","DAILY PROFIT"] else 22, Color("#ffdda0") if key=="CASH" else INK)
 		panel.add_child(value)
 		stats[key] = value
 	var pulse_card := panel_box(root)
@@ -440,11 +447,18 @@ func _ready() -> void:
 	celebration.add_theme_color_override("font_outline_color",Color("#213b39"))
 	celebration.add_theme_constant_override("outline_size",6)
 	celebration.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	map_view.add_child(celebration)
-	celebration.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	celebration.offset_top=66
-	celebration.offset_bottom=103
+	celebration_plate=PanelContainer.new()
+	celebration_plate.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	celebration_plate.add_theme_stylebox_override("panel",premium_frame(Color("#2a5145f2"),Color("#f8dc8e"),false))
+	map_view.add_child(celebration_plate)
+	celebration_plate.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	celebration_plate.offset_left=18
+	celebration_plate.offset_right=-18
+	celebration_plate.offset_top=66
+	celebration_plate.offset_bottom=103
+	celebration_plate.add_child(celebration)
 	celebration.hide()
+	celebration_plate.hide()
 	build_hint = label("", 13, MUTED)
 	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var hint_row := HBoxContainer.new()
@@ -535,7 +549,7 @@ func _ready() -> void:
 	var build_panel := panel_box(root)
 	var shop_header := HBoxContainer.new()
 	build_panel.add_child(shop_header)
-	var shop_title := label("Equipment workshop", 19, BLUE)
+	var shop_title := label("Equipment workshop", 20, GREEN)
 	shop_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop_header.add_child(shop_title)
 	for category in SHOP_GROUPS:
@@ -549,6 +563,9 @@ func _ready() -> void:
 	shop_toggle = action("",func(): set_shop_visible(not shop_row.visible))
 	shop_header.add_child(shop_toggle)
 	build_panel.add_child(shop)
+	equipment_detail_bar=label("",14,Color("#ffdda0"))
+	equipment_detail_bar.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	build_panel.add_child(equipment_detail_bar)
 	set_shop_visible(true)
 	for key in Simulation.EQUIPMENT:
 		var item: Dictionary = Simulation.EQUIPMENT[key]
@@ -776,6 +793,13 @@ func refresh_build_hint() -> void:
 	if not is_instance_valid(build_hint):
 		return
 	build_hint.text=t(map_view.message)
+	if is_instance_valid(equipment_detail_bar):
+		var key: String=shop_hover_key if not shop_hover_key.is_empty() else map_view.selected
+		equipment_detail_bar.visible=shop_row.visible
+		equipment_detail_bar.text=t("Choose equipment to see its benefits.")
+		if Simulation.EQUIPMENT.has(key):
+			var item: Dictionary=Simulation.EQUIPMENT[key]
+			equipment_detail_bar.text=t(str(item.name))+"  ·  "+EquipmentHelp.description(key,locale)+"  ·  $%d" % int(item.cost)
 	if not shop_hover_key.is_empty():
 		build_hint.text=t(str(Simulation.EQUIPMENT[shop_hover_key].name))+" · "+EquipmentHelp.description(shop_hover_key,locale)
 	elif Simulation.EQUIPMENT.has(map_view.selected) and map_view.message.begins_with("Place "):
@@ -1264,20 +1288,23 @@ func show_title() -> void:
 	split.add_child(center)
 	split.move_child(center,0)
 	var menu := panel_box(center)
-	menu.custom_minimum_size = Vector2(340, 0)
+	menu.custom_minimum_size = Vector2(360, 0)
 	var menu_frame := (menu.get_parent() as PanelContainer).get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	menu_frame.bg_color = Color("#122535f8")
+	menu_frame.bg_color = Color("#17352ff5")
 	menu_frame.border_color = Color("#d2b575")
 	menu_frame.set_border_width_all(1)
 	menu_frame.border_width_left = 3
-	menu_frame.shadow_size = 10
+	menu_frame.shadow_size = 12
+	menu_frame.set_corner_radius_all(18)
+	menu_frame.content_margin_left=16
+	menu_frame.content_margin_right=16
 	(menu.get_parent() as PanelContainer).add_theme_stylebox_override("panel",menu_frame)
 	menu.add_theme_constant_override("separation", 5)
 	var art := TextureRect.new()
 	art.texture = PREMIUM_BRAND
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size = Vector2(320, 110)
+	art.custom_minimum_size = Vector2(328, 126)
 	menu.add_child(art)
 	var heading := label("DATA CENTER TYCOON", 24, BLUE)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1289,12 +1316,12 @@ func show_title() -> void:
 	var start_button := action("Play demo chapter" if demo_mode else "New game", func(): new_game(); close_title())
 	start_button.name="PrimaryNewGame"
 	start_button.add_theme_color_override("font_color",Color("#ffdb83"))
-	start_button.custom_minimum_size.y = 52
+	start_button.custom_minimum_size.y = 58
 	start_button.add_theme_font_size_override("font_size",20)
 	start_button.add_theme_stylebox_override("normal",premium_frame(Color("#426d60"),Color("#f0ce82"),true))
 	menu.add_child(start_button)
 	if not demo_mode:
-		var intro:=label("Build a company from zero and grow into a global provider.",13,MUTED)
+		var intro:=label("Build a company from zero and grow into a global provider.",15,MUTED)
 		intro.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		intro.custom_minimum_size.x=320
 		menu.add_child(intro)
@@ -1361,7 +1388,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC54  /  Business Empire", 12, MUTED)
+	var version := label("v1.0 RC55  /  Premium Edition", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -2130,7 +2157,7 @@ func upgrade_inspected() -> void:
 	if demo_mode or inspect_model!=sim.get_instance_id() or inspect_key.is_empty() or sim.layout.get(sim.cell_id(inspect_cell),"")!=inspect_key:
 		return
 	if sim.upgrade_at(inspect_cell):
-		audio.play_effect("milestone")
+		audio.play_effect("upgrade")
 		map_view.show_effect(inspect_cell,"Lv.%d" % sim.equipment_level(sim.cell_id(inspect_cell)),GREEN)
 		show_celebration(t("Equipment upgraded!")+" · Lv.%d" % sim.equipment_level(sim.cell_id(inspect_cell)))
 		sale_armed=false
@@ -3198,6 +3225,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F5: open_sidebar("Enterprise")
 		KEY_F6: map_view.reset_camera()
 		KEY_F7: open_sidebar("Strategy")
+		KEY_F8: open_sidebar("Clients")
+		KEY_F9: open_sidebar("Rooms")
+		KEY_SPACE: toggle_running()
+		KEY_N: advance()
+		KEY_B: set_shop_visible(not shop_row.visible); refresh()
+		KEY_G: business_next_action()
 		_: return
 	get_viewport().set_input_as_handled()
 
@@ -3461,7 +3494,9 @@ func setup_customer_market(parent: VBoxContainer) -> void:
 		var choice: int=tier
 		var btn:=action("",func():
 			if sim.customer_market.bid(sim,choice):
-				audio.play_effect("milestone" if sim.customer_market.last_result=="Market bid won" else "failure")
+				audio.play_effect("contract" if sim.customer_market.last_result=="Market bid won" else "failure")
+				if sim.customer_market.last_result=="Market bid won":
+					show_celebration(t("New customer!"))
 			refresh())
 		btn.custom_minimum_size.y=48
 		market_card.add_child(btn)
@@ -4247,7 +4282,7 @@ func setup_founder(parent: VBoxContainer) -> void:
 		var reward: int=sim.company_growth.promote(sim)
 		if reward>0:
 			show_celebration(t("Company level up!")+" · Lv.%d  +$%d" % [sim.company_growth.level,reward])
-			audio.play_effect("milestone")
+			audio.play_effect("promotion")
 		refresh())
 	business_rank_claim.custom_minimum_size.y=40
 	card.add_child(business_rank_claim)
@@ -4505,6 +4540,12 @@ func business_next_action() -> void:
 
 func refresh_business_hud() -> void:
 	var founder: bool=sim.startup.enabled
+	company_banner.text=sim.startup.company+"  ·  Lv.%d" % sim.company_growth.level if founder else t("Data center operations")
+	company_banner.tooltip_text=company_banner.text
+	pause_button.tooltip_text=t("Start / pause (Space)")
+	next_day_button.tooltip_text=t("Next day (N)")
+	pulse_action.tooltip_text=t("Recommended action (G)")
+	shop_toggle.tooltip_text=t("Toggle equipment (B)")
 	metric_titles["TRAFFIC"].text=t("CUSTOMERS" if founder else "TRAFFIC")
 	metric_titles["AVAILABILITY"].text=t("SERVICE HEALTH" if founder else "AVAILABILITY")
 	metric_titles["REPUTATION"].text=t("REPUTATION")
@@ -4527,11 +4568,15 @@ func show_celebration(message: String) -> void:
 		celebration_tween.kill()
 	celebration.text=message
 	celebration.modulate=Color.WHITE
+	celebration_plate.modulate=Color.WHITE
+	celebration_plate.show()
 	celebration.show()
+	map_view.start_celebration()
 	celebration_tween=create_tween()
 	celebration_tween.tween_interval(2.0)
-	celebration_tween.tween_property(celebration,"modulate:a",0.0,0.5)
+	celebration_tween.tween_property(celebration_plate,"modulate:a",0.0,0.5)
 	celebration_tween.tween_callback(celebration.hide)
+	celebration_tween.tween_callback(celebration_plate.hide)
 
 func refresh_living_milestone() -> void:
 	var identity: int=sim.get_instance_id()
@@ -4543,6 +4588,8 @@ func refresh_living_milestone() -> void:
 		if celebration_tween!=null and celebration_tween.is_valid():
 			celebration_tween.kill()
 		celebration.hide()
+		celebration_plate.hide()
+		map_view.celebration_start=-10.0
 		return
 	var stage: int=sim.startup.stage
 	if sim.startup.enabled and stage>celebration_stage:
