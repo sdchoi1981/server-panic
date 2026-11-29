@@ -9,6 +9,10 @@ var ui:Control
 var overlay:Control
 var top:Label
 var stat_values:Array[Label]=[]
+var task_labels:Array[Label]=[]
+var utility_meters:Array[ProgressBar]=[]
+var right_panel:PanelContainer
+var dimmer:ColorRect
 var goals:Label
 var order:Label
 var action_button:Button
@@ -294,7 +298,7 @@ func setup_ui()->void:
 	brand.add_child(label("TYCOON",29,GOLD))
 	for key in ["COMPANY","CASH","DAILY PROFIT","REPUTATION","DAY"]:
 		var stat:=panel(row)
-		stat.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		(stat.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		stat.add_child(label(key,14,Color("#a9d7d2")))
 		var value:=label("",23,MINT if key=="DAILY PROFIT" else GOLD if key=="CASH" else CREAM)
 		stat.add_child(value)
@@ -304,21 +308,35 @@ func setup_ui()->void:
 	row.add_child(button("×3",func():speed=3.0 if speed==1 else 1.0))
 	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
+	right_panel=rp
 	rp.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	rp.offset_left=-338
 	rp.offset_right=-14
 	rp.offset_top=105
-	right.add_child(label("GETTING STARTED",22,GOLD))
-	goals=label("",20)
-	goals.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	right.add_child(goals)
-	right.add_child(HSeparator.new())
-	right.add_child(label("CUSTOMER ORDER",21,GOLD))
-	order=label("",20)
+	right.add_child(label("GETTING STARTED",23,GOLD))
+	for task in ["Open your office","Install core equipment","Sign first customer","Hire an employee"]:
+		var task_card:=panel(right)
+		var line:=label(task,18)
+		task_card.add_child(line)
+		task_labels.append(line)
+	for title in ["Capacity","Power","Cooling"]:
+		var line:=HBoxContainer.new()
+		right.add_child(line)
+		var caption:=label(title,15)
+		caption.custom_minimum_size.x=75
+		line.add_child(caption)
+		var meter:=make_meter()
+		meter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		line.add_child(meter)
+		utility_meters.append(meter)
+	var customer:=panel(right)
+	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#e9dfc7"),GOLD))
+	customer.add_child(label("CUSTOMER ORDER",20,Color("#24494a")))
+	order=label("",18,Color("#193d40"))
 	order.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	right.add_child(order)
+	customer.add_child(order)
 	action_button=button("Prepare order",next_action,true)
-	right.add_child(action_button)
+	customer.add_child(action_button)
 	var nav:=panel(game_hud)
 	var np:PanelContainer=nav.get_parent()
 	np.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -341,13 +359,26 @@ func setup_ui()->void:
 	ui.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	dimmer=ColorRect.new()
+	dimmer.color=Color(0.02,0.09,0.11,0.48)
+	dimmer.mouse_filter=Control.MOUSE_FILTER_STOP
+	overlay.add_child(dimmer)
+	dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dimmer.hide()
 	refresh()
 
 func refresh()->void:
 	var values:Array=["Lv.%d" % model.rank,"$%d" % model.cash,"%+d/day" % model.profit,"%.0f / 100" % model.reputation,"%03d" % model.day]
 	for i in range(stat_values.size()):
 		stat_values[i].text=values[i]
-	goals.text="✓  Open your office\n%s  Install core equipment\n%s  Sign first customer\n%s  Hire an employee\n\nCapacity  %d / %d\nPower  %.1f / %.1f kW\nCooling  %.1f / %.1f kW" % ["✓" if model.capacity()>0 else "○","✓" if not model.clients.is_empty() else "○","✓" if model.staff>0 else "○",model.demand(),model.capacity(),model.power()/1000.0,model.supply()/1000.0,model.heat()/1000.0,model.cooling()/1000.0]
+	var done:Array=[true,model.capacity()>0,not model.clients.is_empty(),model.staff>0]
+	var tasks:Array=["Open your office","Install core equipment","Sign first customer","Hire an employee"]
+	for i in range(task_labels.size()):
+		task_labels[i].text=("✓  " if done[i] else "○  ")+tasks[i]
+		task_labels[i].add_theme_color_override("font_color",MINT if done[i] else CREAM)
+	utility_meters[0].value=100.0*model.demand()/maxf(1.0,model.capacity())
+	utility_meters[1].value=100.0*model.power()/maxf(1.0,model.supply())
+	utility_meters[2].value=100.0*model.heat()/maxf(1.0,model.cooling())
 	var idx:int=next_client()
 	if idx>=0:
 		var c:Dictionary=Business.CLIENTS[idx]
@@ -374,12 +405,18 @@ func close_menu()->void:
 	if is_instance_valid(modal):
 		modal.queue_free()
 		modal=null
+	if is_instance_valid(dimmer):
+		dimmer.hide()
+	if is_instance_valid(right_panel):
+		right_panel.show()
 
 func open_menu(key:String)->void:
 	close_menu()
 	selected=-1
 	cursor.hide()
 	ui.move_child(overlay,ui.get_child_count()-1)
+	dimmer.show()
+	right_panel.hide()
 	var v:=panel(overlay)
 	modal=v.get_parent()
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -389,7 +426,7 @@ func open_menu(key:String)->void:
 	modal.offset_bottom=326
 	var h:=HBoxContainer.new()
 	v.add_child(h)
-	var heading:=label(key.to_upper(),30,GOLD)
+	var heading:=label({"Equipment":"EQUIPMENT SHOP","Clients":"CUSTOMER CONTRACTS","Expand":"COMPANY GROWTH"}.get(key,key.to_upper()),30,GOLD)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	h.add_child(heading)
 	h.add_child(button("×",close_menu))
@@ -428,7 +465,7 @@ func open_menu(key:String)->void:
 				var idx:int=i
 				var data:Dictionary=Business.CLIENTS[i]
 				var card:=panel(offers)
-				card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				(card.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 				card.add_child(label(str(data.name),28,GOLD))
 				card.add_child(label(str(data.industry),17))
 				var illustration:=TextureRect.new()
@@ -455,15 +492,8 @@ func open_menu(key:String)->void:
 				v.add_child(label("%s  Lv.%d / 5" % [Business.ITEMS[int(item.kind)].name,item.level],27,GOLD))
 				v.add_child(button("Upgrade  $%d" % Business.ITEMS[int(item.kind)].cost,func():model.upgrade(inspected);rebuild_devices();refresh();open_menu("Upgrade"),true))
 		"Expand":
-			v.add_child(label("STARTUP   →   REGIONAL   →   ENTERPRISE   →   CLOUD   →   GLOBAL",22,GOLD))
-			v.add_child(label("Company Lv.%d  ·  %d×%d facility" % [model.rank,model.size,model.size],27))
-			v.add_child(label("Next promotion: facility %d×%d, %d clients, %d staff" % [mini(12,6+model.rank*2),mini(model.rank,3),model.rank],20))
-			v.add_child(button("Expand facility  $3,500",func():
-				if model.expand():
-					rebuild_site()
-				refresh()
-				open_menu("Expand"),true))
-			v.add_child(button("Claim promotion",func():model.promote();refresh();open_menu("Expand"),true))
+			build_growth(v)
+
 func advance_day()->void:
 	if model.cash>=0:
 		model.advance()
@@ -653,3 +683,63 @@ func decorate_site(n:float)->void:
 			sphere3(site,Vector3(car_x+dx,0.13,car_z+dz),0.13,"#26353c")
 	for j in range(3):
 		box3(site,Vector3(n-0.48+j*0.23,0.23,n+0.67),Vector3(0.21,0.38,0.34),"#bd925a")
+
+func make_meter()->ProgressBar:
+	var bar:=ProgressBar.new()
+	bar.show_percentage=false
+	bar.max_value=100
+	bar.custom_minimum_size=Vector2(90,12)
+	var base:=style(Color("#092b30"),Color("#527d80"))
+	base.set_content_margin_all(0)
+	base.set_corner_radius_all(6)
+	var fill:=style(Color("#57d5a6"),Color("#a5f4d6"))
+	fill.set_content_margin_all(0)
+	fill.set_corner_radius_all(6)
+	bar.add_theme_stylebox_override("background",base)
+	bar.add_theme_stylebox_override("fill",fill)
+	return bar
+
+func build_growth(v:VBoxContainer)->void:
+	var names:Array=["Startup","Regional","Enterprise","Cloud","Global"]
+	var ranks:=HBoxContainer.new()
+	v.add_child(ranks)
+	for i in range(5):
+		var card:=panel(ranks)
+		(card.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var art:=TextureRect.new()
+		art.texture=load("res://art/rank_"+str(i+1)+".svg")
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.custom_minimum_size.y=110
+		card.add_child(art)
+		var name_label:=label(names[i],21,GOLD if i+1==model.rank else CREAM)
+		name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		card.add_child(name_label)
+		var lock_label:=label("CURRENT" if i+1==model.rank else ("COMPLETE" if i+1<model.rank else "LOCKED"),14,MINT)
+		lock_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		card.add_child(lock_label)
+	var body:=HBoxContainer.new()
+	v.add_child(body)
+	var checklist:=panel(body)
+	(checklist.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	checklist.add_child(label("PROMOTION GOALS",23,GOLD))
+	var needed:int=mini(12,6+model.rank*2)
+	var targets:Array=[["Facility",model.size,needed],["Signed customers",model.clients.size(),mini(model.rank,3)],["Employees",model.staff,model.rank]]
+	for t in targets:
+		checklist.add_child(label("%s  %d / %d" % t,20))
+		var meter:=make_meter()
+		meter.value=100.0*float(t[1])/maxf(1.0,float(t[2]))
+		checklist.add_child(meter)
+	var reward:=panel(body)
+	(reward.get_parent() as PanelContainer).custom_minimum_size.x=320
+	reward.add_child(label("PROMOTION REWARD",22,GOLD))
+	reward.add_child(label("$%d" % (2500*model.rank),44,MINT))
+	reward.add_child(label("New company rank",20))
+	var promote:=button("Claim promotion",func():model.promote();refresh();open_menu("Expand"),true)
+	promote.disabled=model.rank>=5 or model.size<needed or model.clients.size()<mini(model.rank,3) or model.staff<model.rank or model.cash<0
+	reward.add_child(promote)
+	v.add_child(button("Expand facility  $3,500",func():
+		if model.expand():
+			rebuild_site()
+		refresh()
+		open_menu("Expand"),true))
