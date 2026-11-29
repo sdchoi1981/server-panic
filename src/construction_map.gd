@@ -75,6 +75,7 @@ var living_model: int=0
 var visitor_since: float=0.0
 var visitor_stage: int=-1
 var delivery_pulses: Array=[]
+var celebration_start: float=-10.0
 var furnishing_choice: int=-1
 var visitor_cache: Dictionary={}
 const COLORS = {"server": Color("#4ca7d8"), "database": Color("#a48ee3"), "network": Color("#4ad9bc"), "cache": Color("#e9bd73"), "firewall": Color("#ff8b79"), "ddos": Color("#ee687c"), "backup": Color("#8bb5d1"), "security": Color("#85cf93")}
@@ -659,6 +660,7 @@ func _draw_scene() -> void:
 	if not cinematic:
 		draw_scene_caption(font,n)
 	draw_incident_banner(font)
+	draw_celebration_particles()
 
 func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: int = 0, tier: int=1) -> void:
 	var new_art: bool = key in RC29_KEYS or (Rc11Art.EQUIPMENT.has(key) and Rc11Art.texture()!=null) or key in Rc12Art.EQUIPMENT or key in ENTERPRISE_KEYS
@@ -783,6 +785,11 @@ func draw_staff(p: Vector2, tile: Vector2, idx: int, working: bool = false, walk
 			var age := fposmod(phase*1.8+spark*0.33,1.0)
 			var offset := Vector2(cos(float(spark)*2.1),-absf(sin(float(spark)*2.1)))*side*0.24*age
 			draw_circle(tool_pos+offset,maxf(1.0,side*0.035),Color(work_color.r,work_color.g,work_color.b,1.0-age))
+	if working and graphics_quality>0 and tile.x>=30.0:
+		var work_badge:=point-Vector2(0,side*1.12)
+		var badge_tint:=Color("#f2c879") if role==0 else (Color("#8bdeff") if role==1 else Color("#b3efa9"))
+		draw_circle(work_badge,5.0,Color("#223e43"))
+		draw_arc(work_badge,4.0,phase*3.0,phase*3.0+4.5,10,badge_tint,1.5,true)
 	if working and graphics_quality>0 and tile.x>=26.0:
 		# Work pulse is a visual animation, not a task-completion meter.
 		var progress: float=0.35+0.65*absf(sin(phase*2.0+idx*0.4))
@@ -1852,8 +1859,16 @@ func draw_delivery(delivery: Dictionary,tile: Vector2,font: Font) -> void:
 	var h: float=tile.x*0.65*(1.0-age)
 	var box_pos: Vector2=p-Vector2(0,h+tile.x*0.38)
 	var half: float=tile.x*0.13
-	draw_rect(Rect2(box_pos-Vector2(half,half),Vector2.ONE*half*2.0),Color(0.92,0.72,0.36,1.0-age))
-	draw_line(box_pos-Vector2(0,half),box_pos+Vector2(0,half),Color(1,0.92,0.70,1.0-age),2.0)
+	var alpha: float=1.0-age
+	var top:=box_pos-Vector2(0,half*0.9)
+	var left:=box_pos-Vector2(half,0)
+	var right:=box_pos+Vector2(half,0)
+	var bottom:=box_pos+Vector2(0,half*0.65)
+	var height:=Vector2(0,half*0.9)
+	poly([top,right,bottom,left],Color(0.94,0.79,0.49,alpha))
+	poly([left,bottom,bottom+height,left+height],Color(0.72,0.46,0.22,alpha))
+	poly([bottom,right,right+height,bottom+height],Color(0.85,0.60,0.30,alpha))
+	draw_line(top.lerp(left,0.5),right.lerp(bottom,0.5),Color(1,0.92,0.70,alpha),2.0)
 	for i in range(6):
 		var angle: float=float(i)*TAU/6.0
 		var spark: Vector2=p+Vector2(cos(angle),sin(angle)*0.45)*tile.x*age*0.6
@@ -1899,3 +1914,20 @@ static func furniture_art(choice: int) -> AtlasTexture:
 
 static func tier_tint(tier: int) -> Color:
 	return Color.WHITE if tier<=1 else Color.WHITE.lerp(Color(EQUIPMENT_LEVELS.COLORS[clampi(tier,1,5)-1]),0.32)
+
+func start_celebration() -> void:
+	celebration_start=phase
+	queue_redraw()
+
+func draw_celebration_particles() -> void:
+	var age: float=phase-celebration_start
+	if age<0.0 or age>2.2 or graphics_quality==0:
+		return
+	var colors: Array[Color]=[Color("#ffdd83"),Color("#90e7b8"),Color("#8cdef2"),Color("#fff2cc")]
+	for i in range(22):
+		var angle: float=float(i)*2.39996
+		var velocity:=Vector2(cos(angle)*110.0,sin(angle)*45.0-65.0)
+		var point: Vector2=Vector2(size.x*0.5,95)+velocity*age+Vector2(0,age*age*48.0)
+		var tint: Color=colors[i%colors.size()]
+		tint.a=clampf((2.2-age)*1.3,0.0,1.0)
+		draw_line(point,point+Vector2(cos(angle+age*4.0),sin(angle+age*4.0))*6.0,tint,2.5,true)
