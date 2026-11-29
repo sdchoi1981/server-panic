@@ -1158,11 +1158,11 @@ func draw_aisle_markings(cell: Vector2i,tile: Vector2,font: Font) -> void:
 		return
 	var p := project_cell(cell.x+0.5,cell.y+0.5)
 	var cold := cell.x%2==0
-	var tint := Color("#82cbe53a") if cold else Color("#f2c67b38")
+	var tint := Color("#75b2c326") if cold else Color("#c8ab7324")
 	draw_colored_polygon(tile_points(cell.x,cell.y),tint)
 	var a := project_cell(cell.x+0.13,cell.y+0.14)
 	var b := project_cell(cell.x+0.87,cell.y+0.14)
-	draw_line(a,b,Color("#7ed8e8") if cold else Color("#e4bb6a"),2.0,false)
+	draw_line(a,b,Color("#9ac0c9") if cold else Color("#bca273"),1.5,false)
 	if tile.x>=40.0 and neighbors>=2:
 		draw_string(font,p+Vector2(-6,4),"C" if cold else "H",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#345467"))
 
@@ -1172,8 +1172,8 @@ func draw_rack_number(cell: Vector2i,tile: Vector2,font: Font,orientation: int) 
 	var p := project_cell(cell.x+0.5,cell.y+0.5)+Vector2(tile.x*(0.32 if orientation==1 else -0.32),-tile.x*0.40)
 	var tag := "%s%02d" % [char(65+cell.y),cell.x+1]
 	var width := font.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,9).x
-	draw_rect(Rect2(p-Vector2(width/2+2,9),Vector2(width+4,11)),Color("#dae3db"))
-	draw_string(font,p-Vector2(width/2,0),tag,HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("#203b4c"))
+	draw_rect(Rect2(p-Vector2(width/2+2,9),Vector2(width+4,11)),Color("#24343c"))
+	draw_string(font,p-Vector2(width/2,0),tag,HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("#d5dfdb"))
 
 func tray_view_active() -> bool:
 	return overhead_visible and not heat_view and not wiring and selected.is_empty() and not moving and not rotating and room_mode.is_empty() and zone_mode.is_empty() and not isolating
