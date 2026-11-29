@@ -204,8 +204,7 @@ func after_day(model) -> void:
 				model.strategy.activate(model)
 				model.customer_market.activate(model)
 				model.market_economy.activate(model)
-				model.strategy.enable_customer_growth(model)
-				model.design.activate(model)
+				model.strategy.customer_driven=true
 
 func snapshot() -> Dictionary:
 	return {"enabled":enabled,"stage":stage,"company":company,"lease":lease,"launch_choice":launch_choice,"launch_days":launch_days,"launch_good":launch_good,"bid_deadline":bid_deadline,"bid_attempts":bid_attempts,"bid_tier":bid_tier,"profitable_days":profitable_days,"result":result,"graduated_day":graduated_day}
