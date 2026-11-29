@@ -3941,7 +3941,17 @@ func capture_video() -> void:
 		get_tree().quit(1)
 		return
 	pulse_action.pressed.emit()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if get_viewport().get_texture().get_image().save_png("res://build/video/kit-installation.png")!=OK:
+		get_tree().quit(1)
+		return
 	pulse_action.pressed.emit()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if get_viewport().get_texture().get_image().save_png("res://build/video/first-contract.png")!=OK:
+		get_tree().quit(1)
+		return
 	if sim.startup.stage!=2:
 		get_tree().quit(1)
 		return
@@ -4225,7 +4235,7 @@ func founder_action(slot: int) -> void:
 			else: advance()
 		6: advance()
 		7:
-			open_sidebar("Clients")
+			open_sidebar("Rooms" if slot==1 else "Clients")
 			return
 	if ok and previous==1 and slot==0:
 		map_view.animate_new_equipment(before_layout)
@@ -4345,6 +4355,7 @@ func refresh_founder() -> void:
 			founder_body.text=f.company+"\n"+t("Regional provider unlocked! $2200 growth grant.")+"\n"+t("Advanced customers, strategy and facility design are now available.")
 			founder_offer.text=t("New chapter unlocked")+" · +$2200"
 			set_founder_button(0,t("Explore customer market"))
+			set_founder_button(1,t("Furnish your workplace"))
 
 func has_continue_save(slot: int) -> bool:
 	return SaveService.has_save(slot_path(false,slot)) or SaveService.has_save(slot_path(true,slot))
@@ -4423,6 +4434,7 @@ func refresh_living_milestone() -> void:
 	var identity: int=sim.get_instance_id()
 	if identity!=celebration_model:
 		celebration_model=identity
+		founder_details.hide()
 		celebration_stage=sim.startup.stage
 		founder_details_open=false
 		if celebration_tween!=null and celebration_tween.is_valid():
