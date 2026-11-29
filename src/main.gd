@@ -37,7 +37,7 @@ var founder_offer: Label
 var founder_checklist: Label
 var founder_offer_card: PanelContainer
 var founder_portrait: TextureRect
-var founder_detail_toggle: Button
+var founder_details_toggle: Button
 var founder_details_open: bool=false
 var founder_details: VBoxContainer
 var celebration: Label
