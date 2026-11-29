@@ -31,6 +31,9 @@ var materials:Dictionary={}
 var model_cache:Dictionary={}
 var asset_count:int=0
 var campus_lamps:Array[OmniLight3D]=[]
+var palette_cache:Dictionary={}
+var metric_bubbles:Array[Label]=[]
+var metric_panels:Array[PanelContainer]=[]
 var button_skins:Dictionary={}
 var sun:DirectionalLight3D
 var shop_group:int=0
@@ -59,7 +62,7 @@ func mat(hex:String)->StandardMaterial3D:
 		var m:=StandardMaterial3D.new()
 		m.albedo_color=Color(hex)
 		m.roughness=0.62
-		if hex in ["#648c60","#e7e0d2","#dcd7c9","#c3d6d5","#525d65"]:
+		if hex in ["#648c60","#c9c6bd","#bbbdb8","#a7c4cc","#525d65"]:
 			var noise:=FastNoiseLite.new()
 			noise.seed=87
 			noise.frequency=0.12
@@ -81,10 +84,10 @@ func mat(hex:String)->StandardMaterial3D:
 		elif hex in ["#283d49","#84959a","#768b96","#344a55"]:
 			m.metallic=0.30
 			m.roughness=0.40
-		if hex in ["#32c8bb","#709de9","#95f6bf","#44c5bc"]:
+		if hex in ["#32c8bb","#709de9","#95f6bf","#44c5bc","#59e9ef","#f5d797","#f9c46e"]:
 			m.emission_enabled=true
 			m.emission=Color(hex)
-			m.emission_energy_multiplier=0.30
+			m.emission_energy_multiplier=0.65
 		materials[hex]=m
 	return materials[hex]
 
@@ -115,17 +118,17 @@ func setup_world()->void:
 	var environment:=WorldEnvironment.new()
 	var env:=Environment.new()
 	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("#779b8a")
+	env.background_color=Color("#789494")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("#c4deee")
-	env.ambient_light_energy=0.50
-	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_color=Color("#e0e3f3")
+	env.ambient_light_energy=0.30
+	env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
 	environment.environment=env
 	add_child(environment)
 	sun=DirectionalLight3D.new()
-	sun.rotation_degrees=Vector3(-40,-45,0)
-	sun.light_color=Color("#fff0c8")
-	sun.light_energy=1.15
+	sun.rotation_degrees=Vector3(-36,-52,0)
+	sun.light_color=Color("#ffe2be")
+	sun.light_energy=0.70
 	sun.directional_shadow_max_distance=48.0
 	sun.shadow_enabled=true
 	add_child(sun)
@@ -161,11 +164,12 @@ func rebuild_site()->void:
 	campus_lamps.clear()
 	var n:float=float(model.size)
 	var length:float=n+5.0
-	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+40,0.35,length+40),"#648c60")
+	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+24,0.35,length+24),"#648c60")
+	box3(site,Vector3(n/2-0.8,-0.14,n/2+0.6),Vector3(n+8.2,0.20,n+6.0),"#899b81")
 	box3(site,Vector3(n/2,-0.03,n/2),Vector3(n+0.32,0.16,n+0.32),"#a8afb2")
 	for x in range(model.size):
 		for z in range(model.size):
-			var tile_color:String="#c3d6d5" if z%3==2 else ("#e7e0d2" if (x+z)%2==0 else "#dcd7c9")
+			var tile_color:String="#a7c4cc" if z%3==2 else ("#c9c6bd" if (x+z)%2==0 else "#bbbdb8")
 			box3(site,Vector3(x+0.5,0.055,z+0.5),Vector3(0.986,0.09,0.986),tile_color)
 	# Cutaway walls: back and left, transparent glazing between pale structural pillars.
 	for i in range(model.size):
@@ -222,7 +226,8 @@ func rebuild_site()->void:
 		box3(site,Vector3(-1.75,0.58,n-2.2),Vector3(0.45,0.94,0.45),"#4c777b")
 		box3(site,Vector3(-1.75,0.73,n-1.96),Vector3(0.35,0.40,0.03),"#92d8c9")
 	build_architecture(n)
-	camera.size=n*1.20+3.5
+	build_premium_campus(n)
+	camera.size=n*1.16+3.8
 	camera.position=Vector3(n*0.5+15,14,n*0.5+18)
 	camera.look_at(Vector3(n*0.5+0.9,0,n*0.5-0.9))
 	rebuild_devices()
@@ -235,7 +240,11 @@ func rebuild_devices()->void:
 		var x:float=cell.x+0.5
 		var z:float=cell.y+0.5
 		var tint:String="#"+str(Business.ITEMS[kind].color)
-		box3(props,Vector3(x,0.10,z),Vector3(0.86,0.07,0.88),"#81989a")
+		if kind in [10,19]:
+			tint="#af83e9"
+		box3(props,Vector3(x,0.12,z),Vector3(0.86,0.07,0.88),"#576c76")
+		for edge in [-0.37,0.37]:
+			box3(props,Vector3(x+edge,0.16,z),Vector3(0.025,0.015,0.76),"#59e9ef")
 		var family:int=Business.FAMILY[kind]
 		if family in [0,1,2,5]:
 			beveled_rack(props,Vector3(x,0.93,z),Vector3(0.67,1.65,0.67),0.035,"#283d49")
@@ -248,6 +257,8 @@ func rebuild_devices()->void:
 				box3(props,Vector3(x,0.31+0.18*i,z+0.347),Vector3(0.56,0.125,0.045),"#142b38")
 				box3(props,Vector3(x-0.08,0.31+0.18*i,z+0.373),Vector3(0.31,0.032,0.022),tint)
 				box3(props,Vector3(x+0.21,0.31+0.18*i,z+0.373),Vector3(0.04,0.04,0.025),"#95f6bf")
+				for port in range(4):
+					box3(props,Vector3(x-0.20+port*0.08,0.27+0.18*i,z+0.373),Vector3(0.038,0.017,0.019),"#758d99")
 		else:
 			beveled_rack(props,Vector3(x,0.54,z),Vector3(0.78,0.84,0.78),0.035,"#d3d9d6")
 			box3(props,Vector3(x,0.99,z),Vector3(0.6,0.055,0.6),"#46606a")
@@ -264,6 +275,9 @@ func rebuild_devices()->void:
 			box3(props,Vector3(x,0.54,z+0.405),Vector3(0.29,0.29,0.04),tint)
 		if family in [0,1,2,5]:
 			box3(props,Vector3(x+0.34,0.95,z),Vector3(0.025,1.4,0.48),"#344a55")
+			for vent in range(12):
+				box3(props,Vector3(x+0.356,0.34+vent*0.10,z),Vector3(0.012,0.028,0.40),"#182f39")
+			box3(props,Vector3(x+0.36,0.24,z+0.15),Vector3(0.012,0.10,0.14),"#f9c46e")
 			box3(props,Vector3(x,0.19,z+0.48),Vector3(0.79,0.035,0.19),"#4b6c78")
 			for j in range(5):
 				box3(props,Vector3(x-0.30+j*0.15,0.211,z+0.48),Vector3(0.035,0.013,0.15),"#8ba5ad")
@@ -286,10 +300,11 @@ func style(fill:Color,edge:Color)->StyleBoxFlat:
 	s.bg_color=fill
 	s.border_color=edge
 	s.set_border_width_all(2)
+	s.border_blend=true
 	s.set_corner_radius_all(16)
 	s.set_content_margin_all(10)
 	s.shadow_color=Color("#10282c55")
-	s.shadow_size=8
+	s.shadow_size=10
 	s.shadow_offset=Vector2(0,3)
 	return s
 func label(text:String,px:int=20,tint:Color=CREAM)->Label:
@@ -331,6 +346,7 @@ func setup_ui()->void:
 	game_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var header:=panel(game_hud)
 	var hp:PanelContainer=header.get_parent()
+	hp.add_theme_stylebox_override("panel",style(Color("#0c3039ed"),Color("#7dc7bc")))
 	hp.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hp.offset_left=12
 	hp.offset_right=-12
@@ -353,6 +369,7 @@ func setup_ui()->void:
 	row.add_child(button("Next day",advance_day))
 	row.add_child(button("×3",func():speed=3.0 if speed==1 else 1.0))
 	row.add_child(button("Save",save_game))
+	make_world_bubbles()
 	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
 	right_panel=rp
@@ -360,7 +377,9 @@ func setup_ui()->void:
 	rp.offset_left=-338
 	rp.offset_right=-14
 	rp.offset_top=105
-	right.add_child(label("GETTING STARTED",23,GOLD))
+	var mission_header:=panel(right)
+	(mission_header.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#5b481d"),GOLD))
+	mission_header.add_child(label("★  OPERATING GOALS",21,GOLD))
 	for task in ["Open your office","Install core equipment","Sign first customer","Hire an employee"]:
 		var task_card:=panel(right)
 		var line:=label(task,18)
@@ -378,7 +397,7 @@ func setup_ui()->void:
 		utility_meters.append(meter)
 	var customer:=panel(right)
 	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#e9dfc7"),GOLD))
-	customer.add_child(label("CUSTOMER ORDER",20,Color("#24494a")))
+	customer.add_child(label("★  CUSTOMER ORDER",20,Color("#24494a")))
 	order=label("",18,Color("#193d40"))
 	order.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	customer.add_child(order)
@@ -396,6 +415,7 @@ func setup_ui()->void:
 	for title in ["Equipment","Rooms","Staff","Clients","Upgrade","Expand"]:
 		var key:String=title
 		var b:=button(title,func():open_menu(key))
+		b.add_theme_font_size_override("font_size",23)
 		b.icon=load("res://art/"+key.to_lower()+".svg")
 		b.expand_icon=true
 		b.add_theme_constant_override("icon_max_width",36)
@@ -436,6 +456,10 @@ func refresh()->void:
 	utility_meters[0].value=100.0*model.demand()/maxf(1.0,model.capacity())
 	utility_meters[1].value=100.0*model.power()/maxf(1.0,model.supply())
 	utility_meters[2].value=100.0*model.heat()/maxf(1.0,model.cooling())
+	if metric_bubbles.size()==3:
+		metric_bubbles[0].text="RACKS  %d / %d" % [model.devices.size(),model.size*(model.size-floori(float(model.size)/3.0))]
+		metric_bubbles[1].text="POWER  %.1f / %.1f kW" % [model.power()/1000.0,model.supply()/1000.0]
+		metric_bubbles[2].text="TEAM  %d / 8" % model.staff
 	var idx:int=next_client()
 	if idx>=0:
 		var c:Dictionary=Business.CLIENTS[idx]
@@ -563,8 +587,8 @@ func show_title()->void:
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
 	p.offset_left=45
 	p.offset_right=540
-	p.offset_top=-280
-	p.offset_bottom=280
+	p.offset_top=-305
+	p.offset_bottom=305
 	p.add_theme_stylebox_override("panel",style(Color("#12343be8"),Color("#82bfb0")))
 	sun.rotation_degrees=Vector3(-28,-55,0)
 	sun.light_color=Color("#ffdbad")
@@ -574,7 +598,7 @@ func show_title()->void:
 	logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.custom_minimum_size=Vector2(420,180)
-	logo.custom_minimum_size=Vector2(0,80)
+	logo.custom_minimum_size=Vector2(0,135)
 	v.add_child(logo)
 	var name:=label("DATA CENTER",34)
 	name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -591,6 +615,7 @@ func show_title()->void:
 	v.add_child(button("Exit",func():get_tree().quit()))
 func _process(delta:float)->void:
 	phase+=delta
+	update_world_bubbles()
 	if is_instance_valid(notice) and phase>notice_until:
 		notice.hide()
 	for i in range(staff_nodes.size()):
@@ -646,7 +671,7 @@ func start_new()->void:
 	close_menu()
 	model=Business.new()
 	sun.rotation_degrees=Vector3(-40,-45,0)
-	sun.light_color=Color("#fff0c8")
+	sun.light_color=Color("#ffe2be")
 	rebuild_site()
 	game_hud.show()
 	refresh()
@@ -710,6 +735,7 @@ func capture_reboot()->void:
 	close_menu()
 	populate_showcase()
 	refresh()
+	notice.hide()
 	if not await save_frame("expanded-showcase"):
 		get_tree().quit(1)
 		return
@@ -939,7 +965,7 @@ func continue_game()->void:
 		title_screen=null
 	model=restored
 	sun.rotation_degrees=Vector3(-40,-45,0)
-	sun.light_color=Color("#fff0c8")
+	sun.light_color=Color("#ffe2be")
 	rebuild_site()
 	game_hud.show()
 	refresh()
@@ -1053,6 +1079,8 @@ func place_asset(parent:Node3D,key:String,pos:Vector3,target:float,by_height:boo
 	holder.position=pos
 	holder.rotation.y=yaw
 	holder.add_child(item)
+	if key in ["tree","oak","bush","flowers","plant","truck","car"]:
+		apply_palette(item,key)
 	var bounds:Dictionary={"box":AABB(),"valid":false}
 	mesh_bounds(item,Transform3D.IDENTITY,bounds)
 	if not bounds.valid:
@@ -1107,3 +1135,108 @@ func beveled_rack(parent:Node3D,pos:Vector3,dimensions:Vector3,bevel:float,color
 	parent.add_child(node)
 	node.position=pos
 	return node
+
+func apply_palette(node:Node,key:String)->void:
+	if node is MeshInstance3D:
+		var mesh_node:=node as MeshInstance3D
+		if mesh_node.mesh!=null:
+			for surface in range(mesh_node.mesh.get_surface_count()):
+				var source:Material=mesh_node.get_active_material(surface)
+				if source is StandardMaterial3D:
+					var cache_key:String=key+":"+str(source.get_instance_id())
+					if not palette_cache.has(cache_key):
+						var m:StandardMaterial3D=source.duplicate()
+						m.roughness=0.86
+						m.metallic=0.0
+						if m.albedo_texture!=null:
+							var img:Image=m.albedo_texture.get_image()
+							if img!=null and not img.is_empty():
+								if img.is_compressed():
+									img.decompress()
+								img.convert(Image.FORMAT_RGBA8)
+								if img.get_width()>256 or img.get_height()>256:
+									img.resize(256,256,Image.INTERPOLATE_NEAREST)
+								for y in range(img.get_height()):
+									for x in range(img.get_width()):
+										img.set_pixel(x,y,remap_color(img.get_pixel(x,y),key))
+								m.albedo_texture=ImageTexture.create_from_image(img)
+						else:
+							m.albedo_color=remap_color(m.albedo_color,key)
+						palette_cache[cache_key]=m
+					mesh_node.set_surface_override_material(surface,palette_cache[cache_key])
+	for child in node.get_children():
+		apply_palette(child,key)
+
+func remap_color(c:Color,key:String)->Color:
+	if key in ["tree","oak","bush","plant","flowers"] and c.g>c.r*1.10 and c.b>c.r*1.08:
+		var result:=Color.from_hsv(0.27 if key!="flowers" else 0.93,0.61,clampf(c.v*0.72,0.15,0.82),c.a)
+		return result
+	if key in ["car","truck"] and c.s>0.38:
+		return Color.from_hsv(0.51,0.19 if key=="car" else 0.46,c.v*0.85,c.a)
+	return c
+
+func build_premium_campus(n:float)->void:
+	# New campus lighting: wall washers, inset rack aisles and illuminated entrance.
+	for x in range(model.size):
+		for z in range(model.size):
+			if z%3==2:
+				for line in range(3):
+					box3(site,Vector3(x+0.5,0.105,z+0.20+line*0.24),Vector3(0.72,0.015,0.055),"#6f8995")
+				box3(site,Vector3(x+0.5,0.12,z+0.08),Vector3(0.78,0.012,0.022),"#59e9ef")
+	for i in range(model.size):
+		var px:float=float(i)+0.5
+		box3(site,Vector3(px,1.80,0.18),Vector3(0.75,0.035,0.04),"#59e9ef")
+		if i%2==0:
+			var light:=OmniLight3D.new()
+			site.add_child(light)
+			light.position=Vector3(px,1.35,n+0.6)
+			light.light_color=Color("#ffd49a")
+			light.light_energy=0.22
+			light.omni_range=2.8
+			campus_lamps.append(light)
+			cylinder3(site,Vector3(px,0.32,n+1.15),0.06,0.48,"#40555b")
+			cylinder3(site,Vector3(px,0.59,n+1.15),0.075,0.13,"#f9c46e")
+	for p in [Vector3(-1.1,1.55,1.2),Vector3(-1.0,1.35,n-1.15)]:
+		var lamp:=OmniLight3D.new()
+		site.add_child(lamp)
+		lamp.position=p
+		lamp.light_color=Color("#ffd6a3")
+		lamp.light_energy=0.38
+		lamp.omni_range=2.9
+	var wall:=box3(site,Vector3(-2.00,1.08,1.78),Vector3(0.06,0.53,1.25),"#153b48")
+	for i in range(7):
+		var h:float=0.08+0.045*float((i*5)%7)
+		box3(site,Vector3(-1.962,0.88+h/2.0,1.31+0.145*i),Vector3(0.025,h,0.09),"#59e9ef")
+	var sign:=box3(site,Vector3(-0.80,0.48,n+3.52),Vector3(1.90,0.66,0.14),"#183f48")
+	box3(site,Vector3(-0.8,0.86,n+3.52),Vector3(1.98,0.045,0.18),"#59e9ef")
+	var caption:=Label3D.new()
+	caption.text="DATA CENTER"
+	caption.font_size=38
+	caption.pixel_size=0.0045
+	caption.modulate=Color("#e1fff6")
+	site.add_child(caption)
+	caption.position=Vector3(-0.8,0.48,n+3.61)
+
+func make_world_bubbles()->void:
+	for i in range(3):
+		var p:=PanelContainer.new()
+		game_hud.add_child(p)
+		p.add_theme_stylebox_override("panel",style(Color("#103b45e8"),Color("#6dd7c7")))
+		p.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var l:=label("",16,MINT)
+		l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		p.add_child(l)
+		metric_panels.append(p)
+		metric_bubbles.append(l)
+
+func update_world_bubbles()->void:
+	if metric_panels.size()!=3 or not is_instance_valid(camera):
+		return
+	var n:float=float(model.size)
+	var places:Array[Vector3]=[Vector3(n*0.50,2.15,0.5),Vector3(n-0.15,1.70,n-0.9),Vector3(-1.08,1.48,1.1)]
+	var view:Vector2=get_viewport().get_visible_rect().size
+	for i in range(3):
+		var p:PanelContainer=metric_panels[i]
+		var target:Vector2=camera.unproject_position(places[i])
+		p.position=target-Vector2(p.size.x/2.0,p.size.y+12)
+		p.visible=not is_instance_valid(modal) and not is_instance_valid(title_screen) and target.x>20 and target.x<view.x-380 and target.y>150 and target.y<view.y-160 and (model.devices.size()>0 if i!=2 else model.staff>0)
