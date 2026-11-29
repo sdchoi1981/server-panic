@@ -43,6 +43,18 @@ var fill_sun:DirectionalLight3D
 var roof_sections:Array[Node3D]=[]
 var roof_button:Button
 var exterior_mode:bool=false
+var journey_title:Label
+var journey_progress:ProgressBar
+var journey_caption:Label
+var order_art:TextureRect
+var order_name:Label
+var order_revenue:Label
+var order_progress:ProgressBar
+var placement_panel:PanelContainer
+var placement_label:Label
+var placement_ghost:Node3D
+var run_button:Button
+var speed_button:Button
 var button_skins:Dictionary={}
 var sun:DirectionalLight3D
 var shop_group:int=0
@@ -356,9 +368,11 @@ func setup_ui()->void:
 		var value:=label("",23,MINT if key=="DAILY PROFIT" else GOLD if key=="CASH" else CREAM)
 		stat.add_child(value)
 		stat_values.append(value)
-	row.add_child(button("Ⅱ / ▶",func():running=not running;refresh()))
+	run_button=button("▶",func():running=not running;refresh())
+	row.add_child(run_button)
 	row.add_child(button("Next day",advance_day))
-	row.add_child(button("×3",func():speed=3.0 if speed==1 else 1.0))
+	speed_button=button("1×",func():speed=3.0 if speed==1 else 1.0;refresh())
+	row.add_child(speed_button)
 	row.add_child(button("Save",save_game))
 	roof_button=button("Roof",toggle_exterior)
 	roof_button.add_theme_font_size_override("font_size",16)
@@ -371,14 +385,16 @@ func setup_ui()->void:
 	rp.offset_left=-338
 	rp.offset_right=-14
 	rp.offset_top=105
-	var mission_header:=panel(right)
-	(mission_header.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#5b481d"),GOLD))
-	mission_header.add_child(label("★  OPERATING GOALS",21,GOLD))
-	for task in ["Open your office","Install core equipment","Sign first customer","Hire an employee"]:
-		var task_card:=panel(right)
-		var line:=label(task,18)
-		task_card.add_child(line)
-		task_labels.append(line)
+	var journey:=panel(right)
+	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#123c47"),Color("#77bdb4")))
+	journey.add_child(label("YOUR COMPANY JOURNEY",15,GOLD))
+	journey_title=label("",25,CREAM)
+	journey_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	journey.add_child(journey_title)
+	journey_progress=make_meter()
+	journey.add_child(journey_progress)
+	journey_caption=label("",15,MINT)
+	journey.add_child(journey_caption)
 	for title in ["Capacity","Power","Cooling"]:
 		var line:=HBoxContainer.new()
 		right.add_child(line)
@@ -390,20 +406,31 @@ func setup_ui()->void:
 		line.add_child(meter)
 		utility_meters.append(meter)
 	var customer:=panel(right)
-	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#e9dfc7"),GOLD))
-	customer.add_child(label("★  CUSTOMER ORDER",20,Color("#24494a")))
-	order=label("",18,Color("#193d40"))
+	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#ede6d1"),GOLD))
+	customer.add_child(label("★  NEXT OPPORTUNITY",16,Color("#61522e")))
+	order_art=TextureRect.new()
+	order_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	order_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	order_art.custom_minimum_size.y=96
+	customer.add_child(order_art)
+	order_name=label("",24,Color("#193d40"))
+	customer.add_child(order_name)
+	order_revenue=label("",24,Color("#207a5d"))
+	customer.add_child(order_revenue)
+	order=label("",17,Color("#193d40"))
 	order.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	customer.add_child(order)
+	order_progress=make_meter()
+	customer.add_child(order_progress)
 	action_button=button("Prepare order",next_action,true)
 	make_action(action_button)
 	customer.add_child(action_button)
 	var nav:=panel(game_hud)
 	var np:PanelContainer=nav.get_parent()
 	np.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	np.offset_left=50
-	np.offset_right=-50
-	np.offset_top=-100
+	np.offset_left=65
+	np.offset_right=-65
+	np.offset_top=-115
 	np.offset_bottom=-12
 	var links:=HBoxContainer.new()
 	nav.add_child(links)
@@ -413,10 +440,14 @@ func setup_ui()->void:
 		b.add_theme_font_size_override("font_size",24)
 		b.icon=load("res://art/"+key.to_lower()+".svg")
 		b.expand_icon=true
-		b.add_theme_constant_override("icon_max_width",46)
-		b.custom_minimum_size.y=66
+		b.add_theme_constant_override("icon_max_width",42)
+		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size.y=82
+		b.add_theme_font_size_override("font_size",19)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		links.add_child(b)
+	build_placement_panel()
 	overlay=Control.new()
 	ui.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -443,11 +474,25 @@ func refresh()->void:
 	var values:Array=["Lv.%d" % model.rank,"$%d" % model.cash,"%+d/day" % model.profit,"%.0f / 100" % model.reputation,"%03d" % model.day]
 	for i in range(stat_values.size()):
 		stat_values[i].text=values[i]
-	var done:Array=[true,model.capacity()>0,not model.clients.is_empty(),model.staff>0]
-	var tasks:Array=["Open your office","Install core equipment","Sign first customer","Hire an employee"]
-	for i in range(task_labels.size()):
-		task_labels[i].text=("✓  " if done[i] else "○  ")+tasks[i]
-		task_labels[i].add_theme_color_override("font_color",MINT if done[i] else CREAM)
+	var done:Array=[model.capacity()>0,not model.clients.is_empty(),model.staff>0,model.profit>0]
+	var step:int=0
+	for check in done:
+		if check:
+			step+=1
+	journey_progress.value=step*25
+	journey_caption.text="%d / 4 startup milestones" % step
+	if model.capacity()==0:
+		journey_title.text="Build your first service"
+	elif model.clients.is_empty():
+		journey_title.text="Sign your first customer"
+	elif model.staff==0:
+		journey_title.text="Hire a technician"
+	elif model.profit<=0:
+		journey_title.text="Earn your first profit"
+	else:
+		journey_title.text="Grow your business"
+	run_button.text="Ⅱ" if running else "▶"
+	speed_button.text="%d×" % int(speed)
 	utility_meters[0].value=100.0*model.demand()/maxf(1.0,model.capacity())
 	utility_meters[1].value=100.0*model.power()/maxf(1.0,model.supply())
 	utility_meters[1].modulate=Color("#ff9c87") if model.power()>model.supply() else Color.WHITE
@@ -460,17 +505,33 @@ func refresh()->void:
 	var idx:int=next_client()
 	if idx>=0:
 		var c:Dictionary=Business.CLIENTS[idx]
-		order.text="%s\n%s\n\nCapacity needed: %d\nDaily revenue: $%d\nSigning bonus: $%d" % [c.name,c.industry,c.load,c.fee,c.bonus]
-		action_button.text="Accept order" if model.capacity()>=model.demand()+int(c.load) else "Prepare equipment"
+		var available:int=maxi(0,model.capacity()-model.demand())
+		order_art.texture=load("res://art/client_"+["garage","cloud","games"][idx]+".svg")
+		order_name.text=str(c.name)
+		order_revenue.text="+$%d / day" % c.fee
+		order.text="%s\nCapacity %d / %d\nSigning bonus $%d" % [c.industry,mini(available,int(c.load)),c.load,c.bonus]
+		order_progress.value=100.0*available/maxf(1.0,float(c.load))
+		action_button.text="Sign contract" if available>=int(c.load) else "Build equipment"
 	else:
-		order.text="All launch customers signed.\nGrow your company!"
+		order_art.texture=preload("res://art/rank_3.svg")
+		order_name.text="Ready to expand"
+		order_revenue.text="$%d / day" % model.profit
+		order.text="All launch contracts signed. Expand the facility and reach your next company rank."
+		order_progress.value=100
 		action_button.text="Company growth"
+	if model.capacity()>0 and not model.clients.is_empty() and model.staff==0:
+		action_button.text="Hire technician"
+	update_placement_panel()
+
 func next_client()->int:
 	for i in range(Business.CLIENTS.size()):
 		if not i in model.clients:
 			return i
 	return -1
 func next_action()->void:
+	if model.capacity()>0 and not model.clients.is_empty() and model.staff==0:
+		open_menu("Staff")
+		return
 	var idx:int=next_client()
 	if idx<0:
 		open_menu("Expand")
@@ -494,8 +555,7 @@ func open_menu(key:String)->void:
 	if exterior_mode and key in ["Equipment","Upgrade","Expand"]:
 		toggle_exterior()
 	close_menu()
-	selected=-1
-	cursor.hide()
+	cancel_placement()
 	ui.move_child(overlay,ui.get_child_count()-1)
 	dimmer.show()
 	right_panel.hide()
@@ -649,16 +709,26 @@ func cell_at(pos:Vector2)->Vector2i:
 		return Vector2i(-1,-1)
 	return Vector2i(floori(hit.x),floori(hit.z))
 func _unhandled_input(event:InputEvent)->void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+		if is_instance_valid(modal):
+			close_menu()
+		else:
+			cancel_placement()
+		return
 	if is_instance_valid(title_screen) or is_instance_valid(modal):
 		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_B: open_menu("Equipment")
+			KEY_C: open_menu("Clients")
+			KEY_N: advance_day()
+			KEY_R: toggle_exterior()
 	if event is InputEventMouseMotion and selected>=0:
 		var cell:Vector2i=cell_at(event.position)
-		cursor.visible=model.valid(cell) and not model.devices.has(cell)
-		cursor.position=Vector3(cell.x+0.5,0.14,cell.y+0.5)
+		move_placement_preview(cell)
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index==MOUSE_BUTTON_RIGHT:
-			selected=-1
-			cursor.hide()
+			cancel_placement()
 		elif event.button_index==MOUSE_BUTTON_LEFT:
 			var cell:Vector2i=cell_at(event.position)
 			if selected>=0 and model.place(selected,cell):
@@ -666,6 +736,7 @@ func _unhandled_input(event:InputEvent)->void:
 				refresh()
 				flash("Installed: "+str(Business.ITEMS[selected].name))
 				play_cue("build")
+				move_placement_preview(cell)
 			elif selected<0 and model.devices.has(cell):
 				inspected=cell
 				open_menu("Upgrade")
@@ -742,6 +813,14 @@ func capture_reboot()->void:
 	if not await save_frame("equipment-shop"):
 		get_tree().quit(1)
 		return
+	close_menu()
+	selected=0
+	start_placement_preview()
+	move_placement_preview(Vector2i(0,1))
+	if not await save_frame("equipment-placement"):
+		get_tree().quit(1)
+		return
+	cancel_placement()
 	open_menu("Clients")
 	if not await save_frame("customer-contracts"):
 		get_tree().quit(1)
@@ -956,6 +1035,7 @@ func build_shop(v:VBoxContainer)->void:
 	var buy:=button("Buy & place  $%d" % item.cost,func():
 		selected=shop_choice
 		close_menu()
+		start_placement_preview()
 		flash("Choose an empty tile. Right click to cancel."),true)
 	buy.disabled=model.cash<int(item.cost)
 	make_action(buy)
@@ -1373,8 +1453,7 @@ func toggle_exterior()->void:
 	exterior_mode=not exterior_mode
 	for section in roof_sections:
 		section.visible=exterior_mode
-	cursor.hide()
-	selected=-1
+	cancel_placement()
 	if is_instance_valid(roof_button):
 		roof_button.text="Inside" if exterior_mode else "Roof"
 
@@ -1437,3 +1516,54 @@ func build_campus_envelope(n:float)->void:
 		side_glass.material_override=glass_material()
 		box3(roof,Vector3(n+0.09,1.06,z-0.47),Vector3(0.10,2.07,0.07),"#687e85")
 	roof.visible=exterior_mode
+
+func build_placement_panel()->void:
+	var v:=panel(game_hud)
+	placement_panel=v.get_parent()
+	placement_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	placement_panel.offset_left=-360
+	placement_panel.offset_right=360
+	placement_panel.offset_top=-235
+	placement_panel.offset_bottom=-128
+	var row:=HBoxContainer.new()
+	v.add_child(row)
+	placement_label=label("",20,GOLD)
+	placement_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(placement_label)
+	row.add_child(button("Cancel",cancel_placement))
+	v.add_child(label("Left click to place · Right click / Esc to cancel",16,MINT))
+	placement_panel.hide()
+
+func update_placement_panel()->void:
+	if not is_instance_valid(placement_panel):
+		return
+	placement_panel.visible=selected>=0 and not exterior_mode and not is_instance_valid(modal)
+	if selected>=0:
+		var item:Dictionary=Business.ITEMS[selected]
+		placement_label.text="%s · $%d per unit" % [item.name,item.cost]
+
+func start_placement_preview()->void:
+	if is_instance_valid(placement_ghost):
+		placement_ghost.queue_free()
+	placement_ghost=equipment_art.build(self,selected,1)
+	placement_ghost.hide()
+	update_placement_panel()
+
+func move_placement_preview(cell:Vector2i)->void:
+	var valid:bool=model.valid(cell) and not model.devices.has(cell) and model.cash>=int(Business.ITEMS[selected].cost)
+	cursor.visible=valid
+	cursor.position=Vector3(cell.x+0.5,0.14,cell.y+0.5)
+	if is_instance_valid(placement_ghost):
+		placement_ghost.visible=valid
+		placement_ghost.position=Vector3(cell.x+0.5,0.12,cell.y+0.5)
+	update_placement_panel()
+	if not valid:
+		placement_label.text+=" · unavailable"
+
+func cancel_placement()->void:
+	selected=-1
+	cursor.hide()
+	if is_instance_valid(placement_ghost):
+		placement_ghost.queue_free()
+		placement_ghost=null
+	update_placement_panel()
