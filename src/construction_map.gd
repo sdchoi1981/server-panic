@@ -1196,7 +1196,10 @@ func draw_overhead_network(tile: Vector2,active: Dictionary) -> void:
 			var b: Vector2i=model.parse_cell(edge[1])
 			var live: bool=active.has(edge[0]) and active.has(edge[1]) and visual_power>0.0
 			var cursor:=a
-			while cursor!=b:
+			# A Manhattan path has exactly this many segments; it cannot loop forever.
+			if not model.valid_cell(a) or not model.valid_cell(b):
+				continue
+			for step in range(absi(b.x-a.x)+absi(b.y-a.y)):
 				var next_cell:=cursor
 				if cursor.x!=b.x:
 					next_cell.x+=1 if b.x>cursor.x else -1
@@ -1209,6 +1212,7 @@ func draw_overhead_network(tile: Vector2,active: Dictionary) -> void:
 				_tray_segments[k]=[cursor,next_cell,enabled]
 				_tray_anchors[cursor]=true
 				_tray_anchors[next_cell]=true
+				cursor=next_cell
 	var anchors: Dictionary=_tray_anchors
 	var segments: Dictionary=_tray_segments
 	# Support rods attach to rack tops or floor posts on free cells; no collision state changes.
