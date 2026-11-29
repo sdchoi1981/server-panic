@@ -1,6 +1,10 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "New game": ["새 게임","ニューゲーム","新游戏"],
+ "Continue": ["이어하기","続きから","继续游戏"],
+ "Sandbox": ["샌드박스","サンドボックス","沙盒"],
+ "Build a company from zero and grow into a global provider.": ["빈 전산실에서 창업하여 글로벌 데이터센터 기업으로 성장하세요.","ゼロから創業してグローバル事業者へ成長。","从零创业，成长为全球数据中心运营商。"],
  "Start founder journey": ["창업 모드 시작","創業モードを開始","开启创业模式"],
  "Founder journey": ["창업 성장 여정","創業の道","创业之旅"],
  "Found your company": ["회사 설립","会社を設立","创立公司"],
