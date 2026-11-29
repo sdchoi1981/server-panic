@@ -71,6 +71,11 @@ const EXTRA_KEYS = ["router","switch","balancer","ups","generator","cooler"]
 const ART_KEYS = ["server", "database", "cache", "network", "firewall", "ddos", "backup", "security"]
 var floating_effects: Array = []
 var construction_pulses: Array = []
+var living_model: int=0
+var visitor_since: float=0.0
+var visitor_stage: int=-1
+var delivery_pulses: Array=[]
+var visitor_cache: Dictionary={}
 const COLORS = {"server": Color("#4ca7d8"), "database": Color("#a48ee3"), "network": Color("#4ad9bc"), "cache": Color("#e9bd73"), "firewall": Color("#ff8b79"), "ddos": Color("#ee687c"), "backup": Color("#8bb5d1"), "security": Color("#85cf93")}
 const ICONS = {
 	"server": preload("res://assets/lucide/server.svg"),
@@ -121,6 +126,13 @@ func _process(delta: float) -> void:
 	if model!=null:
 		navigation.advance(model,delta)
 		var identity: int = model.get_instance_id()
+		if living_model!=identity:
+			living_model=identity
+			delivery_pulses.clear()
+			visitor_stage=-1
+		if visitor_stage!=model.startup.stage:
+			visitor_stage=model.startup.stage
+			visitor_since=phase
 		if identity!=previous_model:
 			previous_model = identity
 			staff_facing.clear()
@@ -130,6 +142,9 @@ func _process(delta: float) -> void:
 			if model.incident=="None":
 				recovery_until = phase+3.0
 			previous_incident = model.incident
+	for i in range(delivery_pulses.size()-1,-1,-1):
+		if phase-float(delivery_pulses[i].start)>1.4:
+			delivery_pulses.remove_at(i)
 	for i in range(construction_pulses.size()-1,-1,-1):
 		if phase-float(construction_pulses[i].start)>0.85:
 			construction_pulses.remove_at(i)
@@ -436,6 +451,8 @@ func _draw_scene() -> void:
 			_staff_depth[depth]=[]
 		_staff_depth[depth].append([agent,pos])
 	draw_world_district(n,tile)
+	if model.startup.enabled or cinematic:
+		draw_living_grounds(n,tile)
 	draw_plinth(n,tile)
 	if exterior:
 		draw_premium_grounds(n,tile)
@@ -559,7 +576,7 @@ func _draw_scene() -> void:
 			if model.layout.has(id):
 				var rack_point := project_cell(x+0.5,y+0.5)
 				var rack_key: String = str(model.layout[id])
-				draw_rack(rack_point,rack_key,tile,x+y,model.rotation_at(Vector2i(x,y)))
+				draw_rack(rack_point,rack_key,tile,x+y,model.rotation_at(Vector2i(x,y)),model.equipment_level(id))
 				draw_operating_device(rack_point,tile,rack_key,id,model.rotation_at(Vector2i(x,y)))
 				var tier: int=model.equipment_level(id)
 				if tier>1 and tile.x>=30.0:
@@ -592,6 +609,10 @@ func _draw_scene() -> void:
 				motion = work_direction(Vector2i(agent.cell),int(agent.index))
 			draw_staff(project_cell(pos.x+0.5,pos.y+0.5),tile,int(agent.index),bool(agent.working),agent.cell!=agent.next,motion)
 
+	if model.startup.active() and model.startup.stage in [1,3,5] and not cinematic:
+		draw_customer_visitor(n,tile,font)
+	for delivery in delivery_pulses:
+		draw_delivery(delivery,tile,font)
 	if tray_view_active():
 		draw_overhead_network(tile,active)
 	if model.valid_cell(hover) and not selected.is_empty() and not model.layout.has(model.cell_id(hover)):
@@ -623,19 +644,26 @@ func _draw_scene() -> void:
 		draw_scene_caption(font,n)
 	draw_incident_banner(font)
 
-func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: int = 0) -> void:
+func draw_rack(p: Vector2, key: String, tile: Vector2, index: int, orientation: int = 0, tier: int=1) -> void:
 	var new_art: bool = key in RC29_KEYS or (Rc11Art.EQUIPMENT.has(key) and Rc11Art.texture()!=null) or key in Rc12Art.EQUIPMENT or key in ENTERPRISE_KEYS
 	var side := industrial_side(key,tile) if key in RC29_KEYS else tile.x*(1.80 if new_art else 2.05)
 	var target := industrial_target(p,key,tile) if key in RC29_KEYS else Rect2((p-Vector2(side*0.5,side*(0.95 if new_art else 0.91))).round(),Vector2.ONE*side)
 	if not key in RC29_KEYS:
 		draw_soft_shadow(p,tile.x*0.70,tile.y*0.48)
 	var sprite := equipment_art(key)
+	var tint: Color=Color.WHITE if tier<=1 else Color.WHITE.lerp(Color(EQUIPMENT_LEVELS.COLORS[tier-1]),0.22)
 	if orientation==1:
 		draw_set_transform(p,0.0,Vector2(-1,1))
-		draw_texture_rect(sprite,Rect2(target.position-p,target.size),false)
+		draw_texture_rect(sprite,Rect2(target.position-p,target.size),false,tint)
 		draw_set_transform(Vector2.ZERO)
 	else:
-		draw_texture_rect(sprite,target,false)
+		draw_texture_rect(sprite,target,false,tint)
+	if tier>1:
+		var trim: Color=Color(EQUIPMENT_LEVELS.COLORS[tier-1])
+		var xoff: float=side*(0.16 if orientation==1 else -0.16)
+		for segment in range(tier-1):
+			var spot:=p+Vector2(xoff,-side*(0.20+float(segment)*0.075))
+			draw_rect(Rect2(spot,Vector2(maxf(2.0,side*0.06),maxf(1.0,side*0.025))),trim)
 
 	if not new_art and key in ["server","database","backup","firewall","ddos","ips"]:
 		var trim_a := target.position+Vector2(side*0.23,side*0.27)
@@ -849,6 +877,8 @@ func draw_soft_shadow(p: Vector2, rx: float, ry: float) -> void:
 func draw_stage() -> void:
 	var night := model!=null and is_night()
 	draw_texture_rect_region(STAGE_ART,Rect2(Vector2.ZERO,size),Rect2(0,512 if night else 0,1024,512))
+	if not night and model!=null and (model.startup.enabled or cinematic):
+		draw_rect(Rect2(Vector2.ZERO,size),Color("#90c2a82c"))
 	# A restrained presentation grid, not an outdoor environment.
 	if graphics_quality==0:
 		return
@@ -1779,3 +1809,60 @@ func draw_industrial_aisle(cell: Vector2i,tile: Vector2,kind: int) -> void:
 		var font:=get_theme_default_font()
 		draw_string_outline(font,p+Vector2(-5,4),"C" if cold else "H",HORIZONTAL_ALIGNMENT_LEFT,-1,13,3,Color("#24343e"))
 		draw_string(font,p+Vector2(-5,4),"C" if cold else "H",HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("#e8f7fa") if cold else Color("#ffe4be"))
+
+# Visitors are presentation-only avatars; never added to paid staff or contracts.
+func visitor_portrait(retailer: bool) -> AtlasTexture:
+	var index: int=2 if retailer else 1
+	if not visitor_cache.has(index):
+		var art:=AtlasTexture.new()
+		art.atlas=Rc13Art.STAFF
+		art.region=Rc13Art.worker_region(index,false,0)
+		visitor_cache[index]=art
+	return visitor_cache[index]
+
+func animate_new_equipment(before: Dictionary) -> void:
+	for id in model.layout:
+		if not before.has(id):
+			var cell: Vector2i=model.parse_cell(str(id))
+			construction_pulses.append({"cell":cell,"start":phase})
+			delivery_pulses.append({"cell":cell,"start":phase})
+	queue_redraw()
+
+func draw_delivery(delivery: Dictionary,tile: Vector2,font: Font) -> void:
+	var age: float=clampf((phase-float(delivery.start))/1.4,0.0,1.0)
+	var cell: Vector2i=delivery.cell
+	var p: Vector2=project_cell(cell.x+0.5,cell.y+0.5)
+	var h: float=tile.x*0.65*(1.0-age)
+	var box_pos: Vector2=p-Vector2(0,h+tile.x*0.38)
+	var half: float=tile.x*0.13
+	draw_rect(Rect2(box_pos-Vector2(half,half),Vector2.ONE*half*2.0),Color(0.92,0.72,0.36,1.0-age))
+	draw_line(box_pos-Vector2(0,half),box_pos+Vector2(0,half),Color(1,0.92,0.70,1.0-age),2.0)
+	for i in range(6):
+		var angle: float=float(i)*TAU/6.0
+		var spark: Vector2=p+Vector2(cos(angle),sin(angle)*0.45)*tile.x*age*0.6
+		draw_circle(spark,maxf(1.0,3.0*(1.0-age)),Color(0.65,1,0.76,1.0-age))
+
+func draw_customer_visitor(n: int,tile: Vector2,font: Font) -> void:
+	var age: float=clampf((phase-visitor_since)/1.5,0.0,1.0)
+	var pos: Vector2=project_cell(float(n)-0.55,float(n)+0.45-age*0.25)
+	var side: float=tile.x*1.35
+	var rect:=Rect2(pos-Vector2(side*0.5,side*0.95),Vector2.ONE*side)
+	draw_soft_shadow(pos,tile.x*0.24,tile.y*0.18)
+	draw_texture_rect_region(Rc13Art.STAFF,rect,Rc13Art.worker_region(2 if model.startup.stage==5 else 1,false,floori(phase*8.0)%4 if age<1.0 else 0))
+	var bubble: Vector2=pos-Vector2(0,side*0.90+9.0+sin(phase*3.0)*2.0)
+	draw_circle(bubble,13.0,Color("#f8df98"))
+	draw_circle(bubble,11.0,Color("#39594c"))
+	draw_string(font,bubble-Vector2(4,-5),"!",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("#fff2b9"))
+
+func draw_living_grounds(n: int,tile: Vector2) -> void:
+	var edge: float=float(n)+0.95
+	var grass: Color=Color("#3b625a") if is_night() else Color("#759b77")
+	poly([project_cell(-0.95,-0.95),project_cell(edge,-0.95),project_cell(edge,edge),project_cell(-0.95,edge)],grass)
+	var road: Color=Color("#394b53") if is_night() else Color("#58666b")
+	poly([project_cell(-0.30,edge-0.52),project_cell(edge,edge-0.52),project_cell(edge,edge),project_cell(-0.30,edge)],road)
+	for i in range(n):
+		var a: Vector2=project_cell(float(i)+0.15,edge-0.24)
+		var b: Vector2=project_cell(float(i)+0.65,edge-0.24)
+		draw_line(a,b,Color("#e3d4a2"),maxf(1.0,tile.x*0.035))
+		if i%2==0:
+			draw_plant(project_cell(float(i)+0.5,-0.65),tile.x*0.55)
