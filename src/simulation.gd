@@ -537,7 +537,11 @@ func power_factor() -> float:
 	return minf(1.0,power_supply()/maxf(1.0,power_draw()))
 
 func heat_output() -> float:
-	return maxf(0.0,power_draw()-float(equipment.cooler)*700.0*(1.0-int(tech.efficiency)*0.08))*0.95*strategy.heat_multiplier(self)*(float(design.metrics(self).heat) if design.enabled else 1.0)
+	var cooler_watts: float=float(equipment.cooler)*700.0
+	for id in equipment_levels:
+		if layout.get(id,"")=="cooler":
+			cooler_watts+=float(device_stats(str(id)).watts)-700.0
+	return maxf(0.0,power_draw()-cooler_watts*(1.0-int(tech.efficiency)*0.08))*0.95*strategy.heat_multiplier(self)*(float(design.metrics(self).heat) if design.enabled else 1.0)
 
 func cooling_supply() -> float:
 	return (BASE_COOLING + (float(effective_equipment("cooler"))*4500.0+float(effective_equipment("liquid"))*9000.0)*power_factor())*(1.0+int(tech.cooling)*0.15)*strategy.cooling_multiplier()
