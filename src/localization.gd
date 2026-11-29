@@ -1,6 +1,10 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Required security and AI equipment": ["필요한 보안 및 AI 장비","必要なセキュリティ・AI設備","所需安全与 AI 设备"],
+ "Required reputation": ["필요 평판","必要な評判","所需声誉"],
+ "Contract length %d days": ["계약 기간 %d일","契約期間 %d 日","合同期限 %d 天"],
+ "Prepare the order, then sign the contract.": ["주문을 준비하고 고객과 계약하세요.","注文を準備し、契約しましょう。","准备订单，然后签订合同。"],
  "NEXT STEP": ["다음 목표","次の目標","下一步"],
  "Win customers. Build your empire.": ["고객을 모아 최고의 기업으로 성장하세요!","顧客を増やし、企業を成長させよう！","赢得客户，打造商业帝国！"],
  "Game options": ["게임 옵션","ゲームオプション","游戏选项"],
