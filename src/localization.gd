@@ -1,6 +1,12 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Lv.%d locked": ["Lv.%d 잠김","Lv.%d 未解放","Lv.%d 未解锁"],
+ "Grow your facility to unlock higher levels.": ["시설을 확장하면 더 높은 레벨이 열려요.","施設を拡張して上位レベルを解放しましょう。","扩建设施以解锁更高等级。"],
+ "Upgrade to Lv.%d · $%d": ["Lv.%d 업그레이드 · $%d","Lv.%d に強化 · $%d","升级至 Lv.%d · $%d"],
+ "Strength %d → %d": ["성능 %d → %d","性能 %d → %d","性能 %d → %d"],
+ "Strength %d → %d | Power %d → %d W | Upkeep $%d → $%d/day": ["성능 %d → %d | 전력 %d → %d W | 유지비 $%d → $%d/일","性能 %d → %d | 電力 %d → %d W | 維持費 $%d → $%d/日","性能 %d → %d | 功耗 %d → %d W | 维护费 $%d → $%d/天"],
+ "Starts at Lv.1. Upgrade installed equipment up to Lv.5.": ["Lv.1부터 시작해요. 설치 후 Lv.5까지 업그레이드할 수 있어요.","Lv.1から開始。設置後にLv.5まで強化できます。","从Lv.1开始，安装后可升级至Lv.5。"],
  "Auto-connect new equipment": ["새 장비 자동 연결","新しい機器を自動接続","自动连接新设备"],
  "Capacity %d / Needed %d": ["처리 용량 %d / 필요 %d","処理能力 %d / 必要 %d","处理容量 %d / 所需 %d"],
  "Last day profit: $%d": ["어제 수익: $%d","前日の利益: $%d","昨日利润：$%d"],
