@@ -28,6 +28,8 @@ var speed:float=1
 var phase:float=0
 var staff_nodes:Array[Node3D]=[]
 var materials:Dictionary={}
+var button_skins:Dictionary={}
+var sun:DirectionalLight3D
 const TEAL=Color("#123e43")
 const MINT=Color("#8ee8c1")
 const GOLD=Color("#ffda80")
@@ -44,6 +46,14 @@ func mat(hex:String)->StandardMaterial3D:
 		var m:=StandardMaterial3D.new()
 		m.albedo_color=Color(hex)
 		m.roughness=0.62
+		if hex in ["#79aab8","#c2d5d6"]:
+			m.roughness=0.18
+			m.metallic=0.18
+			m.rim_enabled=true
+			m.rim=0.3
+		elif hex in ["#283d49","#84959a","#768b96","#344a55"]:
+			m.metallic=0.30
+			m.roughness=0.40
 		if hex in ["#32c8bb","#709de9","#95f6bf","#44c5bc"]:
 			m.emission_enabled=true
 			m.emission=Color(hex)
@@ -84,7 +94,7 @@ func setup_world()->void:
 	env.ambient_light_energy=0.36
 	environment.environment=env
 	add_child(environment)
-	var sun:=DirectionalLight3D.new()
+	sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-40,-45,0)
 	sun.light_color=Color("#fff0c8")
 	sun.light_energy=0.75
@@ -275,8 +285,9 @@ func button(text:String,cb:Callable,primary:bool=false)->Button:
 	b.text=text
 	b.custom_minimum_size.y=48
 	b.add_theme_font_size_override("font_size",22)
-	b.add_theme_stylebox_override("normal",style(Color("#efd175") if primary else Color("#195e62"),Color("#ffe3a0") if primary else Color("#76d1c0")))
-	b.add_theme_stylebox_override("hover",style(Color("#f6d77b") if primary else Color("#267c77"),MINT))
+	b.add_theme_stylebox_override("normal",gradient_skin("gold" if primary else "teal"))
+	b.add_theme_stylebox_override("hover",gradient_skin("gold_hover" if primary else "mint"))
+	b.add_theme_stylebox_override("pressed",gradient_skin("pressed"))
 	b.add_theme_color_override("font_color",Color("#163d41") if primary else CREAM)
 	b.pressed.connect(cb)
 	return b
@@ -466,11 +477,12 @@ func open_menu(key:String)->void:
 				art.texture=load("res://art/"+["compute","database","network","cooling","ups","firewall"][i]+".svg")
 				art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 				art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				art.custom_minimum_size=Vector2(0,105)
+				art.custom_minimum_size=Vector2(0,125)
 				card.add_child(art)
-				card.add_child(label(str(data.name),24,GOLD))
-				card.add_child(label(str(data.desc),17))
-				card.add_child(label("$%d  ·  $%d/day  ·  %.1f kW" % [data.cost,data.upkeep,data.power/1000.0],19,MINT))
+				(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#e5e6d8"),Color("#9dd5c6")))
+				card.add_child(label(str(data.name),24,Color("#183e45")))
+				card.add_child(label(str(data.desc),17,Color("#385a5d")))
+				card.add_child(label("$%d  ·  $%d/day  ·  %.1f kW" % [data.cost,data.upkeep,data.power/1000.0],19,Color("#1f685b")))
 				var b:=button("Buy & place",func():selected=idx;close_menu(),true)
 				b.disabled=model.cash<int(data.cost)
 				card.add_child(b)
@@ -482,15 +494,17 @@ func open_menu(key:String)->void:
 				var data:Dictionary=Business.CLIENTS[i]
 				var card:=panel(offers)
 				(card.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-				card.add_child(label(str(data.name),28,GOLD))
-				card.add_child(label(str(data.industry),17))
+				(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#e9e7d7"),Color("#e9bd66") if i==next_client() else Color("#8bc4b8")))
+				card.add_child(label(str(data.name),28,Color("#193f48")))
+				card.add_child(label(str(data.industry),17,Color("#49696a")))
+				card.add_child(label(["STARTER","GROWTH","ADVANCED"][i],15,Color("#236c64")))
 				var illustration:=TextureRect.new()
-				illustration.texture=load("res://art/"+["network","database","compute"][i]+".svg")
+				illustration.texture=load("res://art/client_"+["garage","cloud","games"][i]+".svg")
 				illustration.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 				illustration.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				illustration.custom_minimum_size.y=180
 				card.add_child(illustration)
-				card.add_child(label("Demand  %d\nAvailability  %.0f%%\nRevenue  $%d/day\nSigning bonus  $%d" % [data.load,data.sla,data.fee,data.bonus],21,MINT))
+				card.add_child(label("Demand  %d\nAvailability  %.0f%%\nRevenue  $%d/day\nSigning bonus  $%d" % [data.load,data.sla,data.fee,data.bonus],21,Color("#236c64")))
 				var b:=button("Signed" if i in model.clients else "Accept order",func():model.accept(idx);refresh();open_menu("Clients"),true)
 				b.disabled=i in model.clients or model.capacity()<model.demand()+int(data.load)
 				card.add_child(b)
@@ -524,12 +538,20 @@ func show_title()->void:
 	var v:=panel(title_screen)
 	var p:PanelContainer=v.get_parent()
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	p.offset_left=65
-	p.offset_right=505
-	p.offset_top=-220
-	p.offset_bottom=220
-	v.add_child(label("DATA CENTER",38))
-	v.add_child(label("TYCOON",62,GOLD))
+	p.offset_left=45
+	p.offset_right=540
+	p.offset_top=-280
+	p.offset_bottom=280
+	p.add_theme_stylebox_override("panel",style(Color("#12343be8"),Color("#82bfb0")))
+	sun.rotation_degrees=Vector3(-28,-55,0)
+	sun.light_color=Color("#ffdbad")
+	camera.look_at(Vector3(float(model.size)*0.5-1.55,0,float(model.size)*0.5+1.45))
+	var logo:=TextureRect.new()
+	logo.texture=preload("res://art/title_logo.svg")
+	logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size=Vector2(420,180)
+	v.add_child(logo)
 	v.add_child(label("Build your company. Grow your empire.",20,MINT))
 	v.add_child(button("New Game",start_new,true))
 	var cont:=button("Continue",start_new)
@@ -541,7 +563,12 @@ func _process(delta:float)->void:
 	phase+=delta
 	for i in range(staff_nodes.size()):
 		var p:Node3D=staff_nodes[i]
-		p.position=Vector3(0.5+fposmod(phase*0.65+i*1.8,float(model.size)-1.0),0.09,2.5+3.0*(i%maxi(1,floori(float(model.size)/3.0))))
+		var span:float=maxf(1.0,float(model.size)-1.0)
+		var t:float=fposmod(phase*0.65+i*1.8,span*2.0)
+		var direction:float=1.0 if t<span else -1.0
+		p.position=Vector3(0.5+(t if t<span else span*2.0-t),0.09+absf(sin(phase*8.0+i))*0.025,2.5+3.0*(i%maxi(1,floori(float(model.size)/3.0))))
+		p.rotation.y=direction*PI/2.0
+		p.rotation.z=sin(phase*8.0+i)*0.035
 	if running and not is_instance_valid(title_screen):
 		timer+=delta*speed
 		if timer>=10.0:
@@ -584,6 +611,8 @@ func start_new()->void:
 		title_screen=null
 	close_menu()
 	model=Business.new()
+	sun.rotation_degrees=Vector3(-40,-45,0)
+	sun.light_color=Color("#fff0c8")
 	rebuild_site()
 	game_hud.show()
 	refresh()
@@ -779,3 +808,25 @@ func build_growth(v:VBoxContainer)->void:
 			rebuild_site()
 		refresh()
 		open_menu("Expand"),true))
+
+func gradient_skin(key:String)->StyleBoxTexture:
+	if button_skins.has(key):
+		return button_skins[key]
+	var palettes:Dictionary={
+		"gold":["#fff4b5","#f0c34d","#c78c2b","#ffe8a1"],
+		"gold_hover":["#fffbd9","#ffdc78","#dfa33a","#fff0bd"],
+		"teal":["#327f7e","#17585d","#10383e","#7fd9c6"],
+		"mint":["#4a9d90","#21766e","#18524e","#a4ffda"],
+		"pressed":["#23585c","#19454c","#12343b","#72b0a8"]
+	}
+	var colors:Array=palettes[key]
+	var svg:String='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="%s"/><stop offset=".45" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient></defs><rect x="2" y="3" width="96" height="59" rx="14" fill="#0b272d"/><rect x="2" y="1" width="96" height="57" rx="13" fill="url(#g)" stroke="%s" stroke-width="2"/><path d="M15 6H85" stroke="#ffffff" opacity=".3" stroke-width="2" stroke-linecap="round"/></svg>' % colors
+	var image:=Image.new()
+	image.load_svg_from_string(svg)
+	var skin:=StyleBoxTexture.new()
+	skin.texture=ImageTexture.create_from_image(image)
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+		skin.set_texture_margin(side,16)
+		skin.set_content_margin(side,10)
+	button_skins[key]=skin
+	return skin
