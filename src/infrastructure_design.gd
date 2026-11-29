@@ -145,6 +145,7 @@ func metrics(model) -> Dictionary:
 	for role in FARMS:
 		farms[role]={"total":0,"online":0,"dual":0}
 	var adjacency: Dictionary={}
+	var tor_links: int=0
 	for id in model.layout:
 		adjacency[id]=[]
 		if available(model,id):
@@ -154,6 +155,8 @@ func metrics(model) -> Dictionary:
 		if available(model,str(edge[0])) and available(model,str(edge[1])):
 			adjacency[edge[0]].append(edge[1])
 			adjacency[edge[1]].append(edge[0])
+			if (edge[0] in cores and edge[1] in switches) or (edge[1] in cores and edge[0] in switches):
+				tor_links+=1
 	var active: Dictionary=model.active_network()
 	var cells: Dictionary={}
 	var aisles: Dictionary={}
@@ -211,7 +214,7 @@ func metrics(model) -> Dictionary:
 	var avg: float=heat_sum/maxf(1.0,float(rack_count)) if rack_count>0 else 1.0
 	var coverage: float=float(served)/maxf(1.0,float(rack_count))
 	# Bounded design bonuses/penalties layered over the original simulation.
-	_cached={"racks":rack_count,"blocked":blocked,"aligned":aligned,"dual":dual,"served":served,"direct":direct,"cores":cores.size(),"switches":switches.size(),"farms":farms,"cells":cells,"aisles":aisles,"heat":avg if enabled else 1.0,"power":clampf(1.0+(avg-1.0)*0.30,0.95,1.06) if enabled else 1.0,"network":clampf(0.86+0.14*coverage+0.06*float(dual)/maxf(1.0,float(rack_count)),0.86,1.06) if enabled and rack_count>0 else 1.0}
+	_cached={"racks":rack_count,"blocked":blocked,"aligned":aligned,"dual":dual,"served":served,"direct":direct,"cores":cores.size(),"switches":switches.size(),"tor_links":tor_links,"farms":farms,"cells":cells,"aisles":aisles,"heat":avg if enabled else 1.0,"power":clampf(1.0+(avg-1.0)*0.30,0.95,1.06) if enabled else 1.0,"network":clampf(0.86+0.14*coverage+0.06*float(dual)/maxf(1.0,float(rack_count)),0.86,1.06) if enabled and rack_count>0 else 1.0}
 	return _cached
 
 func snapshot() -> Dictionary:
