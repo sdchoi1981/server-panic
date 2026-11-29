@@ -1,4 +1,4 @@
-name: RC42 Real Gameplay Video
+name: RC43 Real Gameplay Video
 on:
   pull_request:
   workflow_dispatch:
@@ -39,8 +39,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ffmpeg -hide_banner -loglevel error -y -i build/video/gameplay.avi -map 0:v:0 -map '0:a:0?' -vf 'scale=in_range=auto:out_range=tv,format=yuv420p' -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -color_range tv -c:a aac -b:a 128k -movflags +faststart build/video/DataCenterTycoon-RC42-Gameplay.mp4
-          ffprobe -v error -show_format -show_streams -of json build/video/DataCenterTycoon-RC42-Gameplay.mp4 > build/video/video-info.json
+          ffmpeg -hide_banner -loglevel error -y -i build/video/gameplay.avi -map 0:v:0 -map '0:a:0?' -vf 'scale=in_range=auto:out_range=tv,format=yuv420p' -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p -color_range tv -c:a aac -b:a 128k -movflags +faststart build/video/DataCenterTycoon-RC43-Gameplay.mp4
+          ffprobe -v error -show_format -show_streams -of json build/video/DataCenterTycoon-RC43-Gameplay.mp4 > build/video/video-info.json
           python3 - <<'PY'
           import json, pathlib
           p=pathlib.Path("build/video")
@@ -61,16 +61,16 @@ jobs:
           assert chapters[8]["incident"]=="Ransomware"
           assert chapters[9]["state"] in ("won","failed")
           assert chapters[10]["exterior"]
-          assert (p/"DataCenterTycoon-RC42-Gameplay.mp4").stat().st_size>100000
+          assert (p/"DataCenterTycoon-RC43-Gameplay.mp4").stat().st_size>100000
           print("Verified gameplay video:",duration,"seconds",video["width"],"x",video["height"],"11 actual state checkpoints")
           PY
-          ffmpeg -hide_banner -loglevel error -y -ss 4 -i build/video/DataCenterTycoon-RC42-Gameplay.mp4 -frames:v 1 build/video/poster.png
+          ffmpeg -hide_banner -loglevel error -y -ss 4 -i build/video/DataCenterTycoon-RC43-Gameplay.mp4 -frames:v 1 build/video/poster.png
           rm build/video/gameplay.avi
       - name: Upload gameplay video
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: DataCenterTycoon-RC42-Gameplay-Video
+          name: DataCenterTycoon-RC43-Gameplay-Video
           path: |
             build/video/*.mp4
             build/video/*.json
