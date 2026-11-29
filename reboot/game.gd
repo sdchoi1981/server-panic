@@ -8,6 +8,7 @@ var camera:Camera3D
 var ui:Control
 var overlay:Control
 var top:Label
+var stat_values:Array[Label]=[]
 var goals:Label
 var order:Label
 var action_button:Button
@@ -38,7 +39,11 @@ func mat(hex:String)->StandardMaterial3D:
 	if not materials.has(hex):
 		var m:=StandardMaterial3D.new()
 		m.albedo_color=Color(hex)
-		m.roughness=0.72
+		m.roughness=0.62
+		if hex in ["#32c8bb","#709de9","#95f6bf","#44c5bc"]:
+			m.emission_enabled=true
+			m.emission=Color(hex)
+			m.emission_energy_multiplier=0.30
 		materials[hex]=m
 	return materials[hex]
 
@@ -57,8 +62,8 @@ func sphere3(parent:Node3D,pos:Vector3,r:float,color:String)->MeshInstance3D:
 	var mesh:=SphereMesh.new()
 	mesh.radius=r
 	mesh.height=r*2.0
-	mesh.radial_segments=12
-	mesh.rings=6
+	mesh.radial_segments=20
+	mesh.rings=12
 	node.mesh=mesh
 	node.material_override=mat(color)
 	parent.add_child(node)
@@ -69,16 +74,16 @@ func setup_world()->void:
 	var environment:=WorldEnvironment.new()
 	var env:=Environment.new()
 	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("#a8d7bd")
+	env.background_color=Color("#779b8a")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("#fff0d5")
-	env.ambient_light_energy=0.65
+	env.ambient_light_color=Color("#c4deee")
+	env.ambient_light_energy=0.36
 	environment.environment=env
 	add_child(environment)
 	var sun:=DirectionalLight3D.new()
-	sun.rotation_degrees=Vector3(-55,-35,0)
+	sun.rotation_degrees=Vector3(-40,-45,0)
 	sun.light_color=Color("#fff0c8")
-	sun.light_energy=1.3
+	sun.light_energy=0.75
 	sun.shadow_enabled=true
 	add_child(sun)
 	camera=Camera3D.new()
@@ -114,7 +119,7 @@ func rebuild_site()->void:
 	clear_node(site)
 	var n:float=float(model.size)
 	var length:float=n+5.0
-	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+5,0.35,length+5),"#80af72")
+	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+40,0.35,length+40),"#648c60")
 	box3(site,Vector3(n/2,-0.03,n/2),Vector3(n+0.32,0.16,n+0.32),"#a8afb2")
 	for x in range(model.size):
 		for z in range(model.size):
@@ -123,12 +128,12 @@ func rebuild_site()->void:
 	# Cutaway walls: back and left, transparent glazing between pale structural pillars.
 	for i in range(model.size):
 		for side in range(2):
-			var p:Vector3=Vector3(i+0.5,0.6,0) if side==0 else Vector3(0,0.6,i+0.5)
-			var dims:Vector3=Vector3(1.0,1.2,0.13) if side==0 else Vector3(0.13,1.2,1.0)
+			var p:Vector3=Vector3(i+0.5,0.92,0) if side==0 else Vector3(-2.14,0.92,i+0.5)
+			var dims:Vector3=Vector3(1.0,1.84,0.13) if side==0 else Vector3(0.13,1.84,1.0)
 			box3(site,p,dims,"#e9e1cf")
-			var pane:Vector3=Vector3(0.84,0.65,0.15) if side==0 else Vector3(0.15,0.65,0.84)
-			box3(site,p+Vector3(0,0.12,0),pane,"#82c3cc")
-			box3(site,p+Vector3(0,0.66,0),Vector3(dims.x,0.15,dims.z),"#faf0d9")
+			var pane:Vector3=Vector3(0.84,1.18,0.15) if side==0 else Vector3(0.15,1.18,0.84)
+			box3(site,p+Vector3(0,0.12,0),pane,"#79aab8")
+			box3(site,p+Vector3(0,0.94,0),Vector3(dims.x,0.15,dims.z),"#faf0d9")
 	# Adjacent office and lounge are real geometry; equipment hall remains editable.
 	box3(site,Vector3(-1.1,0.04,n*0.5),Vector3(2.1,0.15,n),"#e9cf9f")
 	for i in range(2):
@@ -140,6 +145,11 @@ func rebuild_site()->void:
 		box3(site,Vector3(-1.08,0.71,z-0.067),Vector3(0.54,0.28,0.025),"#44c5bc")
 		box3(site,Vector3(-1.08,0.25,z+0.6),Vector3(0.45,0.3,0.45),"#3d6e76")
 	var lounge:float=n-1.1
+	box3(site,Vector3(-1.05,0.14,lounge),Vector3(1.8,0.025,1.85),"#b78f67")
+	for i in range(3):
+		box3(site,Vector3(-1.95,0.32+i*0.30,lounge-0.6),Vector3(0.28,0.07,0.75),"#ad7747")
+		for j in range(4):
+			box3(site,Vector3(-1.95,0.43+i*0.30,lounge-0.85+j*0.14),Vector3(0.20,0.20,0.10),["#308d8b","#c98c53","#789d76","#8babb9"][j])
 	box3(site,Vector3(-1.38,0.2,lounge),Vector3(1.0,0.4,0.68),"#dca04f")
 	box3(site,Vector3(-1.38,0.46,lounge-0.25),Vector3(1.0,0.5,0.17),"#e4b361")
 	box3(site,Vector3(-0.65,0.25,lounge+0.55),Vector3(0.62,0.5,0.46),"#bf915d")
@@ -169,9 +179,10 @@ func rebuild_site()->void:
 	for i in range(model.size):
 		if i%2==0:
 			plant(site,float(i)+0.3,n+0.9)
-	camera.size=n*1.62+5.2
+	decorate_site(n)
+	camera.size=n*1.25+3.7
 	camera.position=Vector3(n*0.5+12,15,n*0.5+15)
-	camera.look_at(Vector3(n*0.5-0.6,0,n*0.5+0.45))
+	camera.look_at(Vector3(n*0.5+0.9,0,n*0.5-0.9))
 	rebuild_devices()
 
 func rebuild_devices()->void:
@@ -186,6 +197,10 @@ func rebuild_devices()->void:
 		if kind in [0,1,2,5]:
 			box3(props,Vector3(x,0.93,z),Vector3(0.67,1.65,0.67),"#283d49")
 			box3(props,Vector3(x,1.76,z),Vector3(0.72,0.08,0.73),"#768b96")
+			for k in range(5):
+				box3(props,Vector3(x-0.21+k*0.10,1.812,z),Vector3(0.048,0.018,0.52),"#314957")
+			for dx in [-0.30,0.30]:
+				box3(props,Vector3(x+dx,0.93,z+0.35),Vector3(0.055,1.52,0.045),"#84959a")
 			for i in range(8):
 				box3(props,Vector3(x,0.31+0.18*i,z+0.347),Vector3(0.56,0.125,0.045),"#142b38")
 				box3(props,Vector3(x-0.08,0.31+0.18*i,z+0.373),Vector3(0.31,0.032,0.022),tint)
@@ -196,6 +211,11 @@ func rebuild_devices()->void:
 			for i in range(5):
 				box3(props,Vector3(x,0.99,z-0.22+i*0.11),Vector3(0.54,0.07,0.035),"#a2b5b8")
 			box3(props,Vector3(x,0.54,z+0.405),Vector3(0.29,0.29,0.04),tint)
+		if kind in [0,1,2,5]:
+			box3(props,Vector3(x+0.34,0.95,z),Vector3(0.025,1.4,0.48),"#344a55")
+			box3(props,Vector3(x,0.19,z+0.48),Vector3(0.79,0.035,0.19),"#4b6c78")
+			for j in range(5):
+				box3(props,Vector3(x-0.30+j*0.15,0.211,z+0.48),Vector3(0.035,0.013,0.15),"#8ba5ad")
 		for level in range(int(item.level)-1):
 			box3(props,Vector3(x-0.24+level*0.14,1.85 if kind in [0,1,2,5] else 1.06,z),Vector3(0.095,0.06,0.1),"#f5cc69")
 	rebuild_workers()
@@ -218,10 +238,10 @@ func style(fill:Color,edge:Color)->StyleBoxFlat:
 	s.bg_color=fill
 	s.border_color=edge
 	s.set_border_width_all(2)
-	s.set_corner_radius_all(14)
+	s.set_corner_radius_all(16)
 	s.set_content_margin_all(10)
 	s.shadow_color=Color("#10282c55")
-	s.shadow_size=5
+	s.shadow_size=8
 	s.shadow_offset=Vector2(0,3)
 	return s
 func label(text:String,px:int=20,tint:Color=CREAM)->Label:
@@ -234,8 +254,8 @@ func button(text:String,cb:Callable,primary:bool=false)->Button:
 	var b:=Button.new()
 	b.text=text
 	b.custom_minimum_size.y=48
-	b.add_theme_font_size_override("font_size",20)
-	b.add_theme_stylebox_override("normal",style(Color("#e4bc57") if primary else Color("#195e62"),Color("#ffe3a0") if primary else Color("#76d1c0")))
+	b.add_theme_font_size_override("font_size",22)
+	b.add_theme_stylebox_override("normal",style(Color("#efd175") if primary else Color("#195e62"),Color("#ffe3a0") if primary else Color("#76d1c0")))
 	b.add_theme_stylebox_override("hover",style(Color("#f6d77b") if primary else Color("#267c77"),MINT))
 	b.add_theme_color_override("font_color",Color("#163d41") if primary else CREAM)
 	b.pressed.connect(cb)
@@ -268,11 +288,17 @@ func setup_ui()->void:
 	hp.offset_bottom=88
 	var row:=HBoxContainer.new()
 	header.add_child(row)
-	row.add_child(label("DATA CENTER  TYCOON",24,GOLD))
-	top=label("",22)
-	top.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	top.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	row.add_child(top)
+	var brand:=VBoxContainer.new()
+	row.add_child(brand)
+	brand.add_child(label("DATA CENTER",19))
+	brand.add_child(label("TYCOON",29,GOLD))
+	for key in ["COMPANY","CASH","DAILY PROFIT","REPUTATION","DAY"]:
+		var stat:=panel(row)
+		stat.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		stat.add_child(label(key,14,Color("#a9d7d2")))
+		var value:=label("",23,MINT if key=="DAILY PROFIT" else GOLD if key=="CASH" else CREAM)
+		stat.add_child(value)
+		stat_values.append(value)
 	row.add_child(button("Ⅱ / ▶",func():running=not running;refresh()))
 	row.add_child(button("Next day",advance_day))
 	row.add_child(button("×3",func():speed=3.0 if speed==1 else 1.0))
@@ -298,13 +324,17 @@ func setup_ui()->void:
 	np.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	np.offset_left=50
 	np.offset_right=-50
-	np.offset_top=-86
+	np.offset_top=-100
 	np.offset_bottom=-12
 	var links:=HBoxContainer.new()
 	nav.add_child(links)
 	for title in ["Equipment","Rooms","Staff","Clients","Upgrade","Expand"]:
 		var key:String=title
 		var b:=button(title,func():open_menu(key))
+		b.icon=load("res://art/"+key.to_lower()+".svg")
+		b.expand_icon=true
+		b.add_theme_constant_override("icon_max_width",36)
+		b.custom_minimum_size.y=66
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		links.add_child(b)
 	overlay=Control.new()
@@ -314,7 +344,9 @@ func setup_ui()->void:
 	refresh()
 
 func refresh()->void:
-	top.text="Lv.%d   |   $%s   |   %+d/day   |   %.0f rep   |   Day %03d" % [model.rank,str(model.cash),model.profit,model.reputation,model.day]
+	var values:Array=["Lv.%d" % model.rank,"$%d" % model.cash,"%+d/day" % model.profit,"%.0f / 100" % model.reputation,"%03d" % model.day]
+	for i in range(stat_values.size()):
+		stat_values[i].text=values[i]
 	goals.text="✓  Open your office\n%s  Install core equipment\n%s  Sign first customer\n%s  Hire an employee\n\nCapacity  %d / %d\nPower  %.1f / %.1f kW\nCooling  %.1f / %.1f kW" % ["✓" if model.capacity()>0 else "○","✓" if not model.clients.is_empty() else "○","✓" if model.staff>0 else "○",model.demand(),model.capacity(),model.power()/1000.0,model.supply()/1000.0,model.heat()/1000.0,model.cooling()/1000.0]
 	var idx:int=next_client()
 	if idx>=0:
@@ -351,10 +383,10 @@ func open_menu(key:String)->void:
 	var v:=panel(overlay)
 	modal=v.get_parent()
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	modal.offset_left=-510
-	modal.offset_right=510
-	modal.offset_top=-300
-	modal.offset_bottom=300
+	modal.offset_left=-645
+	modal.offset_right=645
+	modal.offset_top=-326
+	modal.offset_bottom=326
 	var h:=HBoxContainer.new()
 	v.add_child(h)
 	var heading:=label(key.to_upper(),30,GOLD)
@@ -376,20 +408,36 @@ func open_menu(key:String)->void:
 				var idx:int=i
 				var data:Dictionary=Business.ITEMS[i]
 				var card:=panel(grid)
-				card.custom_minimum_size.x=300
+				card.custom_minimum_size.x=400
+				var art:=TextureRect.new()
+				art.texture=load("res://art/"+["compute","database","network","cooling","ups","firewall"][i]+".svg")
+				art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+				art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				art.custom_minimum_size=Vector2(0,105)
+				card.add_child(art)
 				card.add_child(label(str(data.name),24,GOLD))
 				card.add_child(label(str(data.desc),17))
-				card.add_child(label("$%d  ·  $%d/day" % [data.cost,data.upkeep],19,MINT))
+				card.add_child(label("$%d  ·  $%d/day  ·  %.1f kW" % [data.cost,data.upkeep,data.power/1000.0],19,MINT))
 				var b:=button("Buy & place",func():selected=idx;close_menu(),true)
 				b.disabled=model.cash<int(data.cost)
 				card.add_child(b)
 		"Clients":
+			var offers:=HBoxContainer.new()
+			v.add_child(offers)
 			for i in range(Business.CLIENTS.size()):
 				var idx:int=i
 				var data:Dictionary=Business.CLIENTS[i]
-				var card:=panel(v)
-				card.add_child(label("%s  ·  %s" % [data.name,data.industry],23,GOLD))
-				card.add_child(label("Demand %d   |   Revenue $%d/day   |   Bonus $%d" % [data.load,data.fee,data.bonus],20))
+				var card:=panel(offers)
+				card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				card.add_child(label(str(data.name),28,GOLD))
+				card.add_child(label(str(data.industry),17))
+				var illustration:=TextureRect.new()
+				illustration.texture=load("res://art/"+["network","database","compute"][i]+".svg")
+				illustration.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+				illustration.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				illustration.custom_minimum_size.y=180
+				card.add_child(illustration)
+				card.add_child(label("Demand  %d\nAvailability  %.0f%%\nRevenue  $%d/day\nSigning bonus  $%d" % [data.load,data.sla,data.fee,data.bonus],21,MINT))
 				var b:=button("Signed" if i in model.clients else "Accept order",func():model.accept(idx);refresh();open_menu("Clients"),true)
 				b.disabled=i in model.clients or model.capacity()<model.demand()+int(data.load)
 				card.add_child(b)
@@ -553,3 +601,55 @@ func capture_reboot()->void:
 		get_tree().quit(1)
 		return
 	get_tree().quit(0)
+
+func decorate_site(n:float)->void:
+	# Continuous grounds, front glass facade, structural columns and street furniture.
+	for i in range(model.size):
+		var x:float=float(i)+0.5
+		if absf(x-n*0.43)>1.05:
+			box3(site,Vector3(x,0.30,n+0.02),Vector3(0.96,0.50,0.14),"#c2d5d6")
+			box3(site,Vector3(x,0.57,n+0.02),Vector3(0.96,0.09,0.19),"#f3e6cf")
+		box3(site,Vector3(float(i),0.91,0.11),Vector3(0.07,1.55,0.17),"#e1e1d9")
+		box3(site,Vector3(-2.04,0.91,float(i)),Vector3(0.18,1.55,0.07),"#e1e1d9")
+	for x in [n*0.43-0.65,n*0.43+0.65]:
+		box3(site,Vector3(x,0.60,n+0.25),Vector3(0.05,1.03,0.07),"#385e65")
+		box3(site,Vector3(x,0.58,n+0.30),Vector3(0.06,0.25,0.06),"#d8be80")
+	box3(site,Vector3(n*0.43,1.25,n+0.6),Vector3(1.8,0.26,0.08),"#1d6a70")
+	var sign:=Label3D.new()
+	sign.text="DATA CENTER"
+	sign.font_size=42
+	sign.pixel_size=0.005
+	sign.modulate=Color("#e8fff2")
+	site.add_child(sign)
+	sign.position=Vector3(n*0.43,1.25,n+0.65)
+	for i in range(model.size):
+		var x:float=float(i)+0.4
+		if absf(x-n*0.43)>1.0:
+			box3(site,Vector3(x,0.13,n+0.95),Vector3(0.65,0.23,0.38),"#426b47")
+			for j in range(3):
+				sphere3(site,Vector3(x-0.20+j*0.20,0.30,n+0.95),0.08,["#e3a2ac","#ffdd90","#bf87b6"][j])
+		if i%2==0:
+			box3(site,Vector3(x,0.36,n+1.22),Vector3(0.075,0.70,0.075),"#3c5154")
+			box3(site,Vector3(x,0.72,n+1.22),Vector3(0.13,0.13,0.13),"#f5d797")
+	# Additional roads at the perimeter and distant buildings.
+	box3(site,Vector3(n/2,0.0,n+4.3),Vector3(n+28,0.06,1.7),"#515c63")
+	for i in range(22):
+		box3(site,Vector3(i-7,0.045,n+4.3),Vector3(0.44,0.018,0.045),"#ead498")
+	for i in range(5):
+		var x:float=-5.0+i*3.2
+		var h:float=1.4+float(i%3)*0.8
+		box3(site,Vector3(x,h/2,-4.5),Vector3(2.1,h,2.0),"#8faaa7")
+		box3(site,Vector3(x,h+0.05,-4.5),Vector3(2.2,0.10,2.1),"#c2c8b8")
+		for j in range(3):
+			box3(site,Vector3(x-0.7+j*0.7,h*0.65,-3.48),Vector3(0.43,0.45,0.045),"#4e7c89")
+		tree_at(site,x+1.5,-2.9)
+	# Parking car, loading crates, and detailed office seating.
+	var car_x:float=n+1.05
+	var car_z:float=n*0.45
+	box3(site,Vector3(car_x,0.22,car_z),Vector3(0.64,0.30,1.05),"#e2e6e1")
+	box3(site,Vector3(car_x,0.43,car_z-0.08),Vector3(0.52,0.20,0.52),"#678b99")
+	for dx in [-0.29,0.29]:
+		for dz in [-0.34,0.34]:
+			sphere3(site,Vector3(car_x+dx,0.13,car_z+dz),0.13,"#26353c")
+	for j in range(3):
+		box3(site,Vector3(n-0.48+j*0.23,0.23,n+0.67),Vector3(0.21,0.38,0.34),"#bd925a")
