@@ -729,6 +729,10 @@ func load_from(path: String) -> bool:
 			sim = candidate
 			update_campaign_unlock()
 			map_view.model = sim
+			map_view.design_overlay=0
+			map_view.heat_view=false
+			if sim.startup.active():
+				open_sidebar("Overview")
 			running = false
 			elapsed = 0.0
 			map_view.cancel_selection()
@@ -3775,6 +3779,41 @@ func capture_video() -> void:
 	if not await video_stage("15 / FACILITY — grounded racks and supported cable trays","Overview",5.0,false,0):
 		get_tree().quit(1)
 		return
+	if not reset_playthrough("","Standard") or not sim.startup.start(sim):
+		get_tree().quit(1)
+		return
+	if not await video_stage("16 / FOUNDER — empty facility and lease choice","Overview",3.0):
+		get_tree().quit(1)
+		return
+	if not sim.startup.rent(sim,0,"Northstar Hosting") or not sim.startup.build_kit(sim) or not sim.startup.first_contract(sim):
+		get_tree().quit(1)
+		return
+	if not await video_stage("17 / FIRST SALE — contract and installation payment","Overview",3.0):
+		get_tree().quit(1)
+		return
+	advance()
+	if not await video_stage("18 / LAUNCH ALERT — capacity or traffic shaping","Overview",3.0):
+		get_tree().quit(1)
+		return
+	if not sim.startup.choose_launch(sim,1):
+		get_tree().quit(1)
+		return
+	advance()
+	advance()
+	if not sim.startup.hire(sim) or not sim.startup.upgrade(sim):
+		get_tree().quit(1)
+		return
+	if not await video_stage("19 / TENDER — compare margin and rival score","Overview",3.0):
+		get_tree().quit(1)
+		return
+	if not sim.startup.bid(sim,0) or sim.startup.stage!=6:
+		get_tree().quit(1)
+		return
+	for i in range(3):
+		advance()
+	if sim.startup.stage!=7 or not await video_stage("20 / GRADUATION — profitable regional company","Overview",4.0):
+		get_tree().quit(1)
+		return
 	var report:=FileAccess.open("res://build/video/chapters.json",FileAccess.WRITE)
 	if report==null:
 		get_tree().quit(1)
@@ -3901,6 +3940,7 @@ var founder_meter: ProgressBar
 var founder_name: LineEdit
 var founder_buttons: Array[Button]=[]
 var founder_wire: Button
+var founder_upgrade: Button
 var founder_legacy_overview: Array=[]
 var founder_was_active: bool=false
 
@@ -3958,6 +3998,8 @@ func setup_founder(parent: VBoxContainer) -> void:
 		founder_buttons.append(btn)
 	founder_wire=action("Connect installed equipment",func(): sim.startup.wire(sim); refresh())
 	card.add_child(founder_wire)
+	founder_upgrade=action("",func(): sim.startup.upgrade(sim); refresh())
+	card.add_child(founder_upgrade)
 	founder_wrapper.hide()
 
 func set_founder_button(slot: int,caption: String,ready: bool=true) -> void:
@@ -4003,6 +4045,8 @@ func refresh_founder() -> void:
 	if active or founder_was_active:
 		for child in founder_legacy_overview:
 			child.visible=not active
+	if founder_was_active and not active:
+		open_sidebar(current_sidebar)
 	founder_was_active=active
 	for key in buy_buttons:
 		buy_buttons[key].visible=key in SHOP_GROUPS[shop_category] and f.allowed_equipment(key)
@@ -4023,6 +4067,10 @@ func refresh_founder() -> void:
 	founder_meter.value=f.stage
 	founder_name.visible=f.stage==0
 	founder_wire.visible=active and f.stage in [1,3,5,6]
+	founder_upgrade.visible=active and f.stage in [3,5,6] and f.upgrade_cost(sim)>0
+	founder_upgrade.text=t("Install capacity upgrade")+" · $%d" % f.upgrade_cost(sim)
+	founder_upgrade.disabled=sim.cash<f.upgrade_cost(sim)
+	founder_name.placeholder_text=t("Company name")
 	founder_result.text=t(f.result)
 	for btn in founder_buttons:
 		btn.hide()
