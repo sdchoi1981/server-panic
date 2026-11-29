@@ -71,10 +71,35 @@ func run() -> void:
 	game.founder_buttons[1].pressed.emit()
 	if not check(game.current_sidebar=="Rooms","workplace furnishing shortcut"):
 		return
+	if not check(game.business_rank_meter.visible and game.business_rank_label.text.contains("7×7"),"next growth goals after graduation"):
+		return
 	game.new_game("",true)
 	if not check(not game.sim.startup.enabled and game.metric_titles["TRAFFIC"].text=="TRAFFIC","sandbox original HUD"):
 		return
+	game.sim.grid_size=7
+	game.sim.cash=10000
+	var corner:=Vector2i(4,4)
+	if not check(game.sim.construct_room(corner,Vector2i(5,5),"Office"),"build office"):
+		return
+	var slot: Vector2i=corner
+	if not check(game.sim.furniture_at(slot)==0 and not game.sim.walkable(slot),"original desk slot"):
+		return
+	game.open_sidebar("Rooms")
+	game.furniture_buttons[3].pressed.emit()
+	if not check(game.map_view.furnishing_choice==3,"actual shop selects plant"):
+		return
+	var cash_before: int=game.sim.cash
+	if not check(game.sim.buy_furniture(slot,3) and game.sim.cash==cash_before-90 and game.sim.furniture_at(slot)==3 and not game.sim.walkable(slot),"paid replacement with same footprint"):
+		return
+	if not check(not game.sim.buy_furniture(slot,3) and not game.sim.buy_furniture(Vector2i(5,4),3) and game.sim.cash==cash_before-90,"no duplicate charge or blocked aisle"):
+		return
+	var saved: Dictionary=game.sim.snapshot()
+	var restored=game.sim.get_script().new()
+	if not check(restored.restore(saved) and restored.furniture_at(slot)==3 and restored.furniture_choices.size()==1,"furniture survives save and load"):
+		return
+	if not check(restored.demolish_room(slot) and restored.furniture_choices.is_empty(),"demolition removes customization"):
+		return
 	game.queue_free()
 	await process_frame
-	print("RC50 customer-first controls passed")
+	print("RC52 customer-first and furniture controls passed")
 	quit(0)
