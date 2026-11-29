@@ -97,7 +97,7 @@ func advance()->void:
 	cash+=profit
 	reputation=clampf(reputation+(0.65 if health>=98.0 and not clients.is_empty() else -0.5),0,100)
 func promote()->bool:
-	if rank>=5 or size<6+rank*2 or clients.size()<mini(rank,3) or staff<rank or cash<0:
+	if rank>=5 or size<mini(12,6+rank*2) or clients.size()<mini(rank,3) or staff<rank or cash<0:
 		return false
 	cash+=2500*rank
 	rank+=1
