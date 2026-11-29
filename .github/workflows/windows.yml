@@ -69,6 +69,8 @@ jobs:
         run: XDG_DATA_HOME="$(mktemp -d)" XDG_CONFIG_HOME="$(mktemp -d)" timeout 60 godot --headless --path . --script res://tests/customer_first_test.gd
       - name: Customer stories tests
         run: timeout 60 godot --headless --path . --script res://tests/customer_stories_test.gd
+      - name: Company growth tests
+        run: timeout 60 godot --headless --path . --script res://tests/company_growth_test.gd
       - name: Founder journey tests
         run: timeout 60 godot --headless --path . --script res://tests/startup_journey_test.gd
       - name: Infrastructure design tests
