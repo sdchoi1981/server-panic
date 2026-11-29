@@ -393,6 +393,7 @@ func _gui_input(event: InputEvent) -> void:
 						message = "Installed! Place another or right-click to cancel."
 						show_effect(cell, "+ "+str(model.EQUIPMENT[selected].name), Color("#62e6a4"))
 						construction_pulses.append({"cell":cell,"start":phase})
+						delivery_pulses.append({"cell":cell,"start":phase})
 						built.emit()
 					else:
 						message = "Cannot build: occupied, insufficient funds, or equipment limit."
@@ -1821,6 +1822,7 @@ func visitor_portrait(retailer: bool) -> AtlasTexture:
 	return visitor_cache[index]
 
 func animate_new_equipment(before: Dictionary) -> void:
+	living_model=model.get_instance_id()
 	for id in model.layout:
 		if not before.has(id):
 			var cell: Vector2i=model.parse_cell(str(id))
