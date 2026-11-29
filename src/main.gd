@@ -3439,6 +3439,16 @@ func refresh_customer_market() -> void:
 	market_offer.text=t("Next tender: day %d") % market.next_day if item.is_empty() else t(str(item.name))+"\n"+t("%d RPS · %.0f%% SLA · %d days") % [int(item.load),float(item.sla),int(item.term)]+"\n"+t("Required reputation %d · Security %d · GPU %d") % [int(item.rep),int(item.security),int(item.gpu)]
 	if sim.strategy.enabled and not item.is_empty():
 		market_offer.text+="\n"+t("Tender expires on day %d · Specialization bid points %+d") % [market.next_day+3,sim.strategy.bid_bonus(market.offer)]
+	if sim.startup.enabled and not sim.startup.active() and not item.is_empty():
+		var standard: Dictionary=market.quote(sim,1)
+		var checks: PackedStringArray=[]
+		checks.append(("✓ " if standard.capacity_ready else "○ ")+t("Enough capacity for the order"))
+		checks.append(("✓ " if standard.ready else "○ ")+t("Required security and AI equipment"))
+		checks.append(("✓ " if sim.reputation>=float(item.rep) else "○ ")+t("Required reputation"))
+		market_offer.text=t("Customer order")+" · "+t(str(item.name))+"\n"+t("Daily income $%d") % int(standard.fee)+"\n"+t("Contract length %d days") % int(item.term)+"\n"+"\n".join(checks)
+		market_offer.tooltip_text=t("%d RPS · %.0f%% SLA · %d days") % [int(item.load),float(item.sla),int(item.term)]+"\n"+t("Required reputation %d · Security %d · GPU %d") % [int(item.rep),int(item.security),int(item.gpu)]
+	else:
+		market_offer.tooltip_text=""
 	for tier in range(3):
 		var btn: Button=market_bid_buttons[tier]
 		btn.visible=not item.is_empty()
@@ -3446,6 +3456,8 @@ func refresh_customer_market() -> void:
 			continue
 		var q: Dictionary=market.quote(sim,tier)
 		btn.text=t(["Budget","Standard","Premium"][tier])+" · $%d/day" % int(q.fee)+"\n"+t("Bid %d/%d · %s") % [int(q.score),int(q.threshold),t("Likely win" if q.wins else ("Likely loss" if q.eligible else "Not eligible"))]
+		if sim.startup.enabled and not sim.startup.active():
+			btn.text=t(["Budget","Standard","Premium"][tier])+" · $%d/day\n" % int(q.fee)+t("Likely win" if q.wins else ("Risky offer" if q.eligible else "Not eligible"))
 		btn.disabled=not q.eligible
 		btn.tooltip_text=t("Peak demand %d RPS · Daily penalty $%d") % [int(q.peak),int(q.penalty)]
 		if int(q.rival.index)>=0:
@@ -4229,7 +4241,7 @@ func refresh_founder() -> void:
 				var item: Dictionary=f.RENT[i]
 				set_founder_button(i,t(str(item.name))+" · $%d\n$%d/day · %d×%d" % [item.deposit,item.daily,item.grid,item.grid],sim.cash>=int(item.deposit))
 		1:
-			founder_body.text=t("Your first customer is waiting! Install the starter kit and earn $720/day plus $1000 upfront.")+"\n"+cap+"\n"+funds
+			founder_body.text=t("Prepare the order, then sign the contract.")
 			founder_offer.text=t("Customer order")+" · "+t("Local web hosting")+"\n"+t("Daily income $%d · Upfront $%d") % [int(Simulation.CONTRACTS[0].income),1000]
 			var checks: PackedStringArray=[]
 			for key in ["server","database","network"]:
@@ -4258,7 +4270,7 @@ func refresh_founder() -> void:
 			founder_body.text=t("Hire an operator to reduce wear and unlock the next contract.")+"\n"+funds
 			set_founder_button(0,t("Hire operator")+" · $600",sim.cash>=600 or not sim.staff.is_empty())
 		5:
-			founder_body.text=t("A shop wants to become your customer! Choose a price before day %d.") % f.bid_deadline+"\n"+cap+"\n"+funds
+			founder_body.text=t("A shop wants to become your customer! Choose a price before day %d.") % f.bid_deadline
 			founder_offer.text=t("Customer order")+" · "+t("Online retailer")+"\n"+t("Installation payment $%d") % 1500
 			var q0: Dictionary=f.quote(sim,0)
 			founder_checklist.text=("✓ " if sim.capacity()>=float(q0.peak)*0.90 else "○ ")+t("Enough capacity for the order")+"\n"+("✓ " if not sim.staff.is_empty() else "○ ")+t("Employee hired")
