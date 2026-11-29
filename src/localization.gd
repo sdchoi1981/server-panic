@@ -1,6 +1,12 @@
 extends RefCounted
 const LANGS = ["en","ko","ja","zh_CN"]
 const WORDS = {
+ "Choose equipment to see its benefits.": ["장비를 선택하면 구매 효과를 확인할 수 있어요.","設備を選ぶと効果がわかります。","选择设备查看其作用。"],
+ "Data center operations": ["데이터센터 운영","データセンター運営","数据中心运营"],
+ "Start / pause (Space)": ["시작 / 일시정지 (Space)","開始 / 一時停止 (Space)","开始 / 暂停 (Space)"],
+ "Next day (N)": ["다음 날 (N)","翌日 (N)","下一天 (N)"],
+ "Recommended action (G)": ["추천 행동 (G)","おすすめの操作 (G)","建议操作 (G)"],
+ "Toggle equipment (B)": ["장비 상점 열기/닫기 (B)","設備ショップの開閉 (B)","打开/关闭设备商店 (B)"],
  "Startup": ["스타트업","スタートアップ","初创企业"],
  "Regional data center": ["지역 데이터센터","地域データセンター","区域数据中心"],
  "Enterprise data center": ["기업 전문 데이터센터","企業向けデータセンター","企业级数据中心"],
