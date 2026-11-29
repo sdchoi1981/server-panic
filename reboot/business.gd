@@ -43,7 +43,7 @@ func heat()->int:
 	return c[0]*1600+c[1]*1300+c[2]*300+c[5]*400
 func cooling()->int:
 	return 4200+counts()[3]*6000
-func load()->int:
+func demand()->int:
 	var result:int=0
 	for idx in clients:
 		result+=int(CLIENTS[idx].load)
@@ -57,7 +57,7 @@ func place(kind:int,cell:Vector2i)->bool:
 	devices[cell]={"kind":kind,"level":1}
 	return true
 func accept(idx:int)->bool:
-	if idx<0 or idx>=CLIENTS.size() or idx in clients or capacity()<load()+int(CLIENTS[idx].load):
+	if idx<0 or idx>=CLIENTS.size() or idx in clients or capacity()<demand()+int(CLIENTS[idx].load):
 		return false
 	clients.append(idx)
 	cash+=int(CLIENTS[idx].bonus)
@@ -86,7 +86,7 @@ func expand()->bool:
 	return true
 func advance()->void:
 	day+=1
-	health=minf(100.0,100.0*capacity()/maxf(1.0,load())) if load()>0 else 100.0
+	health=minf(100.0,100.0*capacity()/maxf(1.0,demand())) if demand()>0 else 100.0
 	var revenue:int=0
 	for idx in clients:
 		revenue+=roundi(float(CLIENTS[idx].fee)*health/100.0)
