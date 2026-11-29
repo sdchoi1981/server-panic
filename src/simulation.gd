@@ -19,6 +19,8 @@ const MarketEconomy = preload("res://src/market_economy.gd")
 var market_economy = MarketEconomy.new()
 const CustomerMarket = preload("res://src/customer_market.gd")
 var customer_market = CustomerMarket.new()
+const CustomerStories = preload("res://src/customer_stories.gd")
+var customer_stories = CustomerStories.new()
 const ManagementDecisions = preload("res://src/management_decisions.gd")
 var decisions = ManagementDecisions.new()
 const BusinessDepth = preload("res://src/business_depth.gd")
@@ -582,7 +584,7 @@ func demand() -> float:
 	var total := 0.0
 	for index in contracts:
 		total += float(CONTRACTS[index].demand)
-	return total + business_depth.extra_demand() + customer_market.extra_demand()+strategy.story_load()
+	return total + business_depth.extra_demand() + customer_market.extra_demand()+strategy.story_load()+(customer_stories.extra_demand() if customer_stories.allowed(self) else 0.0)
 
 func upkeep() -> int:
 	var total := 110 + startup.rent_daily() + roundi(power_draw()/1000.0*6.0*market_economy.tariff(day)) + payroll()+strategy.facility_overhead(self)
@@ -1022,7 +1024,7 @@ func tick() -> void:
 	var market_result: Dictionary=customer_market.tick(self)
 	if strategy.customer_driven and had_outage:
 		incident_days=maxi(0,incident_days-1)
-	revenue+=int(market_result.revenue)+strategy.story_revenue(self)
+	revenue+=int(market_result.revenue)+strategy.story_revenue(self)+customer_stories.tick(self)
 	var financing: Dictionary=market_economy.tick(self)
 	if market_economy.enabled:
 		if not enterprise.enabled():
@@ -1052,7 +1054,7 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 12, "equipment_levels":equipment_levels.duplicate(), "furniture_choices":furniture_choices.duplicate(), "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"market_economy":market_economy.snapshot(),"strategy":strategy.snapshot(),"design":design.snapshot(),"startup":startup.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
+	return {"version": 12, "equipment_levels":equipment_levels.duplicate(), "furniture_choices":furniture_choices.duplicate(), "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"customer_stories":customer_stories.snapshot(),"market_economy":market_economy.snapshot(),"strategy":strategy.snapshot(),"design":design.snapshot(),"startup":startup.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
 
 func restore(data: Dictionary) -> bool:
 	if not int(data.get("version",0)) in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
@@ -1273,6 +1275,8 @@ func restore(data: Dictionary) -> bool:
 	decisions.restore(data.get("decisions",{}))
 	customer_market=CustomerMarket.new()
 	customer_market.restore(data.get("customer_market",{}))
+	customer_stories=CustomerStories.new()
+	customer_stories.restore(data.get("customer_stories",{}))
 	market_economy=MarketEconomy.new()
 	market_economy.restore(data.get("market_economy",{}))
 	strategy=StrategicGrowth.new()
@@ -1292,6 +1296,8 @@ func restore(data: Dictionary) -> bool:
 		market_economy=MarketEconomy.new()
 	if not customer_market.allowed(self):
 		customer_market=CustomerMarket.new()
+	if not customer_stories.allowed(self):
+		customer_stories=CustomerStories.new()
 	campaign_medal=clampi(int(data.get("campaign_medal",0)),0,3) if scenario_state=="won" else 0
 	if valid_rng_parts(data.get("rng_seed_parts")) and valid_rng_parts(data.get("rng_state_parts")):
 		rng.seed = rng_from_parts(data.rng_seed_parts)
