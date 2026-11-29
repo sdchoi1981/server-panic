@@ -36,6 +36,12 @@ const L10N = preload("res://src/localization.gd")
 var zoom: float = 1.0
 var pan := Vector2.ZERO
 var selected: String = ""
+var design_overlay: int=0
+var row_role: String=""
+var row_length: int=2
+var row_face: int=0
+var design_frame: Dictionary={}
+
 var moving := false
 var rotating := false
 const INTERIOR_ART = preload("res://assets/art/rc10_furniture.svg")
@@ -186,6 +192,8 @@ func reset_camera() -> void:
 	queue_redraw()
 
 func select_build(key: String) -> void:
+	row_role=""
+	design_overlay=0 if design_overlay==4 else design_overlay
 	exterior = false
 	rotating = false
 	room_mode = ""
@@ -199,6 +207,8 @@ func select_build(key: String) -> void:
 	changed.emit()
 
 func select_move() -> void:
+	row_role=""
+	design_overlay=0 if design_overlay==4 else design_overlay
 	exterior = false
 	rotating = false
 	room_mode = ""
@@ -212,6 +222,8 @@ func select_move() -> void:
 	changed.emit()
 
 func select_wire() -> void:
+	row_role=""
+	design_overlay=0 if design_overlay==4 else design_overlay
 	exterior = false
 	rotating = false
 	room_mode = ""
@@ -253,6 +265,8 @@ func select_rotate() -> void:
 	changed.emit()
 
 func cancel_selection() -> void:
+	row_role=""
+	design_overlay=0 if design_overlay==4 else design_overlay
 	rotating = false
 	room_mode = ""
 	zone_mode = ""
@@ -305,13 +319,22 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			zoom_goal = -1.0
-			if exterior:
+			if exterior or design_overlay==4:
 				accept_event()
 				return
 			var cell := cell_at(event.position)
 			if model.valid_cell(cell):
 				var occupied: bool = model.layout.has(model.cell_id(cell))
-				if rotating:
+				if not row_role.is_empty():
+					var plan: Dictionary=model.design.plan(model,cell,row_length,row_face,row_role)
+					if plan.ok and model.design.build_row(model,cell,row_length,row_face,row_role):
+						for rack_cell in plan.cells:
+							construction_pulses.append({"cell":rack_cell,"start":phase})
+						message="Rack row installed. Connect it to the backbone."
+						built.emit()
+					else:
+						message=str(plan.reason)
+				elif rotating:
 					message = "Equipment rotated." if model.rotate_at(cell) else "Select a rotatable device."
 				elif not room_mode.is_empty():
 					if room_mode=="Demolish":
@@ -390,6 +413,10 @@ func _draw_scene() -> void:
 	var n: int = model.grid_size
 	var tile := tile_size()
 	var font := get_theme_default_font()
+	design_frame=model.design.metrics(model) if model.design.enabled else {}
+	if design_overlay==4 and model.design.enabled:
+		draw_topology(font)
+		return
 	visual_active = model.active_network()
 	visual_power = model.power_factor()
 	visual_thermal = model.thermal_factor()
@@ -435,7 +462,9 @@ func _draw_scene() -> void:
 				draw_service_grate(Vector2i(i,j),tile)
 			if not heat_view and is_night() and (graphics_quality>0 or zone!="Server"):
 				draw_floor_light(Vector2i(i,j),tile,zone)
-			if zone=="Server" and graphics_quality>0:
+			if model.design.enabled and design_overlay in [1,2,3,5]:
+				draw_design_cell(Vector2i(i,j),points,font)
+			elif zone=="Server" and graphics_quality>0 and not model.design.enabled:
 				draw_aisle_markings(Vector2i(i,j),tile,font)
 			if zone=="Server" and model.layout.has(model.cell_id(Vector2i(i,j))):
 				var border := points[3].lerp(points[0],0.10)
@@ -443,8 +472,8 @@ func _draw_scene() -> void:
 			if heat_view:
 				var heat: float = frame_heat
 				var id: String = model.cell_id(Vector2i(i,j))
-				if local_heat.has(id):
-					var factor: float=float(local_heat[id])
+				if local_heat.has(id) or design_frame.get("cells",{}).has(id):
+					var factor: float=float(local_heat.get(id,1.0))*float(design_frame.get("cells",{}).get(id,{}).get("heat",1.0))
 					heat=maxf(heat,clampf((factor-0.85)/0.60,0.0,1.0))
 					draw_colored_polygon(points,Color(0.98,0.36,0.20,0.25+heat*0.60) if factor>1.10 else (Color("#62d5c278") if factor<0.95 else Color("#e4bc6270")))
 				else:
@@ -462,6 +491,19 @@ func _draw_scene() -> void:
 				var outline := points.duplicate()
 				outline.append(points[0])
 				draw_polyline(outline, Color("#73d8c3"), 2.0, true)
+	if not row_role.is_empty() and model.valid_cell(hover):
+		var plan: Dictionary=model.design.plan(model,hover,row_length,row_face,row_role)
+		for cell in plan.cells:
+			if model.valid_cell(cell):
+				draw_colored_polygon(tile_points(cell.x,cell.y),Color("#63d5b588") if plan.ok else Color("#f48a7977"))
+			for delta in [model.design.DIRS[row_face],-model.design.DIRS[row_face]]:
+				var aisle: Vector2i=cell+delta
+				if model.valid_cell(aisle):
+					draw_colored_polygon(tile_points(aisle.x,aisle.y),Color("#75b8d155"))
+		var caption: String="%s · $%d" % [row_role,int(plan.cost)]
+		var pos:=project_cell(hover.x+0.5,hover.y+0.5)
+		draw_string_outline(font,pos,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14,4,Color("#18252d"))
+		draw_string(font,pos,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color.WHITE)
 	if not room_mode.is_empty() and room_mode!="Demolish" and model.valid_cell(source) and model.valid_cell(hover):
 		var rect: Rect2i = model.normalized_room(source,hover)
 		var good: bool = model.room_valid(rect,room_mode) and model.cash>=model.room_cost(rect)
@@ -1580,3 +1622,69 @@ func draw_operations_roof(n: int,tile: Vector2,h: Vector2) -> void:
 		var p:=project_cell(cell.x,cell.y)+h
 		var side: float=tile.x*1.85
 		draw_texture_rect_region(OPERATIONS_ART,Rect2(p-Vector2(side*0.5,side*0.78),Vector2.ONE*side),Rect2(int(entry[0])*128,0,128,128))
+
+func select_row(role: String,count: int,face: int) -> void:
+	cancel_selection()
+	exterior=false
+	heat_view=false
+	design_overlay=1
+	row_role=role
+	row_length=clampi(count,2,6)
+	row_face=clampi(face,0,3)
+	message="Choose row start. Green rack tiles require access on both sides."
+	changed.emit()
+
+func draw_design_cell(cell: Vector2i,points: PackedVector2Array,font: Font) -> void:
+	var id: String=model.cell_id(cell)
+	var row: Dictionary=design_frame.cells.get(id,{})
+	if design_overlay==1:
+		var aisle: int=int(design_frame.aisles.get(id,0))
+		if aisle>0:
+			var tint: Color=[Color.TRANSPARENT,Color("#63bbde80"),Color("#e9a05e80"),Color("#e4838080")][aisle]
+			draw_colored_polygon(points,tint)
+			if tile_size().x>=27:
+				var p:=project_cell(cell.x+0.5,cell.y+0.5)
+				draw_string(font,p-Vector2(7,-4),["","C","H","!"][aisle],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#24323a"))
+		if not row.is_empty() and not row.access:
+			draw_colored_polygon(points,Color("#e8837077"))
+	elif not row.is_empty():
+		var tint: Color=Color("#67d0b577")
+		if design_overlay==2:
+			# Global power supply, not a simulated individual PDU circuit.
+			tint=Color("#ec8a7277") if visual_power<0.99 else Color("#8ecca577")
+		elif design_overlay==3:
+			tint=Color("#6fd6b977") if row.dual else (Color("#e5c27677") if row.served else Color("#e87e7777"))
+		else:
+			tint=Color("#e87e7777") if not row.served or not row.access or visual_thermal<0.99 or visual_power<0.99 else (Color("#6fd6b977") if row.dual else Color("#e5c27677"))
+		draw_colored_polygon(points,tint)
+
+func topology_box(rect: Rect2,caption: String,details: String,tint: Color,font: Font) -> void:
+	draw_rect(rect,Color("#24343e"))
+	draw_rect(rect,tint,false,2.0)
+	draw_string(font,rect.position+Vector2(9,20),caption,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-14,15,tint)
+	draw_string(font,rect.position+Vector2(9,40),details,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-14,12,Color("#dce8e8"))
+
+func draw_topology(font: Font) -> void:
+	var m: Dictionary=design_frame
+	var w: float=size.x
+	var h: float=size.y
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#18252e"))
+	draw_string(font,Vector2(16,25),L10N.phrase("Infrastructure topology",locale),HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("#d8e4e5"))
+	var cx: float=w*0.5
+	var cw: float=minf(240.0,w*0.60)
+	var top:=Rect2(cx-cw*0.5,46,cw,52)
+	var middle:=Rect2(cx-cw*0.5,124,cw,52)
+	topology_box(top,L10N.phrase("Backbone / uplinks",locale),"%d available devices" % int(m.cores),Color("#8fc5df"),font)
+	topology_box(middle,L10N.phrase("ToR switches",locale),"%d available devices" % int(m.switches),Color("#81c8b8"),font)
+	if int(m.tor_links)>0:
+		draw_line(Vector2(cx,98),Vector2(cx,124),Color("#8fc5df"),3.0,true)
+	var box_w: float=(w-42.0)/3.0
+	var step_y: float=maxf(66.0,minf(100.0,(h-205.0)*0.48))
+	for i in range(6):
+		var role: String=model.design.FARMS[i]
+		var row: Dictionary=m.farms[role]
+		var rect:=Rect2(12.0+(i%3)*(box_w+9.0),202.0+floori(i/3.0)*step_y,box_w,56.0)
+		var tint: Color=Color("#70818b") if int(row.total)==0 else (Color("#81c8b8") if int(row.dual)==int(row.total) else Color("#d6b678"))
+		topology_box(rect,role+" Farm","%d/%d online · %d dual" % [int(row.online),int(row.total),int(row.dual)],tint,font)
+	draw_string(font,Vector2(14,h-30),L10N.phrase("Logical summary: actual linked racks and uplinks",locale),HORIZONTAL_ALIGNMENT_LEFT,w-26,12,Color("#a9bfc6"))
+	draw_string(font,Vector2(14,h-12),"%d/%d served · %d dual ToR · %d direct" % [int(m.served),int(m.racks),int(m.dual),int(m.direct)],HORIZONTAL_ALIGNMENT_LEFT,w-26,12,Color("#a9bfc6"))

@@ -5,6 +5,8 @@ const Enterprise = preload("res://src/enterprise.gd")
 var enterprise = Enterprise.new()
 const StrategicGrowth = preload("res://src/strategic_growth.gd")
 var strategy = StrategicGrowth.new()
+const InfrastructureDesign = preload("res://src/infrastructure_design.gd")
+var design = InfrastructureDesign.new()
 const MarketEconomy = preload("res://src/market_economy.gd")
 var market_economy = MarketEconomy.new()
 const CustomerMarket = preload("res://src/customer_market.gd")
@@ -148,6 +150,7 @@ func rotate_at(cell: Vector2i) -> bool:
 	var id := cell_id(cell)
 	if not layout.has(id) or layout[id]=="security":
 		return false
+	design.rotate(self,cell)
 	var value := (rotation_at(cell)+1)%2
 	if value==0:
 		rotations.erase(id)
@@ -464,13 +467,13 @@ func network_capacity() -> float:
 	var compute: float = online.server * 850.0 * (1.0 + int(tech.compute)*0.20)
 	var database: float = online.database * 900.0 * (1.0 + online.cache * 0.22)
 	var network: float = online.network * 1200.0
-	return minf(compute, minf(database, network))*strategy.compute_multiplier()
+	return minf(compute, minf(database, network))*strategy.compute_multiplier()*(float(design.metrics(self).network) if design.enabled else 1.0)
 
 func power_draw() -> float:
 	var total := 0.0
 	for key in EQUIPMENT:
 		total += float(equipment[key]) * float(WATTS[key])
-	return total * (1.0-int(tech.efficiency)*0.08)*strategy.power_multiplier(self)
+	return total * (1.0-int(tech.efficiency)*0.08)*strategy.power_multiplier(self)*(float(design.metrics(self).power) if design.enabled else 1.0)
 
 func power_supply() -> float:
 	var grid: float = 0.0 if incident == "Power outage" and incident_days > 0 else BASE_POWER
@@ -481,7 +484,7 @@ func power_factor() -> float:
 	return minf(1.0,power_supply()/maxf(1.0,power_draw()))
 
 func heat_output() -> float:
-	return maxf(0.0,power_draw()-float(equipment.cooler)*700.0*(1.0-int(tech.efficiency)*0.08))*0.95*strategy.heat_multiplier(self)
+	return maxf(0.0,power_draw()-float(equipment.cooler)*700.0*(1.0-int(tech.efficiency)*0.08))*0.95*strategy.heat_multiplier(self)*(float(design.metrics(self).heat) if design.enabled else 1.0)
 
 func cooling_supply() -> float:
 	return (BASE_COOLING + (float(equipment.cooler)*4500.0+float(equipment.liquid)*9000.0)*power_factor())*(1.0+int(tech.cooling)*0.15)*strategy.cooling_multiplier()
@@ -528,6 +531,8 @@ func first_free() -> Vector2i:
 	return Vector2i(-1, -1)
 
 func rebuild_layout() -> void:
+	design.faces.clear()
+	design.assignments.clear()
 	layout.clear()
 	for key in EQUIPMENT:
 		for i in range(int(equipment[key])):
@@ -568,6 +573,7 @@ func sell_at(cell: Vector2i) -> bool:
 	cash += value
 	equipment[key] -= 1
 	layout.erase(id)
+	design.remove(id)
 	rotations.erase(id)
 	isolated.erase(id)
 	for i in range(links.size()-1,-1,-1):
@@ -582,6 +588,7 @@ func move_at(source: Vector2i, target: Vector2i) -> bool:
 	if not valid_cell(source) or not valid_cell(target) or not layout.has(from_id) or layout.has(to_id) or not equipment_allowed(target):
 		return false
 	layout[to_id] = layout[from_id]
+	design.move(from_id,to_id)
 	layout.erase(from_id)
 	if rotations.has(from_id):
 		rotations[to_id] = rotations[from_id]
@@ -952,7 +959,7 @@ func tick() -> void:
 		log_event("INSOLVENT: reduce operating costs or restart.")
 
 func snapshot() -> Dictionary:
-	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"market_economy":market_economy.snapshot(),"strategy":strategy.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
+	return {"version": 12, "rng_seed":str(rng.seed), "rng_state":str(rng.state), "rng_seed_parts":rng_parts(rng.seed), "rng_state_parts":rng_parts(rng.state), "enterprise":enterprise.snapshot(),"polish":polish.snapshot(),"business_depth":business_depth.snapshot(),"decisions":decisions.snapshot(),"customer_market":customer_market.snapshot(),"market_economy":market_economy.snapshot(),"strategy":strategy.snapshot(),"design":design.snapshot(),"campaign_medal":campaign_medal, "scenario_id":scenario_id,"campaign_revision":campaign_revision,"campaign_business_streak":campaign_business_streak,"campaign_ai_streak":campaign_ai_streak, "scenario_state":scenario_state, "scenario_event_started":scenario_event_started, "scenario_event_days_ok":scenario_event_days_ok, "scenario_completed_day":scenario_completed_day, "scenario_failure":scenario_failure, "rotations":rotations.duplicate(), "rooms":rooms.duplicate(true), "history":history.duplicate(true), "difficulty":difficulty, "victory":victory, "stable_days":stable_days, "zones":zones.duplicate(), "claimed_missions":claimed_missions.duplicate(), "tutorial_step":tutorial_step, "tutorial_skipped":tutorial_skipped, "staff":staff.duplicate(true), "next_staff_id":next_staff_id, "automation":automation, "tech":tech.duplicate(), "research_job":research_job, "research_progress":research_progress, "wear":wear, "last_auto_day":last_auto_day, "infected": infected.duplicate(), "isolated": isolated.duplicate(), "cyber_stage": cyber_stage, "research_level": research_level, "last_response_day": last_response_day, "response_guard": response_guard, "links": links.duplicate(true), "grid_size": grid_size, "layout": layout.duplicate(), "cash": cash, "day": day, "reputation": reputation, "equipment": equipment.duplicate(), "contracts": contracts.duplicate(), "traffic": traffic, "uptime": uptime, "incident": incident, "incident_days": incident_days, "daily_profit": daily_profit, "logs": logs.duplicate()}
 
 func restore(data: Dictionary) -> bool:
 	if not int(data.get("version",0)) in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] or not data.get("equipment") is Dictionary or not data.get("contracts") is Array:
@@ -1149,6 +1156,8 @@ func restore(data: Dictionary) -> bool:
 	market_economy.restore(data.get("market_economy",{}))
 	strategy=StrategicGrowth.new()
 	strategy.restore(data.get("strategy",{}))
+	design=InfrastructureDesign.new()
+	design.restore(self,data.get("design",{}))
 	if not strategy.allowed(self):
 		strategy=StrategicGrowth.new()
 	for id in strategy.certifications.keys():

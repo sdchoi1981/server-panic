@@ -61,6 +61,8 @@ jobs:
         run: timeout 60 godot --headless --path . --script res://tests/market_economy_test.gd
       - name: Strategic growth tests
         run: timeout 60 godot --headless --path . --script res://tests/strategic_growth_test.gd
+      - name: Infrastructure design tests
+        run: timeout 60 godot --headless --path . --script res://tests/infrastructure_design_test.gd
       - name: Strategy balance regression
         run: timeout 60 godot --headless --path . --script res://tests/strategy_balance_regression_test.gd
       - name: Customer driven growth tests
@@ -228,6 +230,10 @@ jobs:
               assert visual[stage]["exterior"] and visual[stage]["campus_tier"] == tier
           assert visual["04-incident-interior"]["incident"] == "Power outage"
           assert not visual["04-incident-interior"]["exterior"]
+          design = {x["stage"]: x for x in rows if x["scenario"] == "infrastructure-design"}
+          assert set(design) == {"01-aisles","02-network"}
+          for item in design.values():
+              assert item["design"]["enabled"] and item["design_metrics"]["aligned"] >= 8 and item["design_metrics"]["dual"] >= 11
           for row in rows:
               assert row["campus_tier"] == (0 if row["grid"] < 7 else (1 if row["grid"] < 10 else 2))
               assert (folder / row["file"]).stat().st_size > 1000, row

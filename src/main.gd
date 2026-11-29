@@ -777,6 +777,7 @@ func refresh() -> void:
 	refresh_customer_market()
 	refresh_market_economy()
 	refresh_strategy()
+	refresh_infrastructure()
 	refresh_next_action()
 	refresh_premium_bids()
 	refresh_enterprise()
@@ -1227,7 +1228,7 @@ func show_title() -> void:
 	refresh_audio_buttons()
 	menu.add_child(action("Settings",show_settings))
 	menu.add_child(action("Exit game", func(): get_tree().quit()))
-	var version := label("v1.0 RC43  /  Industrial Art", 12, MUTED)
+	var version := label("v1.0 RC44  /  Infrastructure Design", 12, MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(version)
 
@@ -2611,7 +2612,7 @@ func capture_checkpoint(stage: String, panel: String, outside: bool = false) -> 
 	var filename: String = "%s-%s-D%03d.png" % [playthrough_id,stage,sim.day]
 	if img==null or img.is_empty() or img.save_png("res://build/playthrough/"+filename)!=OK:
 		return false
-	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal,"decision_active":sim.decisions.active,"decision_successes":sim.decisions.successes,"decision_failures":sim.decisions.failures,"market_leases":sim.customer_market.leases.size(),"market_won":sim.customer_market.won,"market_churn":sim.customer_market.churn,"market_expired":sim.customer_market.expired,"market_net":sim.customer_market.total_net,"debt":sim.market_economy.loan_balance,"tariff":sim.market_economy.tariff(sim.day),"loan_interest":sim.market_economy.total_interest,"rival_wins":sim.market_economy.rival_wins.duplicate(),"strategy_profile":sim.strategy.profile,"layout_heat":sim.strategy.metrics(sim).heat,"certified":sim.strategy.active_certifications(sim),"story_pending":sim.strategy.pending,"story_success":sim.strategy.story_success,"story_fail":sim.strategy.story_fail,"customer_driven":sim.strategy.customer_driven,"starter_rewarded":sim.strategy.starter_rewarded,"cloud_access":sim.strategy.cloud_access_factor(sim),"renewals":sim.customer_market.renewed,"recovery_credits":sim.customer_market.saved_accounts,"standby_cost":sim.customer_market.standby_cost})
+	playthrough_manifest.append({"file":filename,"scenario":playthrough_id,"stage":stage,"day":sim.day,"cash":sim.cash,"profit":sim.daily_profit,"uptime":sim.uptime,"capacity":sim.capacity(),"traffic":sim.traffic,"incident":sim.incident,"incident_days":sim.incident_days,"state":sim.scenario_state,"grid":sim.grid_size,"equipment":sim.equipment.duplicate(),"staff":sim.staff.size(),"clients":sim.contracts.size(),"regions":sim.enterprise.sites.duplicate(),"cloud_profit":sim.enterprise.lifetime_profit,"infected":sim.infected.duplicate(),"isolated":sim.isolated.duplicate(),"tech":sim.tech.duplicate(),"ai_streak":sim.campaign_ai_streak,"cloud_streak":sim.campaign_business_streak,"equipped_regions":sim.equipped_regions(),"rooms":sim.rooms.duplicate(true),"growth_claimed":sim.polish.growth_claimed.duplicate(),"panel":panel,"difficulty":sim.difficulty,"seed":42,"district":WorldExperience.profile_id(sim.scenario_id),"campus_tier":WorldExperience.campus_tier(sim.grid_size),"exterior":outside,"bid_active":sim.business_depth.active,"bid_completed":sim.business_depth.completed,"bid_failed":sim.business_depth.failed,"bid_earnings":sim.business_depth.earnings,"medal":sim.campaign_medal,"decision_active":sim.decisions.active,"decision_successes":sim.decisions.successes,"decision_failures":sim.decisions.failures,"market_leases":sim.customer_market.leases.size(),"market_won":sim.customer_market.won,"market_churn":sim.customer_market.churn,"market_expired":sim.customer_market.expired,"market_net":sim.customer_market.total_net,"debt":sim.market_economy.loan_balance,"tariff":sim.market_economy.tariff(sim.day),"loan_interest":sim.market_economy.total_interest,"rival_wins":sim.market_economy.rival_wins.duplicate(),"strategy_profile":sim.strategy.profile,"layout_heat":sim.strategy.metrics(sim).heat,"certified":sim.strategy.active_certifications(sim),"story_pending":sim.strategy.pending,"story_success":sim.strategy.story_success,"story_fail":sim.strategy.story_fail,"customer_driven":sim.strategy.customer_driven,"starter_rewarded":sim.strategy.starter_rewarded,"cloud_access":sim.strategy.cloud_access_factor(sim),"renewals":sim.customer_market.renewed,"recovery_credits":sim.customer_market.saved_accounts,"standby_cost":sim.customer_market.standby_cost,"design":sim.design.snapshot(),"design_metrics":sim.design.metrics(sim) if sim.design.enabled else {}})
 	print("PLAYTHROUGH %s %s day=%d state=%s cash=%d" % [playthrough_id,stage,sim.day,sim.scenario_state,sim.cash])
 	return true
 
@@ -2625,6 +2626,8 @@ func reset_playthrough(id: String, difficulty: String = "Standard") -> bool:
 	map_view.floating_effects.clear()
 	map_view.construction_pulses.clear()
 	map_view.exterior=false
+	map_view.design_overlay=0
+	map_view.heat_view=false
 	map_view.lighting_mode=1
 	map_view.cancel_selection()
 	map_view.reset_camera()
@@ -2936,6 +2939,19 @@ func capture_playthrough() -> void:
 	if not await capture_checkpoint("04-incident-interior","Overview"):
 		get_tree().quit(1)
 		return
+	playthrough_id="infrastructure-design"
+	if not prepare_infrastructure_fixture():
+		get_tree().quit(1)
+		return
+	map_view.design_overlay=1
+	if not await capture_checkpoint("01-aisles","Strategy"):
+		get_tree().quit(1)
+		return
+	map_view.design_overlay=3
+	if not await capture_checkpoint("02-network","Strategy"):
+		get_tree().quit(1)
+		return
+	map_view.design_overlay=0
 	var manifest := FileAccess.open("res://build/playthrough/manifest.json",FileAccess.WRITE)
 	if manifest==null:
 		get_tree().quit(1)
@@ -3391,6 +3407,7 @@ func setup_strategy(parent: VBoxContainer) -> void:
 	strategy_summary=label("",14,INK)
 	strategy_summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	strategy_panel.add_child(strategy_summary)
+	setup_infrastructure(strategy_panel)
 	var design:=panel_box(strategy_panel)
 	design.add_child(label("Facility design",17,BLUE))
 	strategy_layout=label("",13,INK)
@@ -3567,10 +3584,11 @@ var video_caption: Label
 var video_chapters: Array=[]
 var video_start_frame: int=0
 
-func video_stage(chapter: String, panel: String, seconds: float=2.0, outside: bool=false) -> bool:
+func video_stage(chapter: String, panel: String, seconds: float=2.0, outside: bool=false, overlay_mode: int=0) -> bool:
 	map_view.exterior=outside
 	open_sidebar(panel)
 	map_view.cancel_selection()
+	map_view.design_overlay=overlay_mode
 	refresh()
 	video_caption.text=chapter
 	print("VIDEO chapter: "+chapter+" day="+str(sim.day))
@@ -3581,7 +3599,7 @@ func video_stage(chapter: String, panel: String, seconds: float=2.0, outside: bo
 	if not hud_fits():
 		push_error("Video HUD outside viewport: "+chapter)
 		return false
-	video_chapters.append({"chapter":chapter,"frame":Engine.get_process_frames()-video_start_frame,"day":sim.day,"cash":sim.cash,"uptime":sim.uptime,"incident":sim.incident,"scenario":sim.scenario_id,"state":sim.scenario_state,"grid":sim.grid_size,"customers":sim.customer_market.leases.size(),"wins":sim.customer_market.won,"completed_terms":sim.customer_market.expired,"churn":sim.customer_market.churn,"renewals":sim.customer_market.renewed,"exterior":outside,"panel":panel})
+	video_chapters.append({"chapter":chapter,"frame":Engine.get_process_frames()-video_start_frame,"day":sim.day,"cash":sim.cash,"uptime":sim.uptime,"incident":sim.incident,"scenario":sim.scenario_id,"state":sim.scenario_state,"grid":sim.grid_size,"customers":sim.customer_market.leases.size(),"wins":sim.customer_market.won,"completed_terms":sim.customer_market.expired,"churn":sim.customer_market.churn,"renewals":sim.customer_market.renewed,"exterior":outside,"panel":panel,"design_metrics":sim.design.metrics(sim) if sim.design.enabled else {}})
 	await get_tree().create_timer(seconds).timeout
 	return true
 
@@ -3713,6 +3731,19 @@ func capture_video() -> void:
 	if not await video_stage("11 / CAMPUS — night operations","Overview",3.5,true):
 		get_tree().quit(1)
 		return
+	# A controlled design demonstration, clearly separated from the campaign route.
+	if not prepare_infrastructure_fixture():
+		get_tree().quit(1)
+		return
+	if not await video_stage("12 / DESIGN FIXTURE — rack rows and airflow","Strategy",4.0,false,1):
+		get_tree().quit(1)
+		return
+	if not await video_stage("13 / BACKBONE — real farm connectivity","Strategy",4.0,false,4):
+		get_tree().quit(1)
+		return
+	if not await video_stage("14 / REDUNDANCY — linked rack status","Strategy",4.0,false,3):
+		get_tree().quit(1)
+		return
 	var report:=FileAccess.open("res://build/video/chapters.json",FileAccess.WRITE)
 	if report==null:
 		get_tree().quit(1)
@@ -3721,3 +3752,104 @@ func capture_video() -> void:
 	report.close()
 	print("VIDEO complete: %d real gameplay chapters" % video_chapters.size())
 	get_tree().quit(0)
+
+var infrastructure_card: VBoxContainer
+var infrastructure_summary: Label
+var infrastructure_enable: Button
+var infrastructure_tools: VBoxContainer
+var infrastructure_farm: OptionButton
+var infrastructure_length: OptionButton
+var infrastructure_face: OptionButton
+var infrastructure_notice: Label
+
+func setup_infrastructure(parent: VBoxContainer) -> void:
+	var wrapper:=VBoxContainer.new()
+	parent.add_child(wrapper)
+	infrastructure_card=panel_box(wrapper)
+	infrastructure_card.add_child(label("Infrastructure design",18,BLUE))
+	infrastructure_summary=label("",13,INK)
+	infrastructure_summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	infrastructure_card.add_child(infrastructure_summary)
+	infrastructure_enable=action("Enable infrastructure design",func(): sim.design.activate(sim); refresh())
+	infrastructure_card.add_child(infrastructure_enable)
+	infrastructure_tools=VBoxContainer.new()
+	infrastructure_card.add_child(infrastructure_tools)
+	infrastructure_tools.add_child(label("Rack row planner",15,BLUE))
+	infrastructure_farm=OptionButton.new()
+	for role in sim.design.FARMS:
+		infrastructure_farm.add_item(str(role)+" Farm")
+	infrastructure_tools.add_child(infrastructure_farm)
+	infrastructure_length=OptionButton.new()
+	for count in [2,3,4,5,6]:
+		infrastructure_length.add_item("%d racks" % count)
+	infrastructure_tools.add_child(infrastructure_length)
+	infrastructure_face=OptionButton.new()
+	for direction in ["+X"," +Y","-X","-Y"]:
+		infrastructure_face.add_item(t("Rack front")+" "+direction)
+	infrastructure_tools.add_child(infrastructure_face)
+	infrastructure_tools.add_child(action("Place rack row",func():
+		var role: String=sim.design.FARMS[infrastructure_farm.selected]
+		map_view.select_row(role,infrastructure_length.selected+2,infrastructure_face.selected)
+		refresh()))
+	infrastructure_tools.add_child(action("Auto-wire backbone / ToR",func():
+		var added: int=sim.design.auto_wire(sim)
+		infrastructure_notice.text=t("Cables added: %d") % added
+		refresh()))
+	infrastructure_notice=label("",12,MUTED)
+	infrastructure_notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	infrastructure_tools.add_child(infrastructure_notice)
+	var modes:=GridContainer.new()
+	modes.columns=2
+	infrastructure_tools.add_child(modes)
+	for i in range(6):
+		var mode: int=i
+		var name_text: String=["Physical layout","Hot / cold aisles","Power supply","Network routes","Logical topology","SLA risk"][i]
+		modes.add_child(action(name_text,func():
+			map_view.cancel_selection()
+			map_view.exterior=false
+			map_view.heat_view=false
+			map_view.design_overlay=mode
+			refresh()))
+	infrastructure_tools.add_child(action("Inspect heat map",func():
+		map_view.cancel_selection()
+		map_view.design_overlay=0
+		map_view.exterior=false
+		map_view.heat_view=true
+		refresh()))
+
+func refresh_infrastructure() -> void:
+	if not is_instance_valid(infrastructure_summary):
+		return
+	var d=sim.design
+	infrastructure_enable.visible=not d.enabled and d.allowed(sim)
+	infrastructure_tools.visible=d.enabled
+	if not d.enabled:
+		infrastructure_summary.text=t("Plan rack rows and redundant network paths in sandbox or endless.")
+		return
+	var m: Dictionary=d.metrics(sim)
+	infrastructure_summary.text=t("Racks %d · Aligned %d · Blocked %d") % [int(m.racks),int(m.aligned),int(m.blocked)]+"\n"+t("Backbone %d · ToR %d · Dual racks %d") % [int(m.cores),int(m.switches),int(m.dual)]+"\n"+t("Heat %.0f%% · Power %.0f%% · Network %.0f%%") % [float(m.heat)*100.0,float(m.power)*100.0,float(m.network)*100.0]
+	if not map_view.row_role.is_empty():
+		infrastructure_notice.text=t("Rack row: %d × %s · $%d") % [map_view.row_length,map_view.row_role,int(sim.EQUIPMENT[d.KEYS[map_view.row_role]].cost)*map_view.row_length]
+
+func prepare_infrastructure_fixture() -> bool:
+	if not reset_playthrough("","Relaxed"):
+		return false
+	# Controlled architecture test budget, not earned through the campaign.
+	sim.cash=160000
+	while sim.grid_size<9:
+		if not sim.expand():
+			return false
+	sim.strategy.activate(sim)
+	sim.design.activate(sim)
+	if not sim.design.build_row(sim,Vector2i(2,2),4,0,"WEB"):
+		return false
+	if not sim.design.build_row(sim,Vector2i(4,2),4,2,"WAS"):
+		return false
+	if not sim.design.build_row(sim,Vector2i(6,2),3,0,"DB"):
+		return false
+	for item in [["network",Vector2i(6,0)],["switch",Vector2i(7,0)],["switch",Vector2i(8,0)],["cooler",Vector2i(2,7)],["cooler",Vector2i(4,7)],["cooler",Vector2i(6,7)],["generator",Vector2i(8,7)],["generator",Vector2i(8,8)]]:
+		if not sim.buy_at(str(item[0]),item[1]):
+			return false
+	sim.design.auto_wire(sim)
+	var m: Dictionary=sim.design.metrics(sim)
+	return int(m.aligned)>=8 and int(m.dual)>=11 and int(m.cores)>=2
