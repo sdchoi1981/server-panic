@@ -29,7 +29,7 @@ var types: Array[int] = []
 var awards: Array[String] = []
 var result: String = ""
 func eligible(model) -> bool:
-	return model.scenario_id in ["","endless"] and model.scenario_state!="failed"
+	return not model.startup.active() and model.scenario_id in ["","endless"] and model.scenario_state!="failed"
 
 func offer_id(model) -> int:
 	if active>=0:
