@@ -315,12 +315,12 @@ func setup_ui()->void:
 
 func refresh()->void:
 	top.text="Lv.%d   |   $%s   |   %+d/day   |   %.0f rep   |   Day %03d" % [model.rank,str(model.cash),model.profit,model.reputation,model.day]
-	goals.text="✓  Open your office\n%s  Install core equipment\n%s  Sign first customer\n%s  Hire an employee\n\nCapacity  %d / %d\nPower  %.1f / %.1f kW\nCooling  %.1f / %.1f kW" % ["✓" if model.capacity()>0 else "○","✓" if not model.clients.is_empty() else "○","✓" if model.staff>0 else "○",model.load(),model.capacity(),model.power()/1000.0,model.supply()/1000.0,model.heat()/1000.0,model.cooling()/1000.0]
+	goals.text="✓  Open your office\n%s  Install core equipment\n%s  Sign first customer\n%s  Hire an employee\n\nCapacity  %d / %d\nPower  %.1f / %.1f kW\nCooling  %.1f / %.1f kW" % ["✓" if model.capacity()>0 else "○","✓" if not model.clients.is_empty() else "○","✓" if model.staff>0 else "○",model.demand(),model.capacity(),model.power()/1000.0,model.supply()/1000.0,model.heat()/1000.0,model.cooling()/1000.0]
 	var idx:int=next_client()
 	if idx>=0:
 		var c:Dictionary=Business.CLIENTS[idx]
 		order.text="%s\n%s\n\nCapacity needed: %d\nDaily revenue: $%d\nSigning bonus: $%d" % [c.name,c.industry,c.load,c.fee,c.bonus]
-		action_button.text="Accept order" if model.capacity()>=model.load()+int(c.load) else "Prepare equipment"
+		action_button.text="Accept order" if model.capacity()>=model.demand()+int(c.load) else "Prepare equipment"
 	else:
 		order.text="All launch customers signed.\nGrow your company!"
 		action_button.text="Company growth"
@@ -391,7 +391,7 @@ func open_menu(key:String)->void:
 				card.add_child(label("%s  ·  %s" % [data.name,data.industry],23,GOLD))
 				card.add_child(label("Demand %d   |   Revenue $%d/day   |   Bonus $%d" % [data.load,data.fee,data.bonus],20))
 				var b:=button("Signed" if i in model.clients else "Accept order",func():model.accept(idx);refresh();open_menu("Clients"),true)
-				b.disabled=i in model.clients or model.capacity()<model.load()+int(data.load)
+				b.disabled=i in model.clients or model.capacity()<model.demand()+int(data.load)
 				card.add_child(b)
 		"Staff":
 			v.add_child(label("Your team  %d / 8" % model.staff,30))
