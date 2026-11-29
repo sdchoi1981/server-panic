@@ -57,7 +57,7 @@ func reserved_gpu() -> float:
 	return total
 
 func requirements(model,item: Dictionary,extra_gpu: bool = true) -> bool:
-	var online: Dictionary=model.online_counts()
+	var online: Dictionary=model.online_strengths()
 	var security: int=int(online.get("firewall",0))+int(online.get("ips",0))+int(online.get("ids",0))+model.staff_skill("Security")+model.strategy.security_bonus()
 	var gpu_capacity: float=float(online.get("gpu",0))*1200.0*model.power_factor()*model.thermal_factor()*model.strategy.gpu_multiplier()
 	var needed: float=reserved_gpu()+(float(item.gpu)*1000.0 if extra_gpu else 0.0)
