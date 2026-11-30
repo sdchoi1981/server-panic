@@ -65,6 +65,7 @@ var placement_ghost:Node3D
 var run_button:Button
 var speed_button:Button
 var button_skins:Dictionary={}
+var friendly_font:FontVariation
 var sun:DirectionalLight3D
 var shop_group:int=0
 var shop_choice:int=0
@@ -75,10 +76,10 @@ var sound:AudioStreamPlayer
 var audio_cues:Dictionary={}
 var audio_enabled:bool=true
 const SAVE_PATH="user://reboot_company.json"
-const TEAL=Color("#f8fafc")
+const TEAL=Color("#fff9ec")
 const MINT=Color("#2465b3")
 const GOLD=Color("#215caa")
-const CREAM=Color("#253244")
+const CREAM=Color("#17305c")
 func _ready()->void:
 	setup_world()
 	setup_ui()
@@ -92,7 +93,7 @@ func mat(hex:String)->StandardMaterial3D:
 		var m:=StandardMaterial3D.new()
 		m.albedo_color=Color(hex)
 		m.roughness=0.62
-		if hex in ["#9eaf96","#d9dfe5","#cbd3dc","#c4d7e7","#616d7b"]:
+		if hex in ["#73aa45","#d9dfe5","#cbd3dc","#c4d7e7","#626a81"]:
 			var noise:=FastNoiseLite.new()
 			noise.seed=87
 			noise.frequency=0.12
@@ -162,8 +163,8 @@ func setup_world()->void:
 	sun.light_energy=0.83
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_blend_splits=false
-	sun.shadow_bias=0.10
-	sun.shadow_normal_bias=1.0
+	sun.shadow_bias=0.09
+	sun.shadow_normal_bias=1.15
 	sun.directional_shadow_max_distance=28.0
 	sun.shadow_enabled=true
 	add_child(sun)
@@ -192,7 +193,10 @@ func clear_node(node:Node3D)->void:
 		child.queue_free()
 
 func tree_at(parent:Node3D,x:float,z:float)->void:
-	campus_art.tree(parent,Vector3(x,0,z),roundi(x*131+z*73))
+	if ResourceLoader.exists("res://assets/baked/prop_canopy.glb"):
+		place_asset(parent,"canopy",Vector3(x,0,z),1.45+0.24*absf(sin(x*1.3+z)),true,x+z)
+	else:
+		campus_art.tree(parent,Vector3(x,0,z),roundi(x*131+z*73))
 
 func plant(parent:Node3D,x:float,z:float)->void:
 	place_asset(parent,"plant",Vector3(x,0.10,z),0.46,true,x+z)
@@ -204,7 +208,7 @@ func rebuild_site()->void:
 	roof_sections.clear()
 	var n:float=float(model.size)
 	var length:float=n+5.0
-	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+50,0.35,length+50),"#9eaf96")
+	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+50,0.35,length+50),"#73aa45")
 	box3(site,Vector3(n/2-0.8,-0.14,n/2+0.6),Vector3(n+8.2,0.20,n+6.0),"#b8c0bf")
 	box3(site,Vector3(n/2,-0.03,n/2),Vector3(n+0.32,0.16,n+0.32),"#a8afb2")
 	for x in range(model.size):
@@ -219,15 +223,15 @@ func rebuild_site()->void:
 		for side in range(2):
 			var p:Vector3=Vector3(i+0.5,0.92,0) if side==0 else Vector3(-2.14,0.92,i+0.5)
 			var dims:Vector3=Vector3(1.0,1.84,0.13) if side==0 else Vector3(0.13,1.84,1.0)
-			box3(site,p-Vector3(0,0.68,0),Vector3(dims.x,0.48,dims.z),"#e5e9ed")
-			box3(site,p+Vector3(0,0.76,0),Vector3(dims.x,0.32,dims.z),"#e5e9ed")
+			box3(site,p-Vector3(0,0.68,0),Vector3(dims.x,0.48,dims.z),"#e9d9bf")
+			box3(site,p+Vector3(0,0.76,0),Vector3(dims.x,0.32,dims.z),"#e9d9bf")
 			var pane:Vector3=Vector3(0.91,1.2,0.06) if side==0 else Vector3(0.06,1.2,0.91)
 			var glass:=box3(site,p+Vector3(0,0.08,0),pane,"#91b1ce")
 			glass.material_override=glass_material()
 			glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			box3(site,p+Vector3(0,0.94,0),Vector3(dims.x,0.15,dims.z),"#f4f6f8")
+			box3(site,p+Vector3(0,0.94,0),Vector3(dims.x,0.15,dims.z),"#e3e9f2")
 	# Adjacent office and lounge are real geometry; equipment hall remains editable.
-	box3(site,Vector3(-1.1,0.04,n*0.5),Vector3(2.1,0.15,n),"#d4c9bb")
+	box3(site,Vector3(-1.1,0.04,n*0.5),Vector3(2.1,0.15,n),"#f2d5a8")
 	for i in range(2):
 		var z:float=0.85+float(i)*1.45
 		place_asset(site,"desk",Vector3(-1.08,0.12,z),1.32,false)
@@ -235,7 +239,7 @@ func rebuild_site()->void:
 		place_asset(site,"keyboard",Vector3(-0.93,0.62,z+0.15),0.34,false)
 		place_asset(site,"chair",Vector3(-1.08,0.12,z+0.62),0.68,true,PI)
 	var lounge:float=n-1.12
-	box3(site,Vector3(-1.05,0.14,lounge),Vector3(1.80,0.025,1.85),"#b78f67")
+	box3(site,Vector3(-1.05,0.14,lounge),Vector3(1.80,0.025,1.85),"#f4b55b")
 	place_asset(site,"sofa",Vector3(-1.39,0.15,lounge),1.15,false,PI/2.0)
 	place_asset(site,"coffee",Vector3(-0.65,0.15,lounge+0.25),0.62,false)
 	place_asset(site,"shelf",Vector3(-1.82,0.12,lounge-0.78),0.92,true)
@@ -244,10 +248,10 @@ func rebuild_site()->void:
 	plant(site,-1.80,0.20)
 	# Glass entrance canopy and loading bay.
 	box3(site,Vector3(n*0.5,0.02,n+0.55),Vector3(n+4.1,0.12,1.0),"#e7d9bf")
-	box3(site,Vector3(n*0.43,1.15,n+0.27),Vector3(2.0,0.17,0.65),"#477cae")
+	box3(site,Vector3(n*0.43,1.15,n+0.27),Vector3(2.0,0.17,0.65),"#159cdb")
 	for x in [n*0.43-0.9,n*0.43+0.9]:
 		box3(site,Vector3(x,0.57,n+0.27),Vector3(0.12,1.15,0.12),"#e4e8ed")
-	box3(site,Vector3(n*0.5,0.005,n+2.2),Vector3(n+5.4,0.06,1.9),"#616d7b")
+	box3(site,Vector3(n*0.5,0.005,n+2.2),Vector3(n+5.4,0.06,1.9),"#626a81")
 	for i in range(int(n)+3):
 		box3(site,Vector3(i-1.0,0.044,n+2.2),Vector3(0.48,0.012,0.045),"#f6de8b")
 	box3(site,Vector3(n+1.0,0.015,n*0.55),Vector3(1.9,0.07,n+1),"#68737a")
@@ -275,6 +279,8 @@ func rebuild_site()->void:
 	build_campus_envelope(n)
 	build_operations_suite(n)
 	build_city_district(n)
+	build_casual_landmarks(n)
+	build_production_landscape(n)
 	apply_lighting(dusk_mode)
 	camera.size=n*1.24+4.5
 	camera.position=Vector3(n*0.5+15,15.2,n*0.5+18)
@@ -304,23 +310,33 @@ func style(fill:Color,edge:Color)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
 	s.bg_color=fill
 	s.border_color=edge
-	s.set_border_width_all(1)
+	s.set_border_width_all(2)
+	s.border_width_bottom=4
 	s.border_blend=true
-	s.set_corner_radius_all(12)
-	s.set_content_margin_all(10)
-	s.shadow_color=Color("#26375025")
+	s.set_corner_radius_all(18)
+	s.set_content_margin_all(9)
+	s.shadow_color=Color(0.06,0.19,0.34,0.22)
 	s.shadow_size=5
-	s.shadow_offset=Vector2(0,3)
+	s.shadow_offset=Vector2(0,4)
 	return s
+func casual_font()->FontVariation:
+	if friendly_font==null:
+		friendly_font=FontVariation.new()
+		friendly_font.base_font=ThemeDB.fallback_font
+		friendly_font.variation_embolden=0.65
+	return friendly_font
+
 func label(text:String,px:int=20,tint:Color=CREAM)->Label:
 	var l:=Label.new()
 	l.text=text
+	l.add_theme_font_override("font",casual_font())
 	l.add_theme_font_size_override("font_size",px)
 	l.add_theme_color_override("font_color",tint)
 	return l
 func button(text:String,cb:Callable,primary:bool=false)->Button:
 	var b:=Button.new()
 	b.text=text
+	b.add_theme_font_override("font",casual_font())
 	b.custom_minimum_size.y=48
 	b.add_theme_font_size_override("font_size",22)
 	b.add_theme_stylebox_override("normal",gradient_skin("gold" if primary else "teal"))
@@ -332,8 +348,8 @@ func button(text:String,cb:Callable,primary:bool=false)->Button:
 	b.add_theme_color_override("font_hover_color",Color.WHITE if primary else Color("#215caa"))
 	b.add_theme_color_override("font_pressed_color",Color("#215caa"))
 	b.add_theme_color_override("font_focus_color",Color.WHITE if primary else CREAM)
-	b.add_theme_color_override("icon_normal_color",Color.WHITE if primary else Color("#306bb7"))
-	b.add_theme_color_override("icon_hover_color",Color("#306bb7"))
+	for state in ["normal","hover","pressed","focus","hover_pressed"]:
+		b.add_theme_color_override("icon_"+state+"_color",Color.WHITE)
 	b.pressed.connect(func():play_cue("click"))
 	b.pressed.connect(cb)
 	return b
@@ -358,7 +374,7 @@ func setup_ui()->void:
 	game_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var header:=panel(game_hud)
 	var hp:PanelContainer=header.get_parent()
-	hp.add_theme_stylebox_override("panel",style(Color("#f8fafcf5"),Color("#d1dbe8")))
+	hp.add_theme_stylebox_override("panel",style(Color("#39b8e6"),Color("#1878b6")))
 	hp.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hp.offset_left=12
 	hp.offset_right=-12
@@ -369,26 +385,32 @@ func setup_ui()->void:
 	var brand_group:=HBoxContainer.new()
 	row.add_child(brand_group)
 	var emblem:=TextureRect.new()
-	emblem.texture=preload("res://art/equipment.svg")
+	emblem.texture=preload("res://art/cloud_mascot.svg")
 	emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	emblem.custom_minimum_size=Vector2(50,48)
 	brand_group.add_child(emblem)
 	var brand:=VBoxContainer.new()
 	brand_group.add_child(brand)
-	brand.add_child(label("DATA CENTER",19))
-	brand.add_child(label("TYCOON",29,GOLD))
+	var brand_top:=label("DATA CENTER",18,Color.WHITE)
+	brand_top.add_theme_color_override("font_outline_color",Color("#16518e"))
+	brand_top.add_theme_constant_override("outline_size",4)
+	brand.add_child(brand_top)
+	var brand_bottom:=label("TYCOON",28,Color("#ffe05c"))
+	brand_bottom.add_theme_color_override("font_outline_color",Color("#9c4b13"))
+	brand_bottom.add_theme_constant_override("outline_size",5)
+	brand.add_child(brand_bottom)
 	for key in ["COMPANY","CASH","DAILY PROFIT","REPUTATION","DAY"]:
 		var stat:=panel(row)
-		(stat.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#eef3f9"),Color("#e1e7ef")))
+		(stat.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#f5fbff"),Color("#9cd6f3")))
 		(stat.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var stat_title:=HBoxContainer.new()
 		stat.add_child(stat_title)
 		var icon:=TextureRect.new()
-		icon.texture=load("res://art/"+{"COMPANY":"rooms","CASH":"clients","DAILY PROFIT":"upgrade","REPUTATION":"staff","DAY":"expand"}[key]+".svg")
+		icon.texture=load("res://art/"+{"COMPANY":"rank","CASH":"cash","DAILY PROFIT":"upgrade","REPUTATION":"staff","DAY":"day"}[key]+".svg")
 		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size=Vector2(20,20)
+		icon.custom_minimum_size=Vector2(26,26)
 		stat_title.add_child(icon)
 		stat_title.add_child(label(key,13,Color("#67778d")))
 		var value:=label("",23,Color("#16754f") if key=="DAILY PROFIT" else CREAM)
@@ -398,6 +420,7 @@ func setup_ui()->void:
 	row.add_child(run_button)
 	var day_button:=button("Next day",advance_day)
 	day_button.tooltip_text="Advance one business day (N)"
+	make_action(day_button)
 	row.add_child(day_button)
 	speed_button=button("1×",func():speed=3.0 if speed==1 else 1.0;refresh())
 	row.add_child(speed_button)
@@ -419,17 +442,21 @@ func setup_ui()->void:
 	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
 	right_panel=rp
+	rp.add_theme_stylebox_override("panel",style(Color("#eafaff"),Color("#27a9e3")))
 	rp.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	rp.offset_left=-338
 	rp.offset_right=-14
 	rp.offset_top=105
 	var journey:=panel(right)
-	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#eff4fa"),Color("#d7e0ea")))
+	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#f7fcff"),Color("#91d4f3")))
 	journey.add_child(label("YOUR COMPANY JOURNEY",15,GOLD))
 	journey_title=label("",25,CREAM)
 	journey_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	journey.add_child(journey_title)
 	journey_progress=make_meter()
+	var growth_fill:=style(Color("#26c75f"),Color("#159648"))
+	growth_fill.set_content_margin_all(0)
+	journey_progress.add_theme_stylebox_override("fill",growth_fill)
 	journey.add_child(journey_progress)
 	journey_caption=label("",15,MINT)
 	journey.add_child(journey_caption)
@@ -449,7 +476,7 @@ func setup_ui()->void:
 		line.add_child(metric)
 		utility_values.append(metric)
 	var customer:=panel(right)
-	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#ffffff"),GOLD))
+	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fffaf0"),Color("#f4bc58")))
 	customer.add_child(label("★  NEXT OPPORTUNITY",16,Color("#536984")))
 	order_art=TextureRect.new()
 	order_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -470,27 +497,39 @@ func setup_ui()->void:
 	customer.add_child(action_button)
 	var nav:=panel(game_hud)
 	var np:PanelContainer=nav.get_parent()
-	np.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	np.offset_left=90
-	np.offset_right=-90
-	np.offset_top=-107
+	np.add_theme_stylebox_override("panel",style(Color("#29a9e0"),Color("#1479b9")))
+	np.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	np.offset_left=-520
+	np.offset_right=520
+	np.offset_top=-158
 	np.offset_bottom=-14
 	var links:=HBoxContainer.new()
+	links.add_theme_constant_override("separation",8)
 	nav.add_child(links)
 	for title in ["Equipment","Rooms","Staff","Clients","Upgrade","Expand"]:
 		var key:String=title
-		var b:=button(title,func():open_menu(key))
-		b.add_theme_font_size_override("font_size",24)
-		b.icon=load("res://art/"+key.to_lower()+".svg")
-		b.expand_icon=true
-		b.add_theme_constant_override("icon_max_width",42)
-		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
-		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size.y=72
+		var b:=button("",func():open_menu(key))
+		b.custom_minimum_size=Vector2(150,124)
+		b.add_theme_stylebox_override("normal",gradient_skin("dock"))
+		b.add_theme_stylebox_override("hover",gradient_skin("dock_hover"))
 		b.tooltip_text={"Equipment":"Build and place equipment (B)","Clients":"Review customer contracts (C)","Staff":"Manage technicians","Rooms":"Furnish the facility","Upgrade":"Inspect and upgrade equipment","Expand":"Grow your company"}[key]
-		b.add_theme_font_size_override("font_size",19)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		links.add_child(b)
+		var content:=VBoxContainer.new()
+		b.add_child(content)
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		content.offset_top=4
+		content.offset_bottom=-4
+		content.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		content.alignment=BoxContainer.ALIGNMENT_CENTER
+		content.add_theme_constant_override("separation",0)
+		var art:=dock_render(key)
+		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		content.add_child(art)
+		var caption:=label(title,18,Color("#263b54"))
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		content.add_child(caption)
 	build_placement_panel()
 	build_infrastructure_legend()
 	overlay=Control.new()
@@ -514,6 +553,104 @@ func setup_ui()->void:
 	notice.add_theme_constant_override("outline_size",5)
 	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	refresh()
+
+# Real geometry is rendered once in an isolated world. No icon illustration is used for the dock.
+func dock_render(key:String)->TextureRect:
+	var art:=TextureRect.new()
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size=Vector2(90,90)
+	var path:String="res://assets/baked/dock_"+key.to_lower()+".png"
+	if ResourceLoader.exists(path):
+		art.texture=load(path)
+	else:
+		art.texture=load("res://art/"+key.to_lower()+".svg")
+	return art
+
+func legacy_dock_render(key:String)->TextureRect:
+	var art:=TextureRect.new()
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size=Vector2(76,76)
+	var view:=SubViewport.new()
+	view.size=Vector2i(192,192)
+	view.own_world_3d=true
+	view.transparent_bg=true
+	view.msaa_3d=Viewport.MSAA_4X
+	view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	art.add_child(view)
+	var root:=Node3D.new()
+	view.add_child(root)
+	var world:=WorldEnvironment.new()
+	world.environment=Environment.new()
+	world.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	world.environment.ambient_light_color=Color("#e1efff")
+	world.environment.ambient_light_energy=0.60
+	root.add_child(world)
+	var main_light:=DirectionalLight3D.new()
+	main_light.rotation_degrees=Vector3(-48,-35,0)
+	main_light.light_color=Color("#fff5e9")
+	main_light.light_energy=0.94
+	root.add_child(main_light)
+	var rim:=DirectionalLight3D.new()
+	rim.rotation_degrees=Vector3(-25,140,0)
+	rim.light_color=Color("#93c7ff")
+	rim.light_energy=0.40
+	root.add_child(rim)
+	var center_y:float=0.70
+	var framing:float=2.20
+	match key:
+		"Equipment":
+			equipment_art.build(root,0,1)
+			center_y=0.88
+			framing=2.05
+		"Rooms":
+			equipment_art.part(root,Vector3(0,0.04,0),Vector3(1.4,0.08,1.15),"#d3dfed",0.25)
+			equipment_art.part(root,Vector3(-0.64,0.49,0),Vector3(0.08,0.90,1.15),"#e8eff6")
+			equipment_art.part(root,Vector3(0,0.49,-0.53),Vector3(1.35,0.90,0.08),"#9bb9d9")
+			campus_art.interior_prop(root,"desk",Vector3(-0.12,0.08,-0.17),0.90,false,0)
+			campus_art.interior_prop(root,"monitor",Vector3(-0.12,0.42,-0.22),0.38,false,0)
+			campus_art.interior_prop(root,"chair",Vector3(-0.05,0.08,0.35),0.56,true,PI)
+			center_y=0.42
+			framing=1.95
+		"Staff":
+			campus_art.technician(root,0).position=Vector3(-0.28,0,-0.06)
+			campus_art.technician(root,1).position=Vector3(0.29,0,0.15)
+			center_y=0.45
+			framing=1.40
+		"Clients":
+			equipment_art.part(root,Vector3(0,0.40,0),Vector3(1.1,0.70,0.38),"#375d8c",0.35)
+			equipment_art.part(root,Vector3(0,0.63,0.21),Vector3(1.08,0.26,0.05),"#8eacd1",0.25)
+			equipment_art.part(root,Vector3(0,0.50,0.25),Vector3(0.19,0.14,0.05),"#d8ac59",0.45)
+			for side in [-1,1]:
+				equipment_art.part(root,Vector3(side*0.19,0.82,0),Vector3(0.08,0.18,0.10),"#a9bcd3",0.45)
+			equipment_art.part(root,Vector3(0,0.92,0),Vector3(0.45,0.08,0.10),"#a9bcd3",0.45)
+			center_y=0.45
+			framing=1.55
+		"Upgrade":
+			for n in range(3):
+				var h:float=0.40+float(n)*0.30
+				equipment_art.part(root,Vector3(-0.44+n*0.44,h/2,0),Vector3(0.35,h,0.38),["#799bc2","#4589d3","#2fbcad"][n],0.30)
+				equipment_art.part(root,Vector3(-0.44+n*0.44,h+0.025,0),Vector3(0.35,0.05,0.38),"#cfdeed",0.35)
+			center_y=0.48
+			framing=1.60
+		"Expand":
+			for x in range(2):
+				for z in range(2):
+					var h:float=0.27+float(x+z)*0.15
+					equipment_art.part(root,Vector3(-0.30+x*0.60,h/2,-0.30+z*0.60),Vector3(0.52,h,0.52),["#7da6d3","#d6e2ef","#4687c5"][x+z],0.25)
+					equipment_art.part(root,Vector3(-0.30+x*0.60,h+0.025,-0.30+z*0.60),Vector3(0.52,0.05,0.52),"#eef6ff",0.30)
+			center_y=0.30
+			framing=1.70
+	var cam:=Camera3D.new()
+	root.add_child(cam)
+	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
+	cam.size=framing
+	cam.position=Vector3(3.2,2.5,4.6)
+	cam.look_at(Vector3(0,center_y,0))
+	cam.current=true
+	art.texture=view.get_texture()
+	return art
 
 func refresh()->void:
 	var values:Array=["Lv.%d" % model.rank,"$%d" % model.cash,"%+d/day" % model.profit,"%.0f / 100" % model.reputation,"%03d" % model.day]
@@ -627,14 +764,20 @@ func open_menu(key:String)->void:
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	modal.offset_left=-645
 	modal.offset_right=645
-	modal.offset_top=-326
-	modal.offset_bottom=326
+	modal.offset_top=-360 if key=="Equipment" else -326
+	modal.offset_bottom=360 if key=="Equipment" else 326
 	var h:=HBoxContainer.new()
 	v.add_child(h)
-	var heading:=label({"Equipment":"EQUIPMENT SHOP","Clients":"CUSTOMER CONTRACTS","Expand":"COMPANY GROWTH"}.get(key,key.to_upper()),30,GOLD)
-	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	h.add_child(heading)
-	h.add_child(button("×",close_menu))
+	var heading_shell:=panel(h)
+	(heading_shell.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	(heading_shell.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#168fe3"),Color("#1269b8")))
+	var heading:=label({"Equipment":"EQUIPMENT SHOP","Clients":"CUSTOMER CONTRACTS","Expand":"COMPANY GROWTH"}.get(key,key.to_upper()),29,Color.WHITE)
+	heading_shell.add_child(heading)
+	var close:=button("×",close_menu,true)
+	close.custom_minimum_size=Vector2(58,48)
+	close.add_theme_stylebox_override("normal",style(Color("#ef5e59"),Color("#ba343f")))
+	close.add_theme_stylebox_override("hover",style(Color("#ff7770"),Color("#ba343f")))
+	h.add_child(close)
 	match key:
 		"Settings":
 			v.add_child(label("Display settings",26,GOLD))
@@ -736,7 +879,7 @@ func show_title()->void:
 	name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(name)
 	var title:=label("TYCOON",68,GOLD)
-	title.add_theme_color_override("font_outline_color",Color("#f8fafc"))
+	title.add_theme_color_override("font_outline_color",Color("#fff9ec"))
 	title.add_theme_constant_override("outline_size",0)
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
@@ -865,6 +1008,30 @@ func save_frame(name:String)->bool:
 	return get_viewport().get_texture().get_image().save_png("res://build/"+name+".png")==OK
 
 func capture_reboot()->void:
+	if OS.get_cmdline_user_args().has("--require-baked-assets"):
+		for kind in range(Business.ITEMS.size()):
+			if not ResourceLoader.exists("res://assets/baked/equipment_%02d.glb" % kind) or not ResourceLoader.exists("res://assets/baked/equipment_%02d.png" % kind):
+				push_error("Missing baked equipment asset "+str(kind))
+				get_tree().quit(1)
+				return
+		for key in ["equipment","rooms","staff","clients","upgrade","expand"]:
+			if not ResourceLoader.exists("res://assets/baked/dock_"+key+".png"):
+				push_error("Missing baked dock icon "+key)
+				get_tree().quit(1)
+				return
+		for key in ["entrance","glass_corner","roof_solar","blossom","fountain","bench","planter","street_lamp","sofa","monitor","mascot","technician","office_worker"]:
+			if not ResourceLoader.exists("res://assets/baked/prop_"+key+".glb"):
+				push_error("Missing production GLB "+key)
+				get_tree().quit(1)
+				return
+		if not model_cache.has("entrance") or not model_cache.has("fountain") or not model_cache.has("sofa"):
+			push_error("Production art was not instantiated in the world")
+			get_tree().quit(1)
+			return
+		if equipment_art.baked_hits==0:
+			push_error("No imported equipment models instantiated")
+			get_tree().quit(1)
+			return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
 	if asset_count<12:
 		push_error("Imported world assets missing")
@@ -936,7 +1103,76 @@ func capture_reboot()->void:
 		get_tree().quit(1)
 		return
 	toggle_infrastructure()
+	# Render all twenty new meshes in a real playable scene, independent of saved progress.
+	model=Business.new()
+	model.cash=150000
+	model.size=8
+	var cells:Array[Vector2i]=[]
+	for z in [0,1,3,4,6,7]:
+		for x in range(8):
+			cells.append(Vector2i(x,z))
+	for kind in range(Business.ITEMS.size()):
+		if not model.place(kind,cells[kind]):
+			get_tree().quit(1)
+			return
+	rebuild_site()
+	refresh()
+	toggle_focus()
+	if not await save_frame("equipment-catalog-3d"):
+		get_tree().quit(1)
+		return
+	toggle_focus()
 	get_tree().quit(0)
+
+func build_casual_landmarks(n:float)->void:
+	if ResourceLoader.exists("res://assets/baked/prop_entrance.glb"):
+		place_asset(site,"entrance",Vector3(n*0.43,0.09,n+0.58),2.6,false)
+		return
+	# Rounded imported fascia replaces the thin sign slab when the art pack is available.
+	if ResourceLoader.exists("res://assets/baked/prop_fascia.glb"):
+		place_asset(site,"fascia",Vector3(n*0.43,1.17,n+0.34),2.65,false)
+	else:
+		box3(site,Vector3(n*0.43,1.38,n+0.34),Vector3(2.45,0.42,0.25),"#12a6e1")
+	box3(site,Vector3(n*0.43,1.58,n+0.36),Vector3(2.42,0.055,0.30),"#c9f4ff")
+	var sign:=Label3D.new()
+	sign.text="DATA CENTER"
+	sign.font=casual_font()
+	sign.font_size=54
+	sign.pixel_size=0.006
+	sign.modulate=Color.WHITE
+	sign.outline_modulate=Color("#12629a")
+	sign.outline_size=6
+	site.add_child(sign)
+	sign.position=Vector3(n*0.43,1.38,n+0.49)
+	for x in [-2.7,n+2.1]:
+		campus_art.blossom_tree(site,Vector3(x,0.01,n+3.3))
+	for k in range(6):
+		box3(site,Vector3(n*0.43-0.73+k*0.28,0.075,n+2.20),Vector3(0.14,0.012,1.38),"#fff7e6")
+	var fountain:=Node3D.new()
+	site.add_child(fountain)
+	fountain.position=Vector3(n+3.4,0.08,n+3.1)
+	equipment_art.disc(fountain,Vector3(0,0.08,0),0.77,0.16,"#f6d4a1")
+	equipment_art.disc(fountain,Vector3(0,0.17,0),0.66,0.05,"#37bbf2")
+	equipment_art.disc(fountain,Vector3(0,0.25,0),0.16,0.18,"#fff3df")
+	for k in range(8):
+		var a:float=TAU*k/8.0
+		var jet:=equipment_art.disc(fountain,Vector3(cos(a)*0.21,0.42,sin(a)*0.21),0.023,0.44,"#9feaff")
+		jet.rotation.z=cos(a)*0.24
+		jet.rotation.x=sin(a)*0.24
+
+func build_production_landscape(n:float)->void:
+	if not ResourceLoader.exists("res://assets/baked/prop_fountain.glb"):
+		return
+	for x in [-2.7,n+2.1]:
+		place_asset(site,"blossom",Vector3(x,0.01,n+3.6),1.95,true)
+	place_asset(site,"fountain",Vector3(n+2.9,0.06,n+3.5),1.90,false)
+	place_asset(site,"mascot",Vector3(-3.5,0.02,n+3.9),1.10,true)
+	place_asset(site,"bench",Vector3(n+2.25,0.06,n+4.8),1.20,false)
+	for i in range(4):
+		place_asset(site,"planter",Vector3(-1.7+i*(n+1.0)/3.0,0.10,n+3.35),1.1,false)
+		place_asset(site,"street_lamp",Vector3(-1.6+i*(n+1.0)/3.0,0.10,n+3.0),1.15,true)
+	place_asset(site,"glass_corner",Vector3(-2.12,0.10,0.15),1.72,true,PI)
+	place_asset(site,"roof_solar",Vector3(n*0.66,1.72,-0.87),1.80,false)
 
 func decorate_site(n:float)->void:
 	# Continuous grounds, front glass facade, structural columns and street furniture.
@@ -953,7 +1189,7 @@ func decorate_site(n:float)->void:
 	for x in [n*0.43-0.65,n*0.43+0.65]:
 		box3(site,Vector3(x,0.60,n+0.25),Vector3(0.05,1.03,0.07),"#385e65")
 		box3(site,Vector3(x,0.58,n+0.30),Vector3(0.06,0.25,0.06),"#d8be80")
-	box3(site,Vector3(n*0.43,1.25,n+0.6),Vector3(1.8,0.26,0.08),"#3569a4")
+	box3(site,Vector3(n*0.43,1.25,n+0.6),Vector3(1.8,0.26,0.08),"#128bc8")
 	for j in range(3):
 		box3(site,Vector3(n*0.43,0.08+j*0.016,n+0.35+j*0.16),Vector3(1.95,0.055,0.20),"#bdc7bf")
 	var sign:=Label3D.new()
@@ -994,11 +1230,11 @@ func make_meter()->ProgressBar:
 	var bar:=ProgressBar.new()
 	bar.show_percentage=false
 	bar.max_value=100
-	bar.custom_minimum_size=Vector2(90,12)
-	var base:=style(Color("#e5ebf3"),Color("#d5dfea"))
+	bar.custom_minimum_size=Vector2(90,16)
+	var base:=style(Color("#d9e9f6"),Color("#b7d5ea"))
 	base.set_content_margin_all(0)
 	base.set_corner_radius_all(6)
-	var fill:=style(Color("#397fd7"),Color("#397fd7"))
+	var fill:=style(Color("#139fea"),Color("#0572c0"))
 	fill.set_content_margin_all(0)
 	fill.set_corner_radius_all(6)
 	bar.add_theme_stylebox_override("background",base)
@@ -1019,6 +1255,7 @@ func build_growth(v:VBoxContainer)->void:
 		art.custom_minimum_size.y=110
 		card.add_child(art)
 		var name_label:=label(names[i],21,GOLD if i+1==model.rank else CREAM)
+		name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(name_label)
 		var lock_label:=label("CURRENT" if i+1==model.rank else ("COMPLETE" if i+1<model.rank else "LOCKED"),14,MINT)
@@ -1050,25 +1287,38 @@ func build_growth(v:VBoxContainer)->void:
 		refresh()
 		open_menu("Expand"),true))
 
-func gradient_skin(key:String)->StyleBoxFlat:
+func gradient_skin(key:String)->StyleBox:
 	if button_skins.has(key):
 		return button_skins[key]
+	var baked_path:String="res://assets/baked/ui_"+key+".png"
+	if ResourceLoader.exists(baked_path):
+		var texture_skin:=StyleBoxTexture.new()
+		texture_skin.texture=load(baked_path)
+		for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+			texture_skin.set_texture_margin(side,24)
+		texture_skin.set_content_margin_all(10)
+		button_skins[key]=texture_skin
+		return texture_skin
 	var palettes:Dictionary={
-		"gold":["#2868c5","#2868c5"],
-		"gold_hover":["#347bd8","#347bd8"],
-		"teal":["#ffffff","#d8e1ec"],
-		"mint":["#eaf2ff","#92b7e8"],
-		"pressed":["#d5e5fa","#86aee2"],
-		"disabled":["#e9edf2","#dce2ea"],
-		"panel":["#f8fafc","#d5dde7"],
-		"action":["#2367c9","#2367c9"],
-		"action_hover":["#347bd8","#347bd8"]
+		"gold":["#118ae8","#075caf"],
+		"gold_hover":["#39baff","#0879cc"],
+		"teal":["#fffdf5","#a9cce6"],
+		"mint":["#e3f6ff","#54afe6"],
+		"pressed":["#d5eaff","#439de2"],
+		"disabled":["#e9edf2","#c0cbd8"],
+		"panel":["#fffaf0","#269ed9"],
+		"action":["#ff9c17","#c7610e"],
+		"action_hover":["#ffbd34","#db7512"],
+		"dock":["#fff3d7","#efcc88"],
+		"dock_hover":["#fff5ab","#efb62d"],
+		"showcase":["#a9e2fa","#7bc9f2"]
 	}
 	var colors:Array=palettes[key]
 	var skin:=style(Color(colors[0]),Color(colors[1]))
-	skin.set_corner_radius_all(10)
-	skin.set_border_width_all(1)
-	skin.shadow_size=4 if key=="panel" else 0
+	skin.set_corner_radius_all(18 if key=="panel" else 15)
+	skin.set_border_width_all(4 if key=="panel" else 2)
+	skin.border_width_bottom=5
+	skin.shadow_size=8 if key=="panel" else 3
 	skin.set_content_margin_all(10)
 	button_skins[key]=skin
 	return skin
@@ -1082,6 +1332,9 @@ func build_shop(v:VBoxContainer)->void:
 			shop_group=group
 			shop_choice=shop_indices()[0]
 			open_menu("Equipment"),i==shop_group)
+		tab.icon=load("res://art/"+["compute","ups","cooling","firewall","network"][i]+".svg")
+		tab.expand_icon=true
+		tab.add_theme_constant_override("icon_max_width",34)
 		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tabs.add_child(tab)
 	var split:=HBoxContainer.new()
@@ -1103,23 +1356,34 @@ func build_shop(v:VBoxContainer)->void:
 		var data:Dictionary=Business.ITEMS[kind]
 		var card:=panel(tiles)
 		(card.get_parent() as PanelContainer).custom_minimum_size.x=248
-		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#ffffff"),GOLD if kind==shop_choice else Color("#d3dce8")))
-		card.add_child(equipment_picture(kind,95))
+		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fff7da") if kind==shop_choice else Color("#ffffff"),Color("#ffc328") if kind==shop_choice else Color("#b2d7f0")))
+		card.add_theme_constant_override("separation",4)
+		var showcase:=panel(card)
+		var showcase_skin:=style(Color("#d7f0ff"),Color("#b0e1fa"))
+		showcase_skin.set_content_margin_all(3)
+		showcase_skin.shadow_size=0
+		(showcase.get_parent() as PanelContainer).add_theme_stylebox_override("panel",showcase_skin)
+		showcase.add_child(equipment_picture(kind,118))
 		var name_label:=label(str(data.name),19,Color("#263549"))
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(name_label)
-		card.add_child(label("$%d  ·  $%d/day" % [data.cost,data.upkeep],19,Color("#3b5b80")))
+		var price:=label("$%d  ·  $%d/day" % [data.cost,data.upkeep],18,Color("#157944"))
+		price.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		card.add_child(price)
 		var choose:=button("Selected" if kind==shop_choice else "Select",func():
 			shop_choice=kind
 			open_menu("Equipment"),kind==shop_choice)
-		choose.custom_minimum_size.y=38
+		choose.custom_minimum_size.y=32
 		choose.add_theme_font_size_override("font_size",18)
 		card.add_child(choose)
 	var details:=panel(split)
 	(details.get_parent() as PanelContainer).custom_minimum_size.x=400
 	var item:Dictionary=Business.ITEMS[shop_choice]
 	details.add_child(label(str(item.name),26,GOLD))
-	details.add_child(equipment_picture(shop_choice,170))
+	var hero:=panel(details)
+	(hero.get_parent() as PanelContainer).add_theme_stylebox_override("panel",gradient_skin("showcase"))
+	hero.add_child(equipment_picture(shop_choice,218))
 	var desc:=label(str(item.desc),19)
 	desc.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(desc)
@@ -1179,7 +1443,7 @@ func glass_material()->StandardMaterial3D:
 	if not materials.has("glass"):
 		var m:=StandardMaterial3D.new()
 		m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color=Color(0.43,0.76,0.83,0.34)
+		m.albedo_color=Color(0.14,0.60,0.78,0.48)
 		m.roughness=0.12
 		m.metallic=0.12
 		m.rim_enabled=true
@@ -1261,8 +1525,13 @@ func play_cue(key:String)->void:
 
 # Fit genuine imported meshes to the world scale using their combined local AABB.
 func place_asset(parent:Node3D,key:String,pos:Vector3,target:float,by_height:bool,yaw:float=0.0)->Node3D:
+	if key in CampusArt.INTERIOR_PROPS and not ResourceLoader.exists("res://assets/baked/prop_"+key+".glb"):
+		asset_count+=1
+		return campus_art.interior_prop(parent,key,pos,target,by_height,yaw)
 	if not model_cache.has(key):
-		var path:String="res://assets/models/"+key+".glb"
+		var path:String="res://assets/baked/prop_"+key+".glb"
+		if not ResourceLoader.exists(path):
+			path="res://assets/models/"+key+".glb"
 		var resource:Resource=load(path)
 		if not resource is PackedScene:
 			push_error("Missing GLB: "+path)
@@ -1278,7 +1547,7 @@ func place_asset(parent:Node3D,key:String,pos:Vector3,target:float,by_height:boo
 	holder.position=pos
 	holder.rotation.y=yaw
 	holder.add_child(item)
-	if key in ["tree","oak","bush","flowers","plant","truck","car"]:
+	if key in ["tree","oak","bush","flowers","plant","truck","car"] and not ResourceLoader.exists("res://assets/baked/prop_"+key+".glb"):
 		apply_palette(item,key)
 	var bounds:Dictionary={"box":AABB(),"valid":false}
 	mesh_bounds(item,Transform3D.IDENTITY,bounds)
@@ -1514,12 +1783,13 @@ func build_signature_facade(n:float)->void:
 		box3(site,Vector3(x-0.47,0.55,n+0.18),Vector3(0.075,0.73,0.10),"#556d76")
 		box3(site,Vector3(x,0.87,n+0.15),Vector3(0.99,0.09,0.19),"#e0d9c9")
 		box3(site,Vector3(x,0.81,n+0.26),Vector3(0.88,0.018,0.025),"#f9c46e")
-	# Layered canopy with dark fascia and metal seams.
-	box3(site,Vector3(entry,1.18,n+0.55),Vector3(2.18,0.12,1.05),"#244b59")
-	box3(site,Vector3(entry,1.26,n+0.77),Vector3(2.27,0.12,0.59),"#376da8")
-	box3(site,Vector3(entry,1.22,n+1.065),Vector3(2.24,0.028,0.025),"#75c8ff")
-	for x in [entry-0.98,entry+0.98]:
-		box3(site,Vector3(x,0.61,n+0.76),Vector3(0.10,1.16,0.12),"#889fa3")
+	# Layered canopy fallback only; new entrance is an independent model.
+	if not ResourceLoader.exists("res://assets/baked/prop_entrance.glb"):
+		box3(site,Vector3(entry,1.18,n+0.55),Vector3(2.18,0.12,1.05),"#244b59")
+		box3(site,Vector3(entry,1.26,n+0.77),Vector3(2.27,0.12,0.59),"#376da8")
+		box3(site,Vector3(entry,1.22,n+1.065),Vector3(2.24,0.028,0.025),"#75c8ff")
+		for x in [entry-0.98,entry+0.98]:
+			box3(site,Vector3(x,0.61,n+0.76),Vector3(0.10,1.16,0.12),"#889fa3")
 	# Lounge courtyard and warm reception space.
 	box3(site,Vector3(-1.15,0.105,n+0.69),Vector3(1.78,0.07,0.74),"#cfb58b")
 	place_asset(site,"plant",Vector3(-1.82,0.13,n+0.83),0.47,true)
@@ -1575,16 +1845,16 @@ func build_campus_envelope(n:float)->void:
 	box3(wing,Vector3(n*0.5-1.0,1.96,-0.09),Vector3(n+2.3,0.23,0.28),"#526b86")
 	box3(wing,Vector3(-2.19,2.10,n*0.50),Vector3(0.28,0.05,n+0.30),"#e6ddd0")
 	box3(wing,Vector3(n*0.5-1.0,2.10,-0.09),Vector3(n+2.4,0.05,0.33),"#e6ddd0")
-	# Wide, transparent entrance volume with a sign mounted in front of the canopy.
 	var entry:float=n*0.43
-	box3(wing,Vector3(entry,1.43,n+0.93),Vector3(2.20,0.28,0.14),"#315e92")
-	var sign:=Label3D.new()
-	sign.text="DATA CENTER"
-	sign.font_size=52
-	sign.pixel_size=0.005
-	sign.modulate=Color("#edfff4")
-	wing.add_child(sign)
-	sign.position=Vector3(entry,1.43,n+1.015)
+	if not ResourceLoader.exists("res://assets/baked/prop_entrance.glb"):
+		box3(wing,Vector3(entry,1.43,n+0.93),Vector3(2.20,0.28,0.14),"#315e92")
+		var sign:=Label3D.new()
+		sign.text="DATA CENTER"
+		sign.font_size=52
+		sign.pixel_size=0.005
+		sign.modulate=Color("#edfff4")
+		wing.add_child(sign)
+		sign.position=Vector3(entry,1.43,n+1.015)
 	# Solid enclosed exterior mode can be toggled without blocking interior placement.
 	var roof:=Node3D.new()
 	site.add_child(roof)
@@ -1620,8 +1890,8 @@ func build_placement_panel()->void:
 	placement_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	placement_panel.offset_left=-360
 	placement_panel.offset_right=360
-	placement_panel.offset_top=-235
-	placement_panel.offset_bottom=-128
+	placement_panel.offset_top=-286
+	placement_panel.offset_bottom=-176
 	var row:=HBoxContainer.new()
 	v.add_child(row)
 	placement_label=label("",20,GOLD)
@@ -1676,14 +1946,14 @@ func toggle_lighting()->void:
 func apply_lighting(dusk:bool)->void:
 	if not is_instance_valid(campus_env):
 		return
-	campus_env.background_color=Color("#647d91") if dusk else Color("#c1cdd9")
-	campus_env.ambient_light_color=Color("#9cb6df") if dusk else Color("#dce9f4")
-	campus_env.ambient_light_energy=0.34 if dusk else 0.40
+	campus_env.background_color=Color("#647d91") if dusk else Color("#a7ddf8")
+	campus_env.ambient_light_color=Color("#9cb6df") if dusk else Color("#e2e9ff")
+	campus_env.ambient_light_energy=0.34 if dusk else 0.36
 	sun.rotation_degrees=Vector3(-24,-65,0) if dusk else Vector3(-43,-47,0)
-	sun.light_color=Color("#ffbd7c") if dusk else Color("#fff0d7")
-	sun.light_energy=0.65 if dusk else 0.68
+	sun.light_color=Color("#ffbd7c") if dusk else Color("#ffe1b8")
+	sun.light_energy=0.65 if dusk else 0.62
 	fill_sun.light_color=Color("#8bb9fc") if dusk else Color("#b5d8ef")
-	fill_sun.light_energy=0.26 if dusk else 0.16
+	fill_sun.light_energy=0.26 if dusk else 0.15
 	for light in campus_lamps:
 		if is_instance_valid(light):
 			light.light_energy=0.9 if dusk else 0.18
@@ -1697,8 +1967,8 @@ func build_city_district(n:float)->void:
 	site.add_child(district)
 	box3(district,Vector3(n/2,-0.12,-8.15),Vector3(n+34,0.17,8.9),"#bac3cc")
 	box3(district,Vector3(-8.4,-0.12,n/2),Vector3(8.9,0.17,n+20),"#bac3cc")
-	box3(district,Vector3(n/2,-0.02,-4.30),Vector3(n+34,0.08,2.15),"#616d7b")
-	box3(district,Vector3(-5.0,-0.018,n/2),Vector3(2.15,0.08,n+22),"#616d7b")
+	box3(district,Vector3(n/2,-0.02,-4.30),Vector3(n+34,0.08,2.15),"#626a81")
+	box3(district,Vector3(-5.0,-0.018,n/2),Vector3(2.15,0.08,n+22),"#626a81")
 	for i in range(int(n)+25):
 		var x:float=i-12.0
 		box3(district,Vector3(x,0.031,-4.30),Vector3(0.52,0.018,0.04),"#e8d4a4")
