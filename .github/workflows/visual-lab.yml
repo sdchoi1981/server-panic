@@ -1,0 +1,43 @@
+name: Visual Lab - fixed camera art benchmark
+on:
+  pull_request:
+    paths: ['visual-lab/**', '.github/workflows/visual-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install art and game tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender xvfb xauth
+          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install -m 755 /tmp/godot/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+      - name: Ray trace original campus and independent sprites
+        run: blender --background --python-exit-code 1 --python visual-lab/bake.py
+      - name: Import and verify interactive Godot visual slice
+        run: |
+          set -o pipefail
+          godot --headless --editor --path visual-lab --quit 2>&1 | tee /tmp/lab-import.log
+          ! grep -E 'SCRIPT ERROR|Parse Error' /tmp/lab-import.log
+          timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path visual-lab --audio-driver Dummy --resolution 1600x900 -- --capture 2>&1 | tee /tmp/lab-render.log
+          ! grep -E 'SCRIPT ERROR|Parse Error' /tmp/lab-render.log
+          test -s visual-lab/build/visual-lab.png
+          test -s visual-lab/build/visual-lab-placement.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Visual-Lab-Actual-Game
+          path: |
+            visual-lab/art/
+            visual-lab/build/
+            /tmp/lab-import.log
+            /tmp/lab-render.log
+          if-no-files-found: error
