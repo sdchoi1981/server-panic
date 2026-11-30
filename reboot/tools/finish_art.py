@@ -1,0 +1,34 @@
+import sys
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageColor
+p=Path(sys.argv[1])
+# Alpha-crop product renders, then retain a consistent transparent safe margin.
+for f in list(p.glob("equipment_*.png"))+list(p.glob("dock_*.png")):
+    im=Image.open(f).convert("RGBA")
+    bbox=im.getchannel("A").point(lambda x:255 if x>12 else 0).getbbox()
+    if not bbox: raise RuntimeError(f"blank {f}")
+    im=im.crop(bbox); im.thumbnail((290,290),Image.Resampling.LANCZOS)
+    out=Image.new("RGBA",(320,320)); out.alpha_composite(im,((320-im.width)//2,(320-im.height)//2)); out.save(f)
+# Nine-slice game skins: rounded bevel, vertical color gradient, inner gloss and bottom lip.
+skins={
+"gold":("#60d6ff","#078df2","#0053ad"),"gold_hover":("#a0edff","#2bb6ff","#0769bf"),
+"teal":("#ffffff","#e6f1fc","#a4bad9"),"mint":("#f8ffff","#c5edff","#66a6da"),
+"pressed":("#b8def8","#8fc6ef","#5a97c7"),"disabled":("#f4f6f7","#dce4eb","#bac5ce"),
+"action":("#ffdf6a","#ff990a","#b95008"),"action_hover":("#fff0a1","#ffb72d","#c76b08"),
+"dock":("#fffdf0","#ffe3af","#d3a25e"),"dock_hover":("#fffbd1","#ffdf65","#d8a319"),
+"panel":("#ffffff","#fff4e1","#168ecf"),"showcase":("#8fe2ff","#d4f4ff","#72c6ec")}
+for name,(top,bottom,edge) in skins.items():
+    N=384; scale=4; r=18*scale
+    im=Image.new("RGBA",(N,N)); d=ImageDraw.Draw(im)
+    d.rounded_rectangle((4,8,N-5,N-5),r,fill=edge)
+    mask=Image.new("L",(N,N)); md=ImageDraw.Draw(mask)
+    md.rounded_rectangle((10,10,N-11,N-22),r-6,fill=255)
+    layer=Image.new("RGBA",(N,N)); ld=ImageDraw.Draw(layer)
+    a=ImageColor.getrgb(top); b=ImageColor.getrgb(bottom)
+    for y in range(N):
+        t=min(1,max(0,(y-10)/(N-32))); col=tuple(round(x*(1-t)+z*t) for x,z in zip(a,b))
+        ld.line((0,y,N,y),fill=(*col,255))
+    im.paste(layer,(0,0),mask)
+    d=ImageDraw.Draw(im)
+    d.rounded_rectangle((13,13,N-14,N-25),r-8,outline=(255,255,255,185),width=4)
+    im.resize((96,96),Image.Resampling.LANCZOS).save(p/("ui_"+name+".png"))

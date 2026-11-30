@@ -24,9 +24,9 @@ M={}
 def palette():
     global M
     M={k:mat(k,*v) for k,v in {
-        "shell":((.09,.15,.28),.25,.30),"steel":((.37,.49,.72),.32,.30),
-        "black":((.014,.024,.042),.22,.52),"white":((.89,.94,1),.16,.30),
-        "blue":((.025,.40,.94),.22,.25),"led":((.025,.78,1),.08,.25,2.7),
+        "shell":((.055,.10,.21),.12,.32),"steel":((.22,.32,.55),.20,.30),
+        "black":((.014,.024,.042),.22,.52),"white":((.77,.85,.95),.08,.32),
+        "blue":((.025,.40,.94),.22,.25),"led":((.015,.72,1),.0,.28,4.0),
         "green":((.04,.68,.43),.25,.38,1.2),"gold":((1,.49,.035),.22,.28),
         "copper":((.72,.30,.13),.66,.32),"rubber":((.033,.039,.05),0,.75),
         "glass":((.08,.24,.42),.65,.18),"fabric":((.22,.39,.62),0,.8),
@@ -150,9 +150,26 @@ def equipment(i):
             rod("Manifold",(side*.20,-.43,.56),(side*.06,-.43,.56),.043,"blue" if side<0 else "copper")
         for x in [-.16,.16]: cyl("Top coupling",(x,0,h+.10),.09,.06,"steel")
     elif i==15: fan(0,.40,.23); fan(0,.99,.21)
-    return h+.17
+    # Exaggerate proportions while preserving one-tile footprint. Status bands remain readable at gameplay zoom.
+    if i in [0,1,6,9,11]:
+        for j in range({0:5,1:4,6:3,9:3,11:5}[i]):
+            z=.24+j*(h-.38)/max(1,{0:5,1:4,6:3,9:3,11:5}[i]-1)
+            cube("Chunky illuminated status band",(-.045,-.475,z),(.31,.022,.050),"led",.010)
+            cube("Service LED",(.19,-.475,z),(.041,.025,.041),"green",.009)
+    for obj in list(bpy.context.scene.objects):
+        if obj.type=="MESH":
+            obj.location.z*=.79
+            obj.scale.z*=.79
+    return (h+.17)*.79
 def dock(key):
-    if key=="equipment": return equipment(0)
+    if key=="equipment":
+        for j in range(3):
+            z=.17+j*.27
+            cube("Server module",(0,0,z),(.98,.66,.24),"shell",.06)
+            cube("Silver module edge",(0,0,z+.12),(.98,.66,.045),"steel",.02)
+            cube("Bright status bar",(-.07,-.345,z),(.56,.035,.067),"led",.015)
+            cube("Health light",(.30,-.347,z),(.055,.035,.055),"green",.012)
+        return .86
     if key=="rooms":
         cube("Room foundation",(0,0,.04),(1.25,1.0,.08),"steel",.03)
         cube("Back wall",(0,.46,.45),(1.25,.08,.85),"white",.03)
@@ -171,7 +188,12 @@ def dock(key):
         for x,y in [(-.25,.10),(.25,-.07)]:
             sphere("Uniform",(x,y,.36),(.20,.13,.28),"fabric")
             sphere("Head",(x,y,.67),(.16,.15,.18),"skin")
-            sphere("Helmet",(x,y,.79),(.18,.17,.10),"white")
+            sphere("Helmet",(x,y,.79),(.19,.18,.12),"white")
+            for dx in [-.058,.058]:
+                sphere("Eye",(x+dx,y-.139,.685),(.027,.016,.036),"black")
+                sphere("Eye shine",(x+dx+.008,y-.151,.697),(.009,.006,.010),"white")
+                sphere("Cheek",(x+dx*1.5,y-.13,.63),(.031,.015,.020),"copper")
+            sphere("Smile",(x,y-.151,.625),(.035,.010,.017),"black")
             cyl("Helmet brim",(x,y,.75),.19,.035,"white")
             cube("ID badge",(x+.07,y-.13,.46),(.07,.025,.10),"steel")
         return .95
@@ -180,7 +202,9 @@ def dock(key):
         cube("Lid seam",(0,-.18,.54),(1.0,.025,.055),"steel")
         cube("Lock",(0,-.20,.48),(.18,.045,.13),"gold",.02)
         for x in [-.22,.22]: rod("Handle support",(x,0,.76),(x,0,.94),.045,"steel")
-        rod("Handle",(-.22,0,.94),(.22,0,.94),.045,"shell")
+        rod("Handle",(-.22,0,.94),(.22,0,.94),.065,"gold")
+        for x,z,r in [(-.13,.40,.12),(0,.47,.16),(.15,.40,.12)]:
+            sphere("Cloud badge",(x,-.205,z),(r,.05,r*.8),"white")
         return 1.0
     if key=="upgrade":
         for j in range(3):
@@ -197,11 +221,14 @@ def export(name):
     bpy.ops.export_scene.gltf(filepath=str(OUT/(name+".glb")),export_format="GLB",use_selection=True,export_apply=True)
 def lighting(h):
     scene=bpy.context.scene
-    scene.render.engine="CYCLES"; scene.cycles.samples=12; scene.cycles.use_denoising=True
+    scene.render.engine="CYCLES"; scene.cycles.samples=24; scene.cycles.use_denoising=True
     scene.render.resolution_x=320; scene.render.resolution_y=320; scene.render.resolution_percentage=100
     scene.render.film_transparent=True
     scene.render.image_settings.file_format="PNG"; scene.render.image_settings.color_mode="RGBA"
-    scene.world.color=(.22,.22,.22)
+    scene.world.color=(.10,.10,.10)
+    scene.view_settings.view_transform="AgX"
+    if "AgX - Medium High Contrast" in [x.identifier for x in scene.view_settings.bl_rna.properties["look"].enum_items]:
+        scene.view_settings.look="AgX - Medium High Contrast"
     def area(name,pos,power,color,size):
         data=bpy.data.lights.new(name,"AREA"); data.energy=power; data.color=color; data.shape="DISK"; data.size=size
         o=bpy.data.objects.new(name,data); scene.collection.objects.link(o); o.location=pos
@@ -212,11 +239,42 @@ def lighting(h):
     data=bpy.data.cameras.new("Product camera"); camera=bpy.data.objects.new("Product camera",data)
     scene.collection.objects.link(camera); camera.location=(3,-5,3)
     camera.rotation_euler=(Vector((0,0,h*.46))-camera.location).to_track_quat("-Z","Y").to_euler()
-    data.type="ORTHO"; data.ortho_scale=max(1.55,h*1.25+.20); scene.camera=camera
+    data.type="ORTHO"; data.ortho_scale=max(1.40,h*1.22+.16); scene.camera=camera
 def icon(name,h):
     lighting(h)
     bpy.context.scene.render.filepath=str(OUT/(name+".png"))
     bpy.ops.render.render(write_still=True)
+def prop(key):
+    if key=="fascia":
+        cube("Rounded facade sign",(0,0,.25),(2.5,.33,.50),"blue",.14)
+        cube("Upper cap",(0,0,.48),(2.45,.36,.12),"white",.05)
+        cube("Lower trim",(0,-.17,.10),(2.35,.08,.10),"led",.04)
+    elif key=="canopy":
+        bark=mat("warm bark",(.34,.17,.075),0,.82); M["bark"]=bark
+        for j,col in enumerate([(.15,.40,.055),(.25,.57,.055),(.42,.70,.09)]): M["leaf"+str(j)]=mat("leaf"+str(j),col,0,.70)
+        rod("Trunk",(0,0,0),(0,0,1.25),.095,"bark")
+        for j in range(7):
+            a=j*math.tau/7; x=.32*math.cos(a); y=.32*math.sin(a); z=1.15+.14*(j%2)
+            rod("Branch",(0,0,.65),(x,y,z),.035,"bark")
+            sphere("Canopy cluster",(x,y,z),(.37,.35,.39),"leaf"+str(j%3))
+        sphere("Crown",(0,0,1.55),(.48,.43,.42),"leaf2")
+    else:
+        M["orange"]=mat("delivery orange",(1,.26,.035),.1,.32)
+        cube("Rounded body",(0,0,.31),(1.12,.53,.37),"blue" if key=="truck" else "orange",.12)
+        cube("Cabin",(-.27,0,.60),(.54,.49,.38),"white",.10)
+        cube("Windshield",(-.545,0,.62),(.025,.40,.19),"glass",.01)
+        for side in [-1,1]:
+            cube("Side window",(-.30,side*.25,.64),(.28,.024,.17),"glass",.01)
+            for x in [-.34,.34]:
+                wheel=cyl("Rounded tire",(x,side*.27,.18),.16,.12,"rubber",True)
+                cyl("Wheel hub",(x,side*.34,.18),.08,.025,"steel",True)
+        if key=="truck":
+            cube("Cargo pod",(.25,0,.62),(.61,.56,.61),"blue",.07)
+            for x,z,r in [(.12,.62,.10),(.24,.70,.14),(.38,.62,.10)]:
+                sphere("Cloud logo",(x,-.29,z),(r,.025,r*.8),"white")
+        for y in [-.17,.17]: cube("Headlamp",(-.57,y,.31),(.035,.11,.08),"white",.012)
+for key in ["fascia","canopy","car","truck"]:
+    reset(); prop(key); export("prop_"+key)
 for i,name in enumerate(NAMES):
     reset(); h=equipment(i); key=f"equipment_{i:02d}"
     export(key); icon(key,h)

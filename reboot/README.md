@@ -12,3 +12,6 @@ Run `blender --background --python-exit-code 1 --python reboot/tools/bake_art.py
 
 ## Casual art direction pass
 Bright toy-like campus, cyan and cream HUD, orange primary actions, bolder labels, gold-selected shop tiles, colorful landscape and rounded equipment shells. First implementation pass; not pixel-exact recreation of mockups. Simulation and save logic unchanged.
+
+### Casual silhouette and skin pass
+The art job now bakes rounded vehicle, tree and fascia props, crops product icon alpha margins and generates nine-slice gradient UI skins. These are generated artifacts. The reference remains the approved casual mockup; exact visual parity is not claimed.
