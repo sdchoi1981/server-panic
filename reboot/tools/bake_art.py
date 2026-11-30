@@ -333,4 +333,4 @@ for key in ["equipment","rooms","staff","clients","upgrade","expand"]:
         shutil.copyfile(OUT/"staff_technician.png",OUT/"dock_staff.png")
         continue
     reset(); h=dock(key); icon("dock_"+key,h)
-(OUT/"manifest.json").write_text(json.dumps({"version":6,"pilot":"technician","art_direction":"painted_diorama","campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))
+(OUT/"manifest.json").write_text(json.dumps({"version":7,"pilot":"technician","art_direction":"painted_diorama","campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))

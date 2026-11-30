@@ -30,3 +30,6 @@ Facilities engineer only: voxel-welded continuous shirt, trousers, skin, hands, 
 
 ## RC74 painted diorama pilot
 Original engineer now uses tapered cross-section sleeves and trousers, polished continuous surfaces, smaller portrait proportions, painted facial expression and fabric grain in three embedded UV textures, matte costume and helmet, and a warmer balanced environment. GLB skin and five animation clips retained. Compatibility renderer remains the default for current CI/hardware; Forward+ AO/indirect lighting and DOF are deferred until separately benchmarked. Other staff, buildings, equipment and UI remain previous art. No automatic video or release packaging. Visual acceptance pending.
+
+## RC75 diorama refinement and renderer comparison
+Remove stale UV channels, project the thin smile directly onto the face, seat eyes against the sculpt, add restrained cloth folds and hair relief. Review the character on a physical shadow-catching stage. A separate optional Vulkan Forward+ capture uses filmic tone mapping, SSAO and SSIL; failure does not invalidate the main compatibility build. DOF and production renderer switch remain deferred. Gameplay, existing roles and automatic video policy unchanged. Actual visual acceptance remains pending.

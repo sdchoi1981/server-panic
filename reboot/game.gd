@@ -92,7 +92,9 @@ func _ready()->void:
 	setup_ui()
 	setup_sound()
 	show_title()
-	if OS.get_cmdline_user_args().has("--capture-reboot"):
+	if OS.get_cmdline_user_args().has("--diorama-forward-review"):
+		capture_forward_review.call_deferred()
+	elif OS.get_cmdline_user_args().has("--capture-reboot"):
 		capture_reboot.call_deferred()
 
 func mat(hex:String)->StandardMaterial3D:
@@ -161,6 +163,14 @@ func setup_world()->void:
 	env.ambient_light_color=Color("#eee5d7")
 	env.ambient_light_energy=0.48
 	env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
+	if OS.get_cmdline_user_args().has("--diorama-forward-review"):
+		env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+		env.ssao_enabled=true
+		env.ssao_radius=0.65
+		env.ssao_intensity=1.25
+		env.ssil_enabled=true
+		env.ssil_radius=2.0
+		env.ssil_intensity=0.5
 	campus_env=env
 	environment.environment=env
 	add_child(environment)
@@ -1169,6 +1179,41 @@ func populate_showcase()->void:
 	model.advance()
 	rebuild_site()
 
+func capture_forward_review()->void:
+	# Optional renderer benchmark, never changes the default compatibility renderer.
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+	start_new()
+	populate_showcase()
+	refresh()
+	notice.hide()
+	running=false
+	staff_capture_pose=true
+	if pilot_skin_count<1:
+		push_error("Forward review pilot not imported")
+		get_tree().quit(1)
+		return
+	if not await save_frame("forward-showcase"):
+		get_tree().quit(1)
+		return
+	site.hide()
+	props.hide()
+	game_hud.hide()
+	for i in range(1,staff_nodes.size()):
+		staff_nodes[i].hide()
+	staff_nodes[0].position=Vector3(4,0.10,10.45)
+	staff_nodes[0].rotation=Vector3.ZERO
+	var target:Vector3=staff_nodes[0].position+Vector3(0,0.48,0)
+	camera.position=target+Vector3(0.8,0.6,3.2)
+	camera.look_at(target)
+	camera.size=1.35
+	var stage:=box3(self,staff_nodes[0].position-Vector3(0,0.075,0),Vector3(8,0.15,8),"#c5c2b5")
+	animate_imported_staff(0,0.0,false,false)
+	if not await save_frame("forward-pilot"):
+		get_tree().quit(1)
+		return
+	stage.queue_free()
+	get_tree().quit(0)
+
 func save_frame(name:String)->bool:
 	for frame in range(3):
 		await get_tree().process_frame
@@ -1321,10 +1366,12 @@ func capture_reboot()->void:
 		camera.position=pilot_target+Vector3(0.8,0.6,3.2)
 		camera.look_at(pilot_target)
 		camera.size=1.35
+		var review_stage:=box3(self,staff_nodes[0].position-Vector3(0,0.075,0),Vector3(8,0.15,8),"#c5c2b5")
 		animate_imported_staff(0,0.0,false,false)
 		if not await save_frame("pilot-in-game"):
 			get_tree().quit(1)
 			return
+		review_stage.queue_free()
 		site.show()
 		props.show()
 		for i in range(1,staff_nodes.size()):

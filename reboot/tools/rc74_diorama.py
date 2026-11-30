@@ -52,8 +52,8 @@ def rc74_uv_texture(obj,key,mode):
     if mode=="face":
         x=xx*.66-.33;z=yy*.65+.56
         # Broad, low contrast painted blush and a small painted smile instead of raised pink meshes.
-        blush=np.exp(-((np.abs(x)-.145)/.050)**2-((z-.778)/.035)**2)*.35
-        smile=np.exp(-((z-(.727+5.6*x*x))/.0065)**2)*np.exp(-(x/.039)**8)
+        blush=np.exp(-((np.abs(x)-.145)/.058)**2-((z-.778)/.036)**2)*.46
+        smile=np.exp(-((z-(.733+5.6*x*x))/.0080)**2)*np.exp(-(x/.043)**8)
         rgb=np.broadcast_to(base,(size,size,3)).copy()
         rgb=rgb*(1-blush[...,None])+np.array([.88,.41,.32])*blush[...,None]
         rgb=rgb*(1-smile[...,None]*.88)+np.array([.29,.12,.10])*smile[...,None]*.88
@@ -70,7 +70,10 @@ def rc74_uv_texture(obj,key,mode):
     tex=nodes.new("ShaderNodeTexImage");tex.image=img;tex.extension="REPEAT"
     material.node_tree.links.new(tex.outputs["Color"],bsdf.inputs["Base Color"])
     obj.data.materials.clear();obj.data.materials.append(material)
+    # Remove stale UV maps left by voxel remeshing so Blender and glTF sample the same paint.
+    while len(obj.data.uv_layers):obj.data.uv_layers.remove(obj.data.uv_layers[0])
     uv=obj.data.uv_layers.new(name="PaintUV")
+    uv.active_render=True
     bpy.context.view_layer.update()
     matrix=obj.matrix_world
     for face in obj.data.polygons:
@@ -84,17 +87,43 @@ def rc74_uv_texture(obj,key,mode):
                 u=math.atan2(p.y,p.x)/math.tau*2;vv=p.z*2
             uv.data[li].uv=(u,vv)
     obj.data.uv_layers.active=uv
+def rc75_surface_point(mesh,x,z,offset=.0015):
+    # Project tiny facial details onto the actual sculpt, avoiding detached or buried features.
+    bpy.context.view_layer.update()
+    inv=mesh.matrix_world.inverted()
+    origin=inv@Vector((x,-.6,z)); direction=(inv.to_3x3()@Vector((0,1,0))).normalized()
+    hit,loc,normal,index=mesh.ray_cast(origin,direction)
+    assert hit,("face projection",x,z)
+    p=mesh.matrix_world@loc
+    return (p.x,p.y-offset,p.z)
+def rc75_folds(obj,kind):
+    # Broad, restrained garment folds sculpted into the surface before skinning.
+    for vert in obj.data.vertices:
+        p=vert.co; x,y,z=p.x,p.y,p.z
+        if kind=="shirt":
+            sleeve=max(0,min(1,(abs(x)-.135)/.09))
+            elbow=math.exp(-((z-.435)/.048)**2)
+            waist=math.exp(-((z-.357)/.035)**2)*(1-sleeve)
+            amp=.0035*(sleeve*elbow*math.sin((z+.15*abs(x))*180)+waist*math.sin((z+.19*x)*150))
+        else:
+            knee=math.exp(-((z-.18)/.047)**2)
+            amp=.0025*knee*math.sin((z+.16*abs(x))*155)
+        # World transform is identity after union; fold only on front and back surfaces.
+        p.y+=amp*max(-1,min(1,y/.045))
+    obj.data.update()
 def rc74_engineer():
     rc74_materials();rig=pilot_armature();B=pilot_ball
     shirt=[pilot_shape("Tailored jacket torso",[(.29,.105,.075,0),(.34,.146,.098,0),(.43,.153,.109,0),(.53,.165,.106,0),(.59,.148,.087,0),(.63,.085,.063,0)],"pilot_blue")]
     for s in [-1,1]:
         shirt.append(rc74_sweep("Tapered jacket sleeve",[(s*.10,0,.59,.045,.045),(s*.14,0,.565,.084,.083),(s*.185,0,.505,.073,.071),(s*.221,-.002,.441,.067,.065),(s*.239,-.006,.37,.059,.059),(s*.245,-.008,.324,.048,.048)],"pilot_blue"))
     jacket=rc74_smooth(pilot_union("Tailored continuous work jacket",shirt,.007,"pilot_blue"))
+    rc75_folds(jacket,"shirt")
     rc74_uv_texture(jacket,"pilot_blue","fabric");pilot_bind(jacket,rig,pilot_shirt_weight)
     pants=[B("pelvis",(0,0,.318),(.143,.100,.098),"pilot_dark")]
     for s in [-1,1]:
         pants.append(rc74_sweep("Tapered trouser",[(s*.083,0,.35,.055,.06),(s*.086,0,.29,.080,.078),(s*.09,0,.235,.072,.073),(s*.09,.002,.18,.066,.067),(s*.09,.004,.12,.065,.064),(s*.09,.003,.07,.058,.058)],"pilot_dark"))
     trousers=rc74_smooth(pilot_union("Tailored continuous trousers",pants,.007,"pilot_dark"))
+    rc75_folds(trousers,"pants")
     rc74_uv_texture(trousers,"pilot_dark","fabric");pilot_bind(trousers,rig,pilot_pants_weight)
     def attach(o,name):pilot_bind(o,rig,lambda p:{name:1})
     for s,side in [(-1,"L"),(1,"R")]:
@@ -118,15 +147,26 @@ def rc74_engineer():
     ears=[B("Ear",(s*.217,.005,.810),(.036,.040,.052),"pilot_skin") for s in [-1,1]]
     nose=B("Subtle nose",(0,-.192,.790),(.023,.025,.024),"pilot_skin")
     skin=rc74_smooth(pilot_union("Hand painted continuous portrait",[head,nose]+ears,.0045,"pilot_skin"),10)
-    rc74_uv_texture(skin,"pilot_skin","face");attach(skin,"Head")
+    rc74_uv_texture(skin,"pilot_skin","face")
+    smile_points=[rc75_surface_point(skin,x,.733+5.6*x*x,.0010) for x in [-.042,-.035,-.025,-.012,0,.012,.025,.035,.042]]
+    attach(skin,"Head")
+    attach(tube("Fine sculpt-following smile",smile_points,.0035,"pilot_mouth"),"Head")
     for s in [-1,1]:
-        attach(B("Small inset eye",(s*.078,-.185,.844),(.025,.012,.037),"pilot_eye"),"Head")
-        attach(B("Tiny painted catchlight",(s*.078-.006,-.196,.855),(.006,.003,.008),"pilot_glint"),"Head")
+        ep=rc75_surface_point(skin,s*.078,.844,.002)
+        attach(B("Small inset eye",ep,(.026,.009,.035),"pilot_eye"),"Head")
+        attach(B("Tiny painted catchlight",(ep[0]-.007,ep[1]-.008,ep[2]+.012),(.006,.0025,.007),"pilot_glint"),"Head")
         attach(tube("Tapered brow",[(s*.052,-.180,.896),(s*.077,-.192,.907),(s*.102,-.182,.899)],.006,"pilot_hair"),"Head")
     hair=[B("Hair cap",(0,.054,.927),(.228,.184,.109),"pilot_hair"),B("Hair back",(0,.10,.863),(.205,.119,.143),"pilot_hair")]
     for s in [-1,1]:hair.append(B("Side lock",(s*.197,.004,.872),(.043,.088,.084),"pilot_hair"))
     hair.append(B("Swept fringe",(-.067,-.127,.932),(.147,.064,.052),"pilot_hair"))
-    attach(rc74_smooth(pilot_union("Sculpted swept hair",hair,.006,"pilot_hair"),12),"Head")
+    hair_mesh=rc74_smooth(pilot_union("Sculpted swept hair",hair,.005,"pilot_hair"),10)
+    # Low relief sculpting lines follow the sweep, not separate thick hair cylinders.
+    for vert in hair_mesh.data.vertices:
+        p=vert.co
+        if p.y>.025 and p.z>.80:
+            mask=math.exp(-((p.z-.91)/.11)**2)
+            p.y+=.0022*mask*math.sin(p.x*94+p.z*35)
+    hair_mesh.data.update();attach(hair_mesh,"Head")
     helmet=pilot_shape("Matte hardhat",[(.943,.222,.201,0),(.958,.246,.221,0),(1.004,.238,.213,0),(1.061,.193,.177,.012),(1.107,.117,.105,.012),(1.126,.025,.025,.012)],"pilot_helmet")
     brim=B("Rounded visor",(0,-.027,.954),(.260,.247,.020),"pilot_helmet")
     attach(rc74_smooth(pilot_union("Painted hardhat and visor",[helmet,brim],.005,"pilot_helmet"),10),"Head")
