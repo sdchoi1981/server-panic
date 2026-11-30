@@ -34,6 +34,13 @@ var timer:float=0
 var speed:float=1
 var phase:float=0
 var staff_nodes:Array[Node3D]=[]
+var staff_rigs:Array[Dictionary]=[]
+var imported_staff_count:int=0
+var pilot_skin_count:int=0
+var imported_campus:bool=false
+var staff_motion_samples:int=0
+var staff_celebrate_until:float=0.0
+var staff_capture_pose:bool=false
 var materials:Dictionary={}
 var model_cache:Dictionary={}
 var asset_count:int=0
@@ -85,25 +92,30 @@ func _ready()->void:
 	setup_ui()
 	setup_sound()
 	show_title()
-	if OS.get_cmdline_user_args().has("--capture-reboot"):
+	if OS.get_cmdline_user_args().has("--diorama-forward-review"):
+		capture_forward_review.call_deferred()
+	elif OS.get_cmdline_user_args().has("--capture-reboot"):
 		capture_reboot.call_deferred()
 
 func mat(hex:String)->StandardMaterial3D:
 	if not materials.has(hex):
 		var m:=StandardMaterial3D.new()
-		m.albedo_color=Color(hex)
-		m.roughness=0.62
-		if hex in ["#73aa45","#d9dfe5","#cbd3dc","#c4d7e7","#626a81"]:
+		var painted:Dictionary={"#73aa45":"#819668","#626a81":"#626361","#68737a":"#71746c","#b8c0bf":"#c8c5b9","#a8afb2":"#aaa9a0","#d2e3f3":"#ccd6d0","#e6ebf0":"#e1ddd0","#dce2e9":"#d3d1c5","#f2d5a8":"#d7bd94","#f4b55b":"#bf955f","#bac3cc":"#b9bcb2","#e7d9bf":"#dfd4bf"}
+		var paint:Color=Color(painted.get(hex,hex))
+		m.albedo_color=paint
+		m.roughness=0.81
+		if hex in ["#73aa45","#d9dfe5","#cbd3dc","#c4d7e7","#626a81","#68737a","#e7d9bf"] :
 			var noise:=FastNoiseLite.new()
 			noise.seed=87
-			noise.frequency=0.12
+			noise.frequency=0.46 if hex=="#73aa45" else 0.26
 			var tex:=NoiseTexture2D.new()
 			tex.width=128
 			tex.height=128
 			tex.seamless=true
 			tex.noise=noise
 			var ramp:=Gradient.new()
-			ramp.colors=PackedColorArray([Color(hex).darkened(0.06),Color(hex).lightened(0.04)])
+			ramp.colors=PackedColorArray([paint.darkened(0.10),paint.lightened(0.07)])
+			m.uv1_scale=Vector3(12,12,12) if hex=="#73aa45" else Vector3(5,5,5)
 			tex.color_ramp=ramp
 			m.albedo_color=Color.WHITE
 			m.albedo_texture=tex
@@ -151,9 +163,17 @@ func setup_world()->void:
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color("#849ca4")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("#e0e3f3")
-	env.ambient_light_energy=0.37
+	env.ambient_light_color=Color("#eee5d7")
+	env.ambient_light_energy=0.48
 	env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
+	if OS.get_cmdline_user_args().has("--diorama-forward-review"):
+		env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+		env.ssao_enabled=true
+		env.ssao_radius=0.65
+		env.ssao_intensity=1.25
+		env.ssil_enabled=true
+		env.ssil_radius=2.0
+		env.ssil_intensity=0.5
 	campus_env=env
 	environment.environment=env
 	add_child(environment)
@@ -163,8 +183,9 @@ func setup_world()->void:
 	sun.light_energy=0.83
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_blend_splits=false
-	sun.shadow_bias=0.09
-	sun.shadow_normal_bias=1.15
+	sun.shadow_bias=0.055
+	sun.shadow_normal_bias=0.65
+	sun.light_angular_distance=1.4
 	sun.directional_shadow_max_distance=28.0
 	sun.shadow_enabled=true
 	add_child(sun)
@@ -218,7 +239,14 @@ func rebuild_site()->void:
 			if z%3==2:
 				for edge in [0.08,0.92]:
 					box3(site,Vector3(x+0.5,0.103,z+float(edge)),Vector3(0.98,0.004,0.025),"#729ac4")
-	# Cutaway walls: back and left, transparent glazing between pale structural pillars.
+	# Imported shell is the primary architecture, legacy remains a local-dev fallback.
+	imported_campus=load_campus_shell(n)
+	if not imported_campus:
+		build_legacy_cutaway(n)
+	# Adjacent office and lounge are real geometry; equipment hall remains editable.
+	build_campus_interior(n)
+
+func build_legacy_cutaway(n:float)->void:
 	for i in range(model.size):
 		for side in range(2):
 			var p:Vector3=Vector3(i+0.5,0.92,0) if side==0 else Vector3(-2.14,0.92,i+0.5)
@@ -230,7 +258,7 @@ func rebuild_site()->void:
 			glass.material_override=glass_material()
 			glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			box3(site,p+Vector3(0,0.94,0),Vector3(dims.x,0.15,dims.z),"#e3e9f2")
-	# Adjacent office and lounge are real geometry; equipment hall remains editable.
+func build_campus_interior(n:float)->void:
 	box3(site,Vector3(-1.1,0.04,n*0.5),Vector3(2.1,0.15,n),"#f2d5a8")
 	for i in range(2):
 		var z:float=0.85+float(i)*1.45
@@ -248,9 +276,10 @@ func rebuild_site()->void:
 	plant(site,-1.80,0.20)
 	# Glass entrance canopy and loading bay.
 	box3(site,Vector3(n*0.5,0.02,n+0.55),Vector3(n+4.1,0.12,1.0),"#e7d9bf")
-	box3(site,Vector3(n*0.43,1.15,n+0.27),Vector3(2.0,0.17,0.65),"#159cdb")
-	for x in [n*0.43-0.9,n*0.43+0.9]:
-		box3(site,Vector3(x,0.57,n+0.27),Vector3(0.12,1.15,0.12),"#e4e8ed")
+	if not imported_campus:
+		box3(site,Vector3(n*0.43,1.15,n+0.27),Vector3(2.0,0.17,0.65),"#159cdb")
+		for x in [n*0.43-0.9,n*0.43+0.9]:
+			box3(site,Vector3(x,0.57,n+0.27),Vector3(0.12,1.15,0.12),"#e4e8ed")
 	box3(site,Vector3(n*0.5,0.005,n+2.2),Vector3(n+5.4,0.06,1.9),"#626a81")
 	for i in range(int(n)+3):
 		box3(site,Vector3(i-1.0,0.044,n+2.2),Vector3(0.48,0.012,0.045),"#f6de8b")
@@ -272,11 +301,14 @@ func rebuild_site()->void:
 	if model.furniture>1:
 		box3(site,Vector3(-1.75,0.58,n-2.2),Vector3(0.45,0.94,0.45),"#4c777b")
 		box3(site,Vector3(-1.75,0.73,n-1.96),Vector3(0.35,0.40,0.03),"#92d8c9")
-	build_architecture(n)
+	if not imported_campus:
+		build_architecture(n)
+		build_signature_facade(n)
+		build_campus_envelope(n)
+	else:
+		build_new_campus_services(n)
 	build_premium_campus(n)
 	build_room_details(n)
-	build_signature_facade(n)
-	build_campus_envelope(n)
 	build_operations_suite(n)
 	build_city_district(n)
 	build_casual_landmarks(n)
@@ -296,15 +328,141 @@ func rebuild_devices()->void:
 	rebuild_workers()
 	refresh_infrastructure_layer()
 
+func load_campus_shell(n:float)->bool:
+	var shell_path:String="res://assets/baked/campus_shell_%d.glb" % int(n)
+	var roof_path:String="res://assets/baked/campus_roof_%d.glb" % int(n)
+	if not ResourceLoader.exists(shell_path) or not ResourceLoader.exists(roof_path):
+		return false
+	var shell_scene:=load(shell_path) as PackedScene
+	var roof_scene:=load(roof_path) as PackedScene
+	if shell_scene==null or roof_scene==null:
+		return false
+	var shell:=shell_scene.instantiate() as Node3D
+	var roof:=roof_scene.instantiate() as Node3D
+	site.add_child(shell)
+	site.add_child(roof)
+	roof_sections.append(roof)
+	roof.visible=exterior_mode
+	asset_count+=2
+	return true
+
+func build_new_campus_services(n:float)->void:
+	# Preserve utility and loading areas outside the construction grid.
+	box3(site,Vector3(n-0.72,1.23,n+0.30),Vector3(1.42,0.14,0.70),"#246b9d")
+	for dx in [-0.60,0.60]:
+		box3(site,Vector3(n-0.72+dx,0.64,n+0.30),Vector3(0.11,1.20,0.12),"#e5edf6")
+	for i in range(6):
+		box3(site,Vector3(n*0.43-0.8+i*0.32,0.047,n+2.2),Vector3(0.19,0.012,1.55),"#fff4db")
+	for j in range(2):
+		var pipe:=cylinder3(site,Vector3(n+0.24,0.36+j*0.16,n*0.29),0.045,n*0.48,"#5c9dc8" if j==0 else "#e9ac37")
+		pipe.rotation.x=PI/2
+
 func rebuild_workers()->void:
 	clear_node(workers)
 	staff_nodes.clear()
+	staff_rigs.clear()
+	imported_staff_count=0
+	pilot_skin_count=0
+	var roles:Array[String]=["technician","server","office","manager"]
 	for i in range(model.staff):
 		var person:=Node3D.new()
 		workers.add_child(person)
-		campus_art.technician(person,i)
+		var rig:Dictionary={}
+		var role:String=roles[i%roles.size()]
+		var path:String="res://assets/baked/staff_"+role+".glb"
+		if ResourceLoader.exists(path):
+			var scene:=load(path) as PackedScene
+			if scene!=null:
+				var visual:=scene.instantiate() as Node3D
+				person.add_child(visual)
+				visual.scale=Vector3.ONE*0.79
+				for key in ["LegL","LegR","ArmL","ArmR","HeadJoint","KneeL","KneeR","ElbowL","ElbowR","EyeL","EyeR"]:
+					var joint:=visual.find_child(key,true,false) as Node3D
+					if joint!=null:
+						rig[key]=joint
+				if role in roles:
+					var players:=visual.find_children("*","AnimationPlayer",true,false)
+					var skeletons:=visual.find_children("*","Skeleton3D",true,false)
+					if not players.is_empty() and not skeletons.is_empty():
+						var player:=players[0] as AnimationPlayer
+						var clips:Dictionary={}
+						for key in ["Idle","Walk","Inspect","Repair","Celebrate"]:
+							for anim_name in player.get_animation_list():
+								if String(anim_name).get_file().to_lower()==key.to_lower():
+									clips[key]=anim_name
+						if clips.size()==5:
+							for key in ["Idle","Walk","Inspect","Repair"]:
+								player.get_animation(clips[key]).loop_mode=Animation.LOOP_LINEAR
+							rig={"player":player,"clips":clips,"skeleton":skeletons[0]}
+				if rig.size()==11 or rig.has("player"):
+					var bounds:Dictionary={"box":AABB(),"valid":false}
+					mesh_bounds(visual,Transform3D.IDENTITY,bounds)
+					var aabb:AABB=bounds.box
+					if bounds.valid and aabb.size.x<0.85 and aabb.size.y<1.20 and aabb.size.y>0.75 and aabb.size.z<0.80:
+						imported_staff_count+=1
+						if rig.has("player"):
+							pilot_skin_count+=1
+					else:
+						person.remove_child(visual)
+						visual.queue_free()
+						rig.clear()
+				else:
+					person.remove_child(visual)
+					visual.queue_free()
+					rig.clear()
+		if rig.is_empty():
+			campus_art.technician(person,i)
+		staff_rigs.append(rig)
 		staff_nodes.append(person)
 
+func animate_imported_staff(i:int,t:float,moving:bool,checking:bool,repairing:bool=false,celebrating:bool=false)->void:
+	var rig:Dictionary=staff_rigs[i]
+	if rig.is_empty():
+		campus_art.animate(staff_nodes[i],t,moving)
+		return
+	if rig.has("player"):
+		var player:AnimationPlayer=rig["player"]
+		var clips:Dictionary=rig["clips"]
+		var key:String="Celebrate" if celebrating else ("Repair" if repairing else ("Inspect" if checking else ("Walk" if moving else "Idle")))
+		var clip_name:StringName=clips[key]
+		if player.current_animation!=clip_name or not player.is_playing():
+			player.play(clip_name,0.12)
+		if staff_capture_pose:
+			player.seek(0.25,true)
+		if moving and player.current_animation==clip_name:
+			staff_motion_samples+=1
+		return
+	var wave:float=sin(t*8.5) if moving else 0.0
+	var stride:float=wave*0.38
+	(rig["LegL"] as Node3D).rotation.x=stride
+	(rig["LegR"] as Node3D).rotation.x=-stride
+	(rig["KneeL"] as Node3D).rotation.x=maxf(0.0,-wave)*0.48
+	(rig["KneeR"] as Node3D).rotation.x=maxf(0.0,wave)*0.48
+	(rig["ArmL"] as Node3D).rotation.x=-wave*0.32
+	(rig["ArmR"] as Node3D).rotation.x=wave*0.32
+	(rig["ArmL"] as Node3D).rotation.z=0.08
+	(rig["ArmR"] as Node3D).rotation.z=-0.08
+	(rig["ElbowL"] as Node3D).rotation.x=-0.10-maxf(wave,0.0)*0.18
+	(rig["ElbowR"] as Node3D).rotation.x=-0.10-maxf(-wave,0.0)*0.18
+	(rig["HeadJoint"] as Node3D).rotation=Vector3(0.015*sin(t*2.5),sin(t*1.8)*0.055,0)
+	if checking:
+		(rig["ArmR"] as Node3D).rotation.x=-0.45
+		(rig["ElbowR"] as Node3D).rotation.x=-0.78
+		(rig["HeadJoint"] as Node3D).rotation.x=0.16
+	if repairing:
+		(rig["ArmR"] as Node3D).rotation.x=-0.78+sin(t*7.0)*0.14
+		(rig["ElbowR"] as Node3D).rotation.x=-0.60+sin(t*7.0)*0.24
+		(rig["HeadJoint"] as Node3D).rotation.x=0.18
+	if celebrating:
+		(rig["ArmL"] as Node3D).rotation.z=-1.2+sin(t*9.0)*0.18
+		(rig["ArmR"] as Node3D).rotation.z=1.2+sin(t*9.0)*0.18
+		(rig["ElbowL"] as Node3D).rotation.x=-0.40
+		(rig["ElbowR"] as Node3D).rotation.x=-0.40
+	var blink:float=0.12 if fposmod(t+float(i)*0.7,4.2)>4.08 else 1.0
+	for key in ["EyeL","EyeR"]:
+		(rig[key] as Node3D).scale.y=blink
+	if moving and absf(stride)>0.05:
+		staff_motion_samples+=1
 
 func style(fill:Color,edge:Color)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
@@ -374,7 +532,7 @@ func setup_ui()->void:
 	game_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var header:=panel(game_hud)
 	var hp:PanelContainer=header.get_parent()
-	hp.add_theme_stylebox_override("panel",style(Color("#39b8e6"),Color("#1878b6")))
+	hp.add_theme_stylebox_override("panel",style(Color("#507681"),Color("#35535b")))
 	hp.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hp.offset_left=12
 	hp.offset_right=-12
@@ -402,7 +560,7 @@ func setup_ui()->void:
 	brand.add_child(brand_bottom)
 	for key in ["COMPANY","CASH","DAILY PROFIT","REPUTATION","DAY"]:
 		var stat:=panel(row)
-		(stat.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#f5fbff"),Color("#9cd6f3")))
+		(stat.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fbf8ef"),Color("#c1c4b6")))
 		(stat.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var stat_title:=HBoxContainer.new()
 		stat.add_child(stat_title)
@@ -442,13 +600,13 @@ func setup_ui()->void:
 	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
 	right_panel=rp
-	rp.add_theme_stylebox_override("panel",style(Color("#eafaff"),Color("#27a9e3")))
+	rp.add_theme_stylebox_override("panel",style(Color("#f2eee4"),Color("#8a9d96")))
 	rp.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	rp.offset_left=-338
 	rp.offset_right=-14
 	rp.offset_top=105
 	var journey:=panel(right)
-	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#f7fcff"),Color("#91d4f3")))
+	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fcf8ee"),Color("#c6c9bc")))
 	journey.add_child(label("YOUR COMPANY JOURNEY",15,GOLD))
 	journey_title=label("",25,CREAM)
 	journey_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -497,7 +655,7 @@ func setup_ui()->void:
 	customer.add_child(action_button)
 	var nav:=panel(game_hud)
 	var np:PanelContainer=nav.get_parent()
-	np.add_theme_stylebox_override("panel",style(Color("#29a9e0"),Color("#1479b9")))
+	np.add_theme_stylebox_override("panel",style(Color("#507681"),Color("#35535b")))
 	np.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	np.offset_left=-520
 	np.offset_right=520
@@ -770,7 +928,7 @@ func open_menu(key:String)->void:
 	v.add_child(h)
 	var heading_shell:=panel(h)
 	(heading_shell.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	(heading_shell.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#168fe3"),Color("#1269b8")))
+	(heading_shell.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#507681"),Color("#35535b")))
 	var heading:=label({"Equipment":"EQUIPMENT SHOP","Clients":"CUSTOMER CONTRACTS","Expand":"COMPANY GROWTH"}.get(key,key.to_upper()),29,Color.WHITE)
 	heading_shell.add_child(heading)
 	var close:=button("×",close_menu,true)
@@ -817,7 +975,24 @@ func open_menu(key:String)->void:
 				card.add_child(status)
 		"Staff":
 			v.add_child(label("Your team  %d / 8" % model.staff,30))
-			v.add_child(label("Operations technicians maintain your facility.",22))
+			v.add_child(label("Meet the team that keeps your data center running.",22))
+			var roster:=HBoxContainer.new()
+			v.add_child(roster)
+			var roles:Array[String]=["technician","server","office","manager"]
+			for i in range(roles.size()):
+				var profile:=panel(roster)
+				(profile.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				var portrait:=TextureRect.new()
+				portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+				portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				portrait.custom_minimum_size=Vector2(180,230)
+				var portrait_path:String="res://assets/baked/staff_"+roles[i]+".png"
+				if ResourceLoader.exists(portrait_path):
+					portrait.texture=load(portrait_path)
+				profile.add_child(portrait)
+				var role_label:=label(["Facilities engineer","Server engineer","Office coordinator","Manager"][i],19)
+				role_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+				profile.add_child(role_label)
 			v.add_child(button("Hire technician  $600",func():model.hire();rebuild_workers();refresh();open_menu("Staff"),true))
 		"Rooms":
 			v.add_child(label("Office  ·  Break room  ·  Server hall",27))
@@ -845,6 +1020,7 @@ func advance_day()->void:
 		model.advance()
 		refresh()
 		if model.profit>0:
+			staff_celebrate_until=phase+1.1
 			flash("Daily profit  +$%d" % model.profit)
 func show_title()->void:
 	game_hud.hide()
@@ -898,15 +1074,20 @@ func _process(delta:float)->void:
 	update_world_bubbles()
 	if is_instance_valid(notice) and phase>notice_until:
 		notice.hide()
-	for i in range(staff_nodes.size()):
+	for i in range(staff_nodes.size() if not staff_capture_pose else 0):
 		var p:Node3D=staff_nodes[i]
 		var span:float=maxf(1.0,float(model.size)-1.0)
-		var t:float=fposmod(phase*0.65+i*1.8,span*2.0)
+		var checking:bool=fposmod(phase+i*1.2,9.0)>7.0
+		var cycle:float=fposmod(phase+i*1.2,9.0)
+		var elapsed:float=floorf((phase+i*1.2)/9.0)*7.0+minf(cycle,7.0)
+		var t:float=fposmod(elapsed*0.65+i*1.8,span*2.0)
 		var direction:float=1.0 if t<span else -1.0
-		p.position=Vector3(0.5+(t if t<span else span*2.0-t),0.09+absf(sin(phase*8.0+i))*0.025,2.5+3.0*(i%maxi(1,floori(float(model.size)/3.0))))
+		p.position=Vector3(0.5+(t if t<span else span*2.0-t),0.10+(0.0 if checking else absf(sin(phase*8.0+i))*0.025),2.5+3.0*(i%maxi(1,floori(float(model.size)/3.0))))
 		p.rotation.y=direction*PI/2.0
-		p.rotation.z=sin(phase*8.0+i)*0.025
-		campus_art.animate(p,phase+i*0.6,true)
+		p.rotation.z=0.0 if checking else sin(phase*8.0+i)*0.025
+		var celebrating:bool=phase<staff_celebrate_until
+		var repairing:bool=checking and model.health<98.0 and i%4==0
+		animate_imported_staff(i,phase+i*0.6,not checking and not celebrating,checking and not celebrating,repairing and not celebrating,celebrating)
 	if running and not is_instance_valid(title_screen):
 		timer+=delta*speed
 		if timer>=10.0:
@@ -1001,6 +1182,55 @@ func populate_showcase()->void:
 	model.advance()
 	rebuild_site()
 
+func capture_forward_review()->void:
+	# Optional renderer benchmark, never changes the default compatibility renderer.
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+	start_new()
+	populate_showcase()
+	refresh()
+	notice.hide()
+	running=false
+	staff_capture_pose=true
+	if pilot_skin_count!=model.staff or staff_nodes.size()<4:
+		push_error("Forward review staff not imported")
+		get_tree().quit(1)
+		return
+	if not await save_frame("forward-showcase"):
+		get_tree().quit(1)
+		return
+	site.hide()
+	props.hide()
+	game_hud.hide()
+	var line_center:=Vector3(4,0.10,10.45)
+	for i in range(staff_nodes.size()):
+		staff_nodes[i].position=line_center+Vector3((float(i)-float(staff_nodes.size()-1)*0.5)*0.72,0,0)
+		staff_nodes[i].rotation=Vector3.ZERO
+		animate_imported_staff(i,0.0,false,false)
+	var line_target:Vector3=line_center+Vector3(0,0.46,0)
+	camera.position=line_target+Vector3(0,0.7,4.0)
+	camera.look_at(line_target)
+	camera.size=1.85
+	var line_stage:=box3(self,line_center-Vector3(0,0.075,0),Vector3(8,0.15,8),"#c5c2b5")
+	if not await save_frame("forward-staff-lineup"):
+		get_tree().quit(1)
+		return
+	line_stage.hide()
+	for i in range(1,staff_nodes.size()):
+		staff_nodes[i].hide()
+	staff_nodes[0].position=Vector3(4,0.10,10.45)
+	staff_nodes[0].rotation=Vector3.ZERO
+	var target:Vector3=staff_nodes[0].position+Vector3(0,0.48,0)
+	camera.position=target+Vector3(0.8,0.6,3.2)
+	camera.look_at(target)
+	camera.size=1.35
+	var stage:=box3(self,staff_nodes[0].position-Vector3(0,0.075,0),Vector3(8,0.15,8),"#c5c2b5")
+	animate_imported_staff(0,0.0,false,false)
+	if not await save_frame("forward-pilot"):
+		get_tree().quit(1)
+		return
+	stage.queue_free()
+	get_tree().quit(0)
+
 func save_frame(name:String)->bool:
 	for frame in range(3):
 		await get_tree().process_frame
@@ -1080,6 +1310,33 @@ func capture_reboot()->void:
 	populate_showcase()
 	refresh()
 	notice.hide()
+	if OS.get_cmdline_user_args().has("--require-baked-assets"):
+		if not imported_campus or imported_staff_count!=model.staff or staff_nodes.size()<4 or pilot_skin_count!=model.staff:
+			push_error("RC71 campus or staff rig did not instantiate")
+			get_tree().quit(1)
+			return
+		animate_imported_staff(0,0.15,true,false)
+		var pilot_rig:Dictionary=staff_rigs[0]
+		var player:AnimationPlayer=pilot_rig["player"]
+		var skeleton:Skeleton3D=pilot_rig["skeleton"]
+		var thigh:int=skeleton.find_bone("ThighL")
+		if thigh<0:
+			push_error("Pilot thigh bone missing")
+			get_tree().quit(1)
+			return
+		player.play(pilot_rig["clips"]["Walk"])
+		player.seek(0.0,true)
+		var pose_a:Quaternion=skeleton.get_bone_pose_rotation(thigh)
+		player.seek(0.25,true)
+		var pose_b:Quaternion=skeleton.get_bone_pose_rotation(thigh)
+		if absf(pose_a.dot(pose_b))>0.9999:
+			push_error("Pilot walking clip did not deform the thigh")
+			get_tree().quit(1)
+			return
+		if staff_motion_samples==0:
+			push_error("RC71 staff joints did not animate")
+			get_tree().quit(1)
+			return
 	if not await save_frame("expanded-showcase"):
 		get_tree().quit(1)
 		return
@@ -1087,7 +1344,68 @@ func capture_reboot()->void:
 	if not await save_frame("focus-mode"):
 		get_tree().quit(1)
 		return
+	var saved_transform:Transform3D=camera.transform
+	var saved_size:float=camera.size
+	if staff_nodes.size()>0:
+		# Inspection-only lineup in a clear aisle, not a simulation state change.
+		staff_capture_pose=true
+		var previous_transforms:Array[Transform3D]=[]
+		var previous_running:bool=running
+		running=false
+		var n:float=float(model.size)
+		var lineup:Vector3=Vector3(n*0.5,0.10,n+2.45)
+		for i in range(staff_nodes.size()):
+			var worker:Node3D=staff_nodes[i]
+			previous_transforms.append(worker.transform)
+			worker.position=lineup+Vector3((i-float(staff_nodes.size()-1)*0.5)*0.67,0,0)
+			worker.rotation=Vector3.ZERO
+			animate_imported_staff(i,0.0,false,i%2==1)
+		var target:Vector3=lineup+Vector3(0,0.47,0)
+		camera.position=target+Vector3(0.15,1.0,3.7)
+		camera.look_at(target)
+		camera.size=2.1
+		game_hud.hide()
+		if not await save_frame("staff-closeup"):
+			get_tree().quit(1)
+			return
+		for i in range(staff_nodes.size()):
+			animate_imported_staff(i,0.25,false,false,i==0,i==3)
+		if not await save_frame("staff-work-poses"):
+			get_tree().quit(1)
+			return
+		# Capture the new pilot alone, facing the actual runtime camera.
+		# Unobstructed runtime model review; the normal gameplay screenshot is separate.
+		site.hide()
+		props.hide()
+		for i in range(1,staff_nodes.size()):
+			staff_nodes[i].hide()
+		var pilot_target:Vector3=staff_nodes[0].position+Vector3(0,0.48,0)
+		camera.position=pilot_target+Vector3(0.8,0.6,3.2)
+		camera.look_at(pilot_target)
+		camera.size=1.35
+		var review_stage:=box3(self,staff_nodes[0].position-Vector3(0,0.075,0),Vector3(8,0.15,8),"#c5c2b5")
+		animate_imported_staff(0,0.0,false,false)
+		if not await save_frame("pilot-in-game"):
+			get_tree().quit(1)
+			return
+		review_stage.queue_free()
+		site.show()
+		props.show()
+		for i in range(1,staff_nodes.size()):
+			staff_nodes[i].show()
+		game_hud.show()
+		for i in range(staff_nodes.size()):
+			staff_nodes[i].transform=previous_transforms[i]
+		staff_capture_pose=false
+		running=previous_running
+	camera.transform=saved_transform
+	camera.size=saved_size
 	toggle_focus()
+	open_menu("Staff")
+	if not await save_frame("staff-roster"):
+		get_tree().quit(1)
+		return
+	close_menu()
 	toggle_exterior()
 	if not await save_frame("campus-exterior"):
 		get_tree().quit(1)
@@ -1171,8 +1489,9 @@ func build_production_landscape(n:float)->void:
 	for i in range(4):
 		place_asset(site,"planter",Vector3(-1.7+i*(n+1.0)/3.0,0.10,n+3.35),1.1,false)
 		place_asset(site,"street_lamp",Vector3(-1.6+i*(n+1.0)/3.0,0.10,n+3.0),1.15,true)
-	place_asset(site,"glass_corner",Vector3(-2.12,0.10,0.15),1.72,true,PI)
-	place_asset(site,"roof_solar",Vector3(n*0.66,1.72,-0.87),1.80,false)
+	if not imported_campus:
+		place_asset(site,"glass_corner",Vector3(-2.12,0.10,0.15),1.72,true,PI)
+		place_asset(site,"roof_solar",Vector3(n*0.66,1.72,-0.87),1.80,false)
 
 func decorate_site(n:float)->void:
 	# Continuous grounds, front glass facade, structural columns and street furniture.
@@ -1231,10 +1550,10 @@ func make_meter()->ProgressBar:
 	bar.show_percentage=false
 	bar.max_value=100
 	bar.custom_minimum_size=Vector2(90,16)
-	var base:=style(Color("#d9e9f6"),Color("#b7d5ea"))
+	var base:=style(Color("#e3e4d9"),Color("#c5c9bc"))
 	base.set_content_margin_all(0)
 	base.set_corner_radius_all(6)
-	var fill:=style(Color("#139fea"),Color("#0572c0"))
+	var fill:=style(Color("#568a8e"),Color("#3e656a"))
 	fill.set_content_margin_all(0)
 	fill.set_corner_radius_all(6)
 	bar.add_theme_stylebox_override("background",base)
@@ -1356,10 +1675,10 @@ func build_shop(v:VBoxContainer)->void:
 		var data:Dictionary=Business.ITEMS[kind]
 		var card:=panel(tiles)
 		(card.get_parent() as PanelContainer).custom_minimum_size.x=248
-		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fff7da") if kind==shop_choice else Color("#ffffff"),Color("#ffc328") if kind==shop_choice else Color("#b2d7f0")))
+		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fff7da") if kind==shop_choice else Color("#ffffff"),Color("#ffc328") if kind==shop_choice else Color("#c9c9ba")))
 		card.add_theme_constant_override("separation",4)
 		var showcase:=panel(card)
-		var showcase_skin:=style(Color("#d7f0ff"),Color("#b0e1fa"))
+		var showcase_skin:=style(Color("#e4e9e0"),Color("#b3c1b7"))
 		showcase_skin.set_content_margin_all(3)
 		showcase_skin.shadow_size=0
 		(showcase.get_parent() as PanelContainer).add_theme_stylebox_override("panel",showcase_skin)
@@ -1732,7 +2051,12 @@ func build_room_details(n:float)->void:
 		box3(site,Vector3(-1.88,0.41+i*0.20,n-1.9),Vector3(0.16,0.04,0.55),"#b38c55")
 		for j in range(4):
 			box3(site,Vector3(-1.88,0.49+i*0.20,n-2.10+j*0.12),Vector3(0.14,0.12,0.08),["#c78a62","#4b9298","#d4c676","#628bad"][j])
-	# Split glass bays on the front retain visibility into the playable floor.
+	# Legacy front glass is skipped when continuous curved glazing is imported.
+	if not imported_campus:
+		build_legacy_front_glass(n)
+	build_loading_details(n)
+
+func build_legacy_front_glass(n:float)->void:
 	for i in range(model.size):
 		var x:float=float(i)+0.5
 		if absf(x-n*0.43)>1.05 and x<n-1.35:
@@ -1741,6 +2065,7 @@ func build_room_details(n:float)->void:
 			panel_glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			box3(site,Vector3(x-0.47,0.53,n+0.13),Vector3(0.06,0.66,0.07),"#d4d6cc")
 			box3(site,Vector3(x,0.85,n+0.13),Vector3(0.96,0.065,0.10),"#b6c8c8")
+func build_loading_details(n:float)->void:
 	var loading_x:float=n-0.72
 	for slat in range(6):
 		box3(site,Vector3(loading_x,0.87+slat*0.047,n+0.16),Vector3(1.22,0.038,0.075),"#6a858a")
@@ -1946,14 +2271,14 @@ func toggle_lighting()->void:
 func apply_lighting(dusk:bool)->void:
 	if not is_instance_valid(campus_env):
 		return
-	campus_env.background_color=Color("#647d91") if dusk else Color("#a7ddf8")
-	campus_env.ambient_light_color=Color("#9cb6df") if dusk else Color("#e2e9ff")
-	campus_env.ambient_light_energy=0.34 if dusk else 0.36
+	campus_env.background_color=Color("#707b88") if dusk else Color("#d4ddd6")
+	campus_env.ambient_light_color=Color("#b5b4ca") if dusk else Color("#f4e8d8")
+	campus_env.ambient_light_energy=0.40 if dusk else 0.48
 	sun.rotation_degrees=Vector3(-24,-65,0) if dusk else Vector3(-43,-47,0)
-	sun.light_color=Color("#ffbd7c") if dusk else Color("#ffe1b8")
-	sun.light_energy=0.65 if dusk else 0.62
-	fill_sun.light_color=Color("#8bb9fc") if dusk else Color("#b5d8ef")
-	fill_sun.light_energy=0.26 if dusk else 0.15
+	sun.light_color=Color("#ffc58c") if dusk else Color("#fff0d6")
+	sun.light_energy=0.55 if dusk else 0.48
+	fill_sun.light_color=Color("#a8b9d2") if dusk else Color("#d4e0e5")
+	fill_sun.light_energy=0.24 if dusk else 0.24
 	for light in campus_lamps:
 		if is_instance_valid(light):
 			light.light_energy=0.9 if dusk else 0.18

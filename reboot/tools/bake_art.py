@@ -288,13 +288,52 @@ def prop(key):
         for y in [-.17,.17]: cube("Headlamp",(-.57,y,.31),(.035,.11,.08),"white",.012)
 # Production module has access to the shared mesh and material helpers.
 exec(compile(Path(__file__).with_name("production_art.py").read_text(),"production_art.py","exec"))
+exec(compile(Path(__file__).with_name("rc76_world.py").read_text(),"rc76_world.py","exec"))
 for key in PRODUCTION_KEYS:
-    reset(); h=production_prop(key); export("prop_"+key); icon("prop_"+key,h)
+    reset(); h=production_prop(key); diorama_recolor(); export("prop_"+key); icon("prop_"+key,h)
+exec(compile(Path(__file__).with_name("rc71_art.py").read_text(),"rc71_art.py","exec"))
+for n in [6,8,10,12]:
+    for roof in [False,True]:
+        reset(); campus_shell(n,roof); diorama_recolor(); export(("campus_roof_" if roof else "campus_shell_")+str(n))
+exec(compile(Path(__file__).with_name("rc72_characters.py").read_text(),"rc72_characters.py","exec"))
+exec(compile(Path(__file__).with_name("rc73_pilot.py").read_text(),"rc73_pilot.py","exec"))
+exec(compile(Path(__file__).with_name("rc74_diorama.py").read_text(),"rc74_diorama.py","exec"))
+for role in ["technician","server","office","manager"]:
+    reset()
+    rig,h=rc74_engineer(role); pilot_export(rig,"staff_"+role)
+    lighting(h)
+    scene=bpy.context.scene
+    scene.cycles.samples=80
+    scene.render.resolution_x=640; scene.render.resolution_y=640
+    scene.view_settings.view_transform="AgX"
+    scene.view_settings.look="None"
+    scene.view_settings.exposure=.25
+    scene.camera.location=(2.1,-5,2.0)
+    scene.camera.rotation_euler=(Vector((0,0,h*.50))-scene.camera.location).to_track_quat("-Z","Y").to_euler()
+    scene.camera.data.ortho_scale=1.48
+    scene.render.filepath=str(OUT/("staff_"+role+".png"))
+    bpy.ops.render.render(write_still=True)
+    if role=="technician":
+        scene.camera.location=(0,-5,1.1)
+        scene.camera.rotation_euler=(Vector((0,0,h*.50))-scene.camera.location).to_track_quat("-Z","Y").to_euler()
+        scene.render.filepath=str(OUT/"pilot-front.png"); bpy.ops.render.render(write_still=True)
+        scene.camera.location=(5,0,1.3)
+        scene.camera.rotation_euler=(Vector((0,0,h*.50))-scene.camera.location).to_track_quat("-Z","Y").to_euler()
+        scene.render.filepath=str(OUT/"pilot-side.png"); bpy.ops.render.render(write_still=True)
 for key in ["fascia","canopy","car","truck"]:
-    reset(); prop(key); export("prop_"+key)
+    reset()
+    if key=="canopy": diorama_tree()
+    else: prop(key)
+    if key in ["car","truck"]: diorama_vehicle_details()
+    diorama_recolor(); export("prop_"+key)
 for i,name in enumerate(NAMES):
     reset(); h=equipment(i); key=f"equipment_{i:02d}"
-    export(key); icon(key,h)
+    if i in [0,1,2]: diorama_rack_details(h)
+    diorama_recolor(); export(key); icon(key,h)
 for key in ["equipment","rooms","staff","clients","upgrade","expand"]:
-    reset(); h=dock(key); icon("dock_"+key,h)
-(OUT/"manifest.json").write_text(json.dumps({"version":2,"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))
+    if key=="staff":
+        import shutil
+        shutil.copyfile(OUT/"staff_technician.png",OUT/"dock_staff.png")
+        continue
+    reset(); h=dock(key); diorama_recolor(); icon("dock_"+key,h)
+(OUT/"manifest.json").write_text(json.dumps({"version":8,"staff_style":"painted_skeletal","art_direction":"painted_diorama","campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))

@@ -8,7 +8,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 90
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
     steps:
@@ -39,13 +39,25 @@ jobs:
           set -o pipefail
           timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path reboot --audio-driver Dummy --resolution 1600x900 -- --capture-reboot --require-baked-assets 2>&1 | tee /tmp/reboot-render.log
           ! grep -E 'SCRIPT ERROR|Parse Error' /tmp/reboot-render.log
-          for shot in title startup first-customer equipment-shop equipment-placement customer-contracts company-growth expanded-showcase campus-exterior campus-dusk infrastructure-view focus-mode equipment-catalog-3d; do
+          for shot in title startup first-customer equipment-shop equipment-placement customer-contracts company-growth expanded-showcase campus-exterior campus-dusk infrastructure-view focus-mode staff-closeup staff-work-poses staff-roster pilot-in-game equipment-catalog-3d; do
             test -s "reboot/build/$shot.png" || exit 1
           done
+      - name: Optional Forward Plus diorama comparison
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          sudo apt-get install -y mesa-vulkan-drivers vulkan-tools
+          timeout 300 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path reboot --rendering-method forward_plus --rendering-driver vulkan --audio-driver Dummy --resolution 1600x900 -- --diorama-forward-review 2>&1 | tee /tmp/forward-review.log
+          ! grep -E "SCRIPT ERROR|Parse Error" /tmp/forward-review.log
+          grep -Ei "Vulkan.*Forward" /tmp/forward-review.log
+          test -s reboot/build/forward-staff-lineup.png
+          test -s reboot/build/forward-pilot.png
+          test -s reboot/build/forward-showcase.png
       - uses: actions/upload-artifact@v4
         with:
           name: RC57-Actual-3D-Reboot-Screens
           path: |
             reboot/build/*.png
             reboot/assets/baked/
+            /tmp/forward-review.log
           if-no-files-found: error
