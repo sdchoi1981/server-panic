@@ -229,7 +229,16 @@ def marker(name,p):
     o=bpy.data.objects.new(name,None);bpy.context.collection.objects.link(o);o.location=p
 def export(name):
     bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.fbx(filepath=str(OUT/(name+".fbx")),use_selection=True,axis_forward="-Z",axis_up="Y",apply_unit_scale=True,bake_anim=False,add_leaf_bones=False)
+    op=bpy.ops.export_scene.fbx
+    props=set(op.get_rna_type().properties.keys())
+    print("FBX exporter options:", sorted(props), flush=True)
+    # Each scene contains only the desired geometry and placement markers.
+    # No selection-only option is necessary, including on newer FBX exporters.
+    options={"filepath":str(OUT/(name+".fbx")),"axis_forward":"-Z","axis_up":"Y","apply_unit_scale":True,"bake_anim":False,"add_leaf_bones":False}
+    result=op(**{k:v for k,v in options.items() if k in props})
+    if "FINISHED" not in result or not (OUT/(name+".fbx")).is_file():
+        raise RuntimeError("FBX export failed: "+name)
+    print("Exported",name,(OUT/(name+".fbx")).stat().st_size,flush=True)
 clear();campus()
 for j,y in enumerate([-1.95,-.65,.65,1.95]):
     for k,x in enumerate([-1.23,.06,1.35,2.64]):
