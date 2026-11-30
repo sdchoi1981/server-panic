@@ -102,7 +102,7 @@ func _ready()->void:
 func mat(hex:String)->StandardMaterial3D:
 	if not materials.has(hex):
 		var m:=StandardMaterial3D.new()
-		var painted:Dictionary={"#73aa45":"#819668","#626a81":"#626361","#68737a":"#71746c","#b8c0bf":"#c8c5b9","#a8afb2":"#aaa9a0","#d2e3f3":"#ccd6d0","#e6ebf0":"#e1ddd0","#dce2e9":"#d3d1c5","#f2d5a8":"#d7bd94","#f4b55b":"#bf955f","#bac3cc":"#b9bcb2","#e7d9bf":"#dfd4bf"}
+		var painted:Dictionary={"#73aa45":"#8fbd49","#626a81":"#626d88","#68737a":"#71746c","#b8c0bf":"#c8c5b9","#a8afb2":"#aaa9a0","#d2e3f3":"#ccd6d0","#e6ebf0":"#e1ddd0","#dce2e9":"#d3d1c5","#f2d5a8":"#f2d3a7","#f4b55b":"#e8b55d","#bac3cc":"#b9bcb2","#e7d9bf":"#dfd4bf"}
 		var paint:Color=Color(painted.get(hex,hex))
 		m.albedo_color=paint
 		m.roughness=0.81
@@ -117,9 +117,7 @@ func mat(hex:String)->StandardMaterial3D:
 			tex.noise=noise
 			var ramp:=Gradient.new()
 			ramp.colors=PackedColorArray([paint.darkened(0.10),paint.lightened(0.07)])
-			m.uv1_triplanar=true
-			m.uv1_world_triplanar=true
-			m.uv1_scale=Vector3(0.65,0.65,0.65) if hex=="#73aa45" else Vector3(1.8,1.8,1.8)
+			m.uv1_scale=Vector3(6,6,6) if hex=="#73aa45" else Vector3(3,3,3)
 			tex.color_ramp=ramp
 			m.albedo_color=Color.WHITE
 			m.albedo_texture=tex
@@ -195,7 +193,7 @@ func setup_world()->void:
 		env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 		env.ssao_enabled=true
 		env.ssao_radius=0.85
-		env.ssao_intensity=1.65
+		env.ssao_intensity=1.0
 		env.ssil_enabled=true
 		env.ssil_radius=2.0
 		env.ssil_intensity=0.5
@@ -208,8 +206,8 @@ func setup_world()->void:
 	sun.light_energy=0.83
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_blend_splits=false
-	sun.shadow_bias=0.035
-	sun.shadow_normal_bias=0.30
+	sun.shadow_bias=0.065
+	sun.shadow_normal_bias=0.60
 	sun.shadow_blur=1.6
 	sun.light_angular_distance=1.4
 	sun.directional_shadow_max_distance=28.0
@@ -339,10 +337,19 @@ func build_campus_interior(n:float)->void:
 	build_city_district(n)
 	build_casual_landmarks(n)
 	build_production_landscape(n)
+	for i in range(model.size+2):
+		var x:float=float(i)-0.7
+		if absf(x-n*0.43)>1.45:
+			for j in range(3):
+				campus_art.oval(site,Vector3(x+j*0.23-0.23,0.20,n+1.02),Vector3(0.19,0.20,0.18),"#79b52b")
+	for x in [-3.0,n+2.2]:
+		place_asset(site,"blossom",Vector3(x,0.01,n+5.4),2.45,true)
+	for i in range(5):
+		tree_at(site,-4.0+float(i)*3.2,n+6.2)
 	apply_lighting(dusk_mode)
-	camera.size=n*1.24+4.5
+	camera.size=n*1.15+4.1
 	camera.position=Vector3(n*0.5+15,15.2,n*0.5+18)
-	camera.look_at(Vector3(n*0.5+0.7,0,n*0.5-1.0))
+	camera.look_at(Vector3(n*0.5+1.3,0,n*0.5-0.3))
 	rebuild_devices()
 
 func rebuild_devices()->void:
@@ -550,6 +557,43 @@ func panel(parent:Control)->VBoxContainer:
 	v.add_theme_constant_override("separation",10)
 	p.add_child(v)
 	return v
+func hud_icon(key:String,extent:float)->TextureRect:
+	var art:=TextureRect.new()
+	art.texture=load("res://art/"+key+".svg")
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size=Vector2(extent,extent)
+	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return art
+
+func hud_action(title_text:String,icon_key:String,cb:Callable,w:float)->Button:
+	var b:=button(title_text,cb)
+	b.custom_minimum_size=Vector2(w,58)
+	b.add_theme_font_size_override("font_size",17 if icon_key=="" else 13)
+	b.add_theme_stylebox_override("normal",gradient_skin("hud_chip"))
+	if icon_key!="":
+		b.text=""
+		var stack:=VBoxContainer.new()
+		b.add_child(stack)
+		stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		stack.offset_top=6
+		stack.offset_bottom=-5
+		stack.alignment=BoxContainer.ALIGNMENT_CENTER
+		stack.add_theme_constant_override("separation",0)
+		stack.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		stack.add_child(hud_icon(icon_key,27))
+		var caption:=label(title_text,13,CREAM)
+		caption.name="ActionCaption"
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		stack.add_child(caption)
+	return b
+
+func hud_caption(b:Button,value:String)->void:
+	var caption:=b.find_child("ActionCaption",true,false) as Label
+	if caption!=null: caption.text=value
+	else: b.text=value
+
 func setup_ui()->void:
 	var layer:=CanvasLayer.new()
 	add_child(layer)
@@ -561,85 +605,93 @@ func setup_ui()->void:
 	ui.add_child(game_hud)
 	game_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	game_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	# RC78: integrated, sculpted reference-style toolbar.
 	var header:=panel(game_hud)
 	var hp:PanelContainer=header.get_parent()
-	hp.add_theme_stylebox_override("panel",style(Color("#507681"),Color("#35535b")))
+	hp.add_theme_stylebox_override("panel",gradient_skin("hud_frame"))
 	hp.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	hp.offset_left=12
-	hp.offset_right=-12
-	hp.offset_top=10
+	hp.offset_left=8
+	hp.offset_right=-8
+	hp.offset_top=5
 	hp.offset_bottom=88
 	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",5)
 	header.add_child(row)
 	var brand_group:=HBoxContainer.new()
+	brand_group.alignment=BoxContainer.ALIGNMENT_CENTER
+	brand_group.custom_minimum_size.x=215
 	row.add_child(brand_group)
-	var emblem:=TextureRect.new()
-	emblem.texture=preload("res://art/cloud_mascot.svg")
-	emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	emblem.custom_minimum_size=Vector2(38,38)
-	brand_group.add_child(emblem)
+	brand_group.add_child(hud_icon("cloud_mascot",57))
 	var brand:=VBoxContainer.new()
+	brand.alignment=BoxContainer.ALIGNMENT_CENTER
+	brand.add_theme_constant_override("separation",-5)
 	brand_group.add_child(brand)
-	var brand_top:=label("DATA CENTER",18,Color.WHITE)
-	brand_top.add_theme_color_override("font_outline_color",Color("#16518e"))
-	brand_top.add_theme_constant_override("outline_size",0)
+	var brand_top:=label("DATA CENTER",19,Color.WHITE)
+	brand_top.add_theme_color_override("font_outline_color",Color("#07529b"))
+	brand_top.add_theme_constant_override("outline_size",5)
 	brand.add_child(brand_top)
-	var brand_bottom:=label("TYCOON",23,Color("#e8c17c"))
-	brand_bottom.add_theme_color_override("font_outline_color",Color("#9c4b13"))
-	brand_bottom.add_theme_constant_override("outline_size",0)
+	var brand_bottom:=label("TYCOON",31,Color("#ffce31"))
+	brand_bottom.add_theme_color_override("font_outline_color",Color("#a9500a"))
+	brand_bottom.add_theme_constant_override("outline_size",5)
 	brand.add_child(brand_bottom)
 	for key in ["COMPANY","CASH","DAILY PROFIT","REPUTATION","DAY"]:
-		var stat:=panel(row)
-		(stat.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fbf8ef"),Color("#c1c4b6")))
-		(stat.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var stat_title:=HBoxContainer.new()
-		stat.add_child(stat_title)
-		var icon:=TextureRect.new()
-		icon.texture=load("res://art/"+{"COMPANY":"rank","CASH":"cash","DAILY PROFIT":"upgrade","REPUTATION":"staff","DAY":"day"}[key]+".svg")
-		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size=Vector2(20,20)
-		stat_title.add_child(icon)
-		stat_title.add_child(label(key,13,Color("#67778d")))
-		var value:=label("",23,Color("#16754f") if key=="DAILY PROFIT" else CREAM)
-		stat.add_child(value)
+		var chip:=PanelContainer.new()
+		chip.add_theme_stylebox_override("panel",gradient_skin("hud_chip"))
+		chip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		row.add_child(chip)
+		var group:=HBoxContainer.new()
+		group.add_theme_constant_override("separation",4)
+		chip.add_child(group)
+		group.add_child(hud_icon({"COMPANY":"rank","CASH":"cash","DAILY PROFIT":"upgrade","REPUTATION":"staff","DAY":"day"}[key],26))
+		var copy:=VBoxContainer.new()
+		copy.alignment=BoxContainer.ALIGNMENT_CENTER
+		copy.add_theme_constant_override("separation",-2)
+		copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		group.add_child(copy)
+		copy.add_child(label(key,12,Color("#15366b")))
+		var value:=label("",21,Color("#079837") if key=="DAILY PROFIT" else Color("#102c69"))
+		copy.add_child(value)
 		stat_values.append(value)
-	run_button=button("▶",func():running=not running;refresh())
+	run_button=hud_action("▶","",func():running=not running;refresh(),36)
 	row.add_child(run_button)
-	var day_button:=button("Next day",advance_day)
-	day_button.tooltip_text="Advance one business day (N)"
+	var day_button:=hud_action("Next day","",advance_day,116)
 	make_action(day_button)
+	day_button.tooltip_text="Advance one business day (N)"
 	row.add_child(day_button)
-	speed_button=button("1×",func():speed=3.0 if speed==1 else 1.0;refresh())
+	speed_button=hud_action("1×","",func():speed=3.0 if speed==1 else 1.0;refresh(),38)
 	row.add_child(speed_button)
-	row.add_child(button("Save",save_game))
-	roof_button=button("Roof",toggle_exterior)
-	roof_button.add_theme_font_size_override("font_size",16)
+	row.add_child(hud_action("Save","hud_save",save_game,49))
+	roof_button=hud_action("Roof","hud_roof",toggle_exterior,49)
 	row.add_child(roof_button)
-	var infra_button:=button("Infra",toggle_infrastructure)
-	infra_button.tooltip_text="Power and network infrastructure (I)"
+	var infra_button:=hud_action("Infra","hud_infra",toggle_infrastructure,49)
 	row.add_child(infra_button)
-	focus_button=button("Focus",toggle_focus)
-	focus_button.add_theme_font_size_override("font_size",16)
-	focus_button.tooltip_text="Toggle company panel (H); reset camera (F)"
+	focus_button=hud_action("Focus","hud_focus",toggle_focus,58)
 	row.add_child(focus_button)
 	run_button.tooltip_text="Pause or resume daily simulation"
 	speed_button.tooltip_text="Change simulation speed"
 	roof_button.tooltip_text="Switch between exterior and cutaway (R)"
+	infra_button.tooltip_text="Power and network infrastructure (I)"
+	focus_button.tooltip_text="Toggle company panel (H); reset camera (F)"
 	make_world_bubbles()
 	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
 	right_panel=rp
-	rp.add_theme_stylebox_override("panel",style(Color("#f2eee4"),Color("#8a9d96")))
+	rp.add_theme_stylebox_override("panel",gradient_skin("journey_frame"))
+	right.add_theme_constant_override("separation",5)
 	rp.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	rp.offset_left=-294
+	rp.offset_left=-336
 	rp.offset_right=-14
-	rp.offset_top=105
+	rp.offset_top=94
 	var journey:=panel(right)
-	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fcf8ee"),Color("#c6c9bc")))
-	journey.add_child(label("YOUR COMPANY JOURNEY",15,GOLD))
-	journey_title=label("",25,CREAM)
+	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",gradient_skin("hud_chip"))
+	journey.add_theme_constant_override("separation",5)
+	var journey_band:=PanelContainer.new()
+	journey_band.add_theme_stylebox_override("panel",gradient_skin("hud_frame"))
+	journey.add_child(journey_band)
+	var journey_head:=label("YOUR COMPANY JOURNEY",16,Color.WHITE)
+	journey_head.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	journey_band.add_child(journey_head)
+	journey_title=label("",26,Color("#102c69"))
 	journey_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	journey.add_child(journey_title)
 	journey_progress=make_meter()
@@ -652,8 +704,9 @@ func setup_ui()->void:
 	for title in ["Capacity","Power","Cooling"]:
 		var line:=HBoxContainer.new()
 		right.add_child(line)
+		line.add_child(hud_icon({"Capacity":"hud_infra","Power":"hud_power","Cooling":"hud_cooling"}[title],21))
 		var caption:=label(title,15)
-		caption.custom_minimum_size.x=75
+		caption.custom_minimum_size.x=72
 		line.add_child(caption)
 		var meter:=make_meter()
 		meter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -665,14 +718,21 @@ func setup_ui()->void:
 		line.add_child(metric)
 		utility_values.append(metric)
 	var customer:=panel(right)
-	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fffaf0"),Color("#f4bc58")))
-	customer.add_child(label("★  NEXT OPPORTUNITY",16,Color("#536984")))
+	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",gradient_skin("dock"))
+	customer.add_theme_constant_override("separation",5)
+	var opportunity_band:=PanelContainer.new()
+	opportunity_band.add_theme_stylebox_override("panel",gradient_skin("action"))
+	customer.add_child(opportunity_band)
+	var opportunity_title:=label("★  NEXT OPPORTUNITY",16,Color.WHITE)
+	opportunity_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	opportunity_band.add_child(opportunity_title)
 	order_art=TextureRect.new()
 	order_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	order_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	order_art.custom_minimum_size.y=68
+	order_art.custom_minimum_size.y=110
 	customer.add_child(order_art)
-	order_name=label("",24,Color("#263549"))
+	order_name=label("",24,Color("#102c69"))
+	order_name.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	customer.add_child(order_name)
 	order_revenue=label("",24,Color("#16754f"))
 	customer.add_child(order_revenue)
@@ -686,19 +746,19 @@ func setup_ui()->void:
 	customer.add_child(action_button)
 	var nav:=panel(game_hud)
 	var np:PanelContainer=nav.get_parent()
-	np.add_theme_stylebox_override("panel",style(Color("#507681"),Color("#35535b")))
+	np.add_theme_stylebox_override("panel",gradient_skin("hud_frame"))
 	np.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	np.offset_left=-420
-	np.offset_right=420
-	np.offset_top=-116
-	np.offset_bottom=-14
+	np.offset_left=-558
+	np.offset_right=558
+	np.offset_top=-157
+	np.offset_bottom=-8
 	var links:=HBoxContainer.new()
 	links.add_theme_constant_override("separation",8)
 	nav.add_child(links)
 	for title in ["Equipment","Rooms","Staff","Clients","Upgrade","Expand"]:
 		var key:String=title
 		var b:=button("",func():open_menu(key))
-		b.custom_minimum_size=Vector2(120,88)
+		b.custom_minimum_size=Vector2(168,130)
 		b.add_theme_stylebox_override("normal",gradient_skin("dock"))
 		b.add_theme_stylebox_override("hover",gradient_skin("dock_hover"))
 		b.tooltip_text={"Equipment":"Build and place equipment (B)","Clients":"Review customer contracts (C)","Staff":"Manage technicians","Rooms":"Furnish the facility","Upgrade":"Inspect and upgrade equipment","Expand":"Grow your company"}[key]
@@ -707,15 +767,15 @@ func setup_ui()->void:
 		var content:=VBoxContainer.new()
 		b.add_child(content)
 		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		content.offset_top=4
-		content.offset_bottom=-4
+		content.offset_top=8
+		content.offset_bottom=-10
 		content.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		content.alignment=BoxContainer.ALIGNMENT_CENTER
 		content.add_theme_constant_override("separation",0)
 		var art:=dock_render(key)
 		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		content.add_child(art)
-		var caption:=label(title,18,Color("#263b54"))
+		var caption:=label(title,21,Color("#102c69"))
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		content.add_child(caption)
@@ -748,7 +808,7 @@ func dock_render(key:String)->TextureRect:
 	var art:=TextureRect.new()
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size=Vector2(65,65)
+	art.custom_minimum_size=Vector2(92,92)
 	var path:String="res://assets/baked/dock_"+key.to_lower()+".png"
 	if ResourceLoader.exists(path):
 		art.texture=load(path)
@@ -841,10 +901,19 @@ func legacy_dock_render(key:String)->TextureRect:
 	art.texture=view.get_texture()
 	return art
 
+func grouped_number(value:int)->String:
+	var raw:String=str(absi(value))
+	var result:String=""
+	for i in range(raw.length()):
+		if i>0 and (raw.length()-i)%3==0: result+=","
+		result+=raw.substr(i,1)
+	return ("-" if value<0 else "")+result
+
 func refresh()->void:
-	var values:Array=["Lv.%d" % model.rank,"$%d" % model.cash,"%+d/day" % model.profit,"%.0f / 100" % model.reputation,"%03d" % model.day]
+	var values:Array=["Lv.%d" % model.rank,"$"+grouped_number(model.cash),("+" if model.profit>=0 else "-")+"$"+grouped_number(absi(model.profit))+"/day","%.0f / 100" % model.reputation,"%03d" % model.day]
 	for i in range(stat_values.size()):
 		stat_values[i].text=values[i]
+	stat_values[2].add_theme_color_override("font_color",Color("#079837") if model.profit>=0 else Color("#bd302b"))
 	var done:Array=[model.capacity()>0,not model.clients.is_empty(),model.staff>0,model.profit>0]
 	var step:int=0
 	for check in done:
@@ -888,7 +957,7 @@ func refresh()->void:
 		order_progress.value=100.0*available/maxf(1.0,float(c.load))
 		action_button.text="Sign contract" if available>=int(c.load) else "Build equipment"
 	else:
-		order_art.texture=preload("res://art/rank_3.svg")
+		order_art.texture=load("res://assets/baked/dock_expand.png") if ResourceLoader.exists("res://assets/baked/dock_expand.png") else preload("res://art/rank_3.svg")
 		order_name.text="Ready to expand"
 		order_revenue.text="$%d / day" % model.profit
 		order.text="All launch contracts signed. Expand the facility and reach your next company rank."
@@ -931,14 +1000,14 @@ func toggle_focus()->void:
 	if is_instance_valid(right_panel):
 		right_panel.visible=not focus_mode and not is_instance_valid(modal)
 	if is_instance_valid(focus_button):
-		focus_button.text="Overview" if focus_mode else "Focus"
+		hud_caption(focus_button,"View" if focus_mode else "Focus")
 
 func reset_camera()->void:
 	if photo_mode: toggle_photo()
 	var n:float=float(model.size)
-	camera.size=n*1.24+4.5
+	camera.size=n*1.15+4.1
 	camera.position=Vector3(n*0.5+15,15.2,n*0.5+18)
-	camera.look_at(Vector3(n*0.5+0.7,0,n*0.5-1.0))
+	camera.look_at(Vector3(n*0.5+1.3,0,n*0.5-0.3))
 
 func open_menu(key:String)->void:
 	if exterior_mode and key in ["Equipment","Upgrade","Expand"]:
@@ -960,7 +1029,7 @@ func open_menu(key:String)->void:
 	v.add_child(h)
 	var heading_shell:=panel(h)
 	(heading_shell.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	(heading_shell.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#507681"),Color("#35535b")))
+	(heading_shell.get_parent() as PanelContainer).add_theme_stylebox_override("panel",gradient_skin("hud_frame"))
 	var heading:=label({"Equipment":"EQUIPMENT SHOP","Clients":"CUSTOMER CONTRACTS","Expand":"COMPANY GROWTH"}.get(key,key.to_upper()),29,Color.WHITE)
 	heading_shell.add_child(heading)
 	var close:=button("×",close_menu,true)
@@ -1524,7 +1593,27 @@ func capture_reboot()->void:
 
 func build_casual_landmarks(n:float)->void:
 	if ResourceLoader.exists("res://assets/baked/prop_entrance.glb"):
-		place_asset(site,"entrance",Vector3(n*0.43,0.09,n+0.58),2.6,false)
+		place_asset(site,"entrance",Vector3(n*0.43,0.09,n+0.58),2.9,false)
+		var logo:=Label3D.new()
+		logo.text="DATA CENTER"
+		logo.font=casual_font()
+		logo.font_size=48
+		logo.pixel_size=0.005
+		logo.modulate=Color.WHITE
+		logo.outline_modulate=Color("#064e95")
+		logo.outline_size=5
+		site.add_child(logo)
+		logo.position=Vector3(n*0.43,1.88,n+1.25)
+		var sub:=Label3D.new()
+		sub.text="TYCOON"
+		sub.font=casual_font()
+		sub.font_size=34
+		sub.pixel_size=0.005
+		sub.modulate=Color("#ffcf36")
+		sub.outline_modulate=Color("#a44b08")
+		sub.outline_size=4
+		site.add_child(sub)
+		sub.position=Vector3(n*0.43,1.67,n+1.26)
 		return
 	# Rounded imported fascia replaces the thin sign slab when the art pack is available.
 	if ResourceLoader.exists("res://assets/baked/prop_fascia.glb"):
@@ -1630,10 +1719,10 @@ func make_meter()->ProgressBar:
 	bar.show_percentage=false
 	bar.max_value=100
 	bar.custom_minimum_size=Vector2(90,16)
-	var base:=style(Color("#e3e4d9"),Color("#c5c9bc"))
+	var base:=style(Color("#cee1f3"),Color("#a9c9e5"))
 	base.set_content_margin_all(0)
 	base.set_corner_radius_all(6)
-	var fill:=style(Color("#568a8e"),Color("#3e656a"))
+	var fill:=style(Color("#139ee9"),Color("#0769c4"))
 	fill.set_content_margin_all(0)
 	fill.set_corner_radius_all(6)
 	bar.add_theme_stylebox_override("background",base)
@@ -1695,10 +1784,11 @@ func gradient_skin(key:String)->StyleBox:
 		texture_skin.texture=load(baked_path)
 		for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
 			texture_skin.set_texture_margin(side,24)
-		texture_skin.set_content_margin_all(10)
+		texture_skin.set_content_margin_all(5 if key=="hud_chip" else (8 if key in ["hud_frame","journey_frame","action"] else 10))
 		button_skins[key]=texture_skin
 		return texture_skin
 	var palettes:Dictionary={
+		"hud_frame":["#23b9ec","#087bc3"],"journey_frame":["#dbf7ff","#149edc"],"hud_chip":["#ffffff","#a2cce9"],
 		"gold":["#118ae8","#075caf"],
 		"gold_hover":["#39baff","#0879cc"],
 		"teal":["#fffdf5","#a9cce6"],
@@ -2106,7 +2196,7 @@ func update_world_bubbles()->void:
 		var p:PanelContainer=metric_panels[i]
 		var target:Vector2=camera.unproject_position(places[i])
 		p.position=target-Vector2(p.size.x/2.0,p.size.y+12)
-		p.visible=not is_instance_valid(modal) and not is_instance_valid(title_screen) and target.x>20 and target.x<view.x-(40 if focus_mode else 325) and target.y>150 and target.y<view.y-125 and (model.devices.size()>0 if i!=2 else model.staff>0)
+		p.visible=not is_instance_valid(modal) and not is_instance_valid(title_screen) and target.x>20 and target.x<view.x-(40 if focus_mode else 356) and target.y>150 and target.y<view.y-166 and (model.devices.size()>0 if i!=2 else model.staff>0)
 
 func build_room_details(n:float)->void:
 	# Glass-partitioned control room, amber lounge, and an actual loading door.
@@ -2227,7 +2317,7 @@ func toggle_exterior()->void:
 		section.visible=exterior_mode
 	cancel_placement()
 	if is_instance_valid(roof_button):
-		roof_button.text="Inside" if exterior_mode else "Roof"
+		hud_caption(roof_button,"Inside" if exterior_mode else "Roof")
 
 # Fixed service annex and switchable roof. Nothing alters the playable floor.
 func build_campus_envelope(n:float)->void:

@@ -13,18 +13,20 @@ for f in list(p.glob("equipment_*.png"))+list(p.glob("dock_*.png"))+list(p.glob(
     out=Image.new("RGBA",(320,320)); out.alpha_composite(im,((320-im.width)//2,(320-im.height)//2)); out.save(f)
 # Nine-slice game skins: rounded bevel, vertical color gradient, inner gloss and bottom lip.
 skins={
-"gold":("#789c9f","#466f76","#35555c"),"gold_hover":("#8fb3b0","#5f8588","#42676d"),
-"teal":("#fffdf6","#eee9de","#b5b9ab"),"mint":("#f5f5eb","#d7e0d5","#9aafa4"),
+"hud_frame":("#5ee9ff","#078bd7","#075bad"),"hud_chip":("#ffffff","#e8f4ff","#a5d4f2"),
+"journey_frame":("#c2faff","#40c6ee","#0b91cc"),
+"gold":("#60d6ff","#078df2","#0053ad"),"gold_hover":("#a0edff","#2bb6ff","#0769bf"),
+"teal":("#ffffff","#e6f1fc","#a4bad9"),"mint":("#f8ffff","#c5edff","#66a6da"),
 "pressed":("#c6d9d4","#a8c0bc","#7a9694"),"disabled":("#f0eee7","#dfdfd5","#c0c2b7"),
-"action":("#e9b66c","#bf7435","#925323"),"action_hover":("#f4cb89","#d58d4b","#a6642d"),
-"dock":("#fffaf0","#eae1cd","#bdb49d"),"dock_hover":("#fff7df","#ebd8a8","#bda675"),
-"panel":("#fdf9ef","#eee8dc","#839b95"),"showcase":("#e5eae0","#d8e1d8","#aabbb0")}
+"action":("#ffdc59","#ff9010","#b95209"),"action_hover":("#fff0a1","#ffb72d","#c76b08"),
+"dock":("#fffdf0","#ffe9bc","#d4ae69"),"dock_hover":("#fff7df","#ebd8a8","#bda675"),
+"panel":("#ffffff","#fff4e1","#168ecf"),"showcase":("#edfaff","#d4f4ff","#72c6ec")}
 for name,(top,bottom,edge) in skins.items():
-    N=384; scale=4; r=10*scale
+    N=384; scale=4; r=22*scale if name in ["hud_frame","journey_frame","dock","dock_hover"] else 17*scale
     im=Image.new("RGBA",(N,N)); d=ImageDraw.Draw(im)
     d.rounded_rectangle((4,8,N-5,N-5),r,fill=edge)
     mask=Image.new("L",(N,N)); md=ImageDraw.Draw(mask)
-    md.rounded_rectangle((10,10,N-11,N-14),r-6,fill=255)
+    md.rounded_rectangle((10,10,N-11,N-22),r-6,fill=255)
     layer=Image.new("RGBA",(N,N)); ld=ImageDraw.Draw(layer)
     a=ImageColor.getrgb(top); b=ImageColor.getrgb(bottom)
     for y in range(N):
@@ -32,16 +34,24 @@ for name,(top,bottom,edge) in skins.items():
         ld.line((0,y,N,y),fill=(*col,255))
     im.paste(layer,(0,0),mask)
     d=ImageDraw.Draw(im)
-    d.rounded_rectangle((13,13,N-14,N-17),r-8,outline=(255,255,255,100),width=2)
+    d.rounded_rectangle((13,13,N-14,N-25),r-8,outline=(255,255,255,200),width=5)
     im.resize((96,96),Image.Resampling.LANCZOS).save(p/("ui_"+name+".png"))
 
+# Compose two actual Blender character renders into the staff action icon.
+pair=Image.new("RGBA",(320,320))
+for idx,role in enumerate(["technician","office"]):
+    im=Image.open(p/("staff_"+role+".png")).convert("RGBA")
+    bbox=im.getchannel("A").point(lambda x:255 if x>12 else 0).getbbox()
+    im=im.crop(bbox); im.thumbnail((170,270),Image.Resampling.LANCZOS)
+    pair.alpha_composite(im,(10+idx*142+(170-im.width)//2,(320-im.height)//2+idx*12))
+pair.save(p/"dock_staff.png")
 # Contact sheet of the actual baked assets, not concept art.
 from PIL import ImageFont
 files=sorted(p.glob("prop_*.png"))+sorted(p.glob("equipment_*.png"))+sorted(p.glob("dock_*.png"))
 cols=6; cell_w=240; cell_h=250
 sheet=Image.new("RGB",(cols*cell_w,60+((len(files)+cols-1)//cols)*cell_h),"#e8e9df")
 draw=ImageDraw.Draw(sheet)
-draw.text((24,20),"RC77 | premium miniature production assets",fill="#173b65")
+draw.text((24,20),"RC78 | reference-style casual production assets",fill="#173b65")
 for i,file in enumerate(files):
     x=i%cols*cell_w; y=60+i//cols*cell_h
     draw.rounded_rectangle((x+8,y+6,x+cell_w-8,y+cell_h-6),18,fill="#ffffff",outline="#c0c7b6",width=2)

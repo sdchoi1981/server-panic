@@ -2,17 +2,17 @@
 def diorama_recolor():
     # Update material objects in place so both the GLB and studio render use the same surface.
     table={
-      "shell":((.065,.105,.135),.12,.72),"steel":((.20,.27,.31),.18,.66),
-      "white":((.78,.75,.65),.02,.78),"blue":((.075,.28,.35),.06,.71),
-      "black":((.022,.032,.034),.08,.74),"led":((.055,.58,.49),0,.54),
-      "green":((.15,.58,.31),0,.60),"gold":((.78,.42,.09),.08,.68),
-      "cream":((.81,.74,.61),0,.84),"pearl":((.83,.80,.71),0,.81),
-      "orange":((.79,.30,.075),.04,.68),"rose":((.68,.20,.27),0,.83),
+      "shell":((.035,.065,.18),.15,.35),"steel":((.21,.30,.52),.16,.38),
+      "white":((.93,.88,.79),.02,.40),"blue":((.015,.37,.83),.10,.32),
+      "black":((.022,.032,.034),.08,.74),"led":((.015,.67,1.0),0,.28),
+      "green":((.15,.58,.31),0,.60),"gold":((1.0,.50,.025),.12,.33),
+      "cream":((.94,.82,.65),0,.55),"pearl":((.95,.90,.84),0,.44),
+      "orange":((1.0,.30,.025),.05,.40),"rose":((.68,.20,.27),0,.83),
       "petal":((.84,.40,.48),0,.82),"pale":((.87,.59,.61),0,.85),
-      "leaf":((.17,.32,.095),0,.89),"lime":((.32,.47,.15),0,.88),
-      "wood":((.32,.16,.065),0,.88),"water":((.07,.36,.40),.05,.35),
+      "leaf":((.14,.42,.025),0,.63),"lime":((.40,.68,.035),0,.59),
+      "wood":((.32,.16,.065),0,.88),"water":((.012,.46,.92),.08,.22),
       "pane":((.18,.39,.43),.04,.28),"bark":((.26,.13,.06),0,.89),
-      "leaf0":((.13,.27,.085),0,.91),"leaf1":((.22,.38,.12),0,.91),"leaf2":((.36,.48,.18),0,.91)}
+      "leaf0":((.09,.32,.015),0,.68),"leaf1":((.23,.55,.024),0,.64),"leaf2":((.51,.72,.045),0,.62)}
     for key,(color,metal,rough) in table.items():
         if key not in M:continue
         material=M[key];material.diffuse_color=(*color,1)
@@ -22,7 +22,7 @@ def diorama_recolor():
         node.inputs["Roughness"].default_value=rough
         if key in ["led","green"]:
             node.inputs["Emission Color"].default_value=(*color,1)
-            node.inputs["Emission Strength"].default_value=.42 if key=="led" else .25
+            node.inputs["Emission Strength"].default_value=2.0 if key=="led" else .8
 def diorama_rack_details(h):
     # A miniature rack has a painted frame, mounting-hole rows and transport feet.
     for s in [-1,1]:

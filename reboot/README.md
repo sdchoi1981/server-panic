@@ -39,3 +39,6 @@ Four original staff now use the same weighted skeleton pipeline, with role-speci
 
 ## RC77 premium diorama
 Compact HUD, two clear review-company aisles with facing rack banks, perimeter cooling/power, occupied-cell worker avoidance, shared ground contact textures, revised direct/fill lighting, world-aligned floor and grass textures, architectural skyline detailing, role-specific height/eyes/nose/fringe and replacement of old character props. P toggles optional Forward+ depth of field, F resets camera. Extra actual photo capture without HUD. Default Compatibility and business rules retained. No release packaging or gameplay videos. Visual acceptance and hardware performance still pending; not a full navigation/pathfinding redesign.
+
+## RC78 reference-led casual presentation rebuild
+User-supplied bright blue rounded casual campus concept. Rebuilt integrated top HUD with icon-first status chips, action glyphs, glossy outer frame, enlarged six-icon dock, paired staff portrait, framed company journey and opportunity. New rack enclosure/crown/status geometry, blue cloud entrance, rounded campus bands, lush foreground and brighter materials. Existing business.gd, save schema, commands and grid preserved. Visual acceptance pending; not an exact reconstruction of generated concept art. No video or release packaging.

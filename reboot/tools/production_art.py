@@ -99,9 +99,11 @@ def production_prop(key):
         cube("Deep rounded canopy",(0,-.10,1.34),(2.40,.84,.25),"orange",.12)
         cube("White canopy cap",(0,-.08,1.48),(2.36,.80,.09),"pearl",.045)
         for x in [-.68,0,.68]: cyl("Recessed downlight",(x,-.32,1.21),.075,.02,"warm")
-        cube("Brand plaque",(0,-.44,1.55),(1.30,.16,.46),"blue",.075)
-        cloud(0,-.54,1.57,.66)
-        return 1.82
+        for x,z,r in [(-.48,1.57,.38),(0,1.77,.48),(.48,1.57,.38)]:
+            sphere("Rounded cloud sign",(x,-.48,z),(r,.15,r*.83),"blue")
+        cube("Cloud sign foundation",(0,-.48,1.53),(1.62,.28,.46),"blue",.10)
+        tube("Luminous cloud outline",[(-.25,-.65,1.79),(-.34,-.65,1.91),(-.19,-.65,2.01),(0,-.65,2.10),(.20,-.65,2.01),(.32,-.65,1.89),(.23,-.65,1.79),(-.25,-.65,1.79)],.025,"led")
+        return 2.16
     if key=="glass_corner":
         for z0,z1,m,w in [(0,.12,"pearl",.23),(.12,.24,"blue",.13),(1.42,1.64,"pearl",.25),(1.39,1.43,"led",.09)]:
             arc_mesh("Continuous curved fascia",0,0,.77,w,z0,z1,m)

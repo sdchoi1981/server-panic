@@ -3,7 +3,7 @@ def perimeter(n):
     # Coordinates are Blender x/y, with y = -Godot z.
     left,right=-2.28,n+.20
     bottom,top=-n-.20,.20
-    r=.62
+    r=.85
     pts=[]
     for cx,cy,start in [(right-r,bottom+r,-math.pi/2),(right-r,top-r,0),(left+r,top-r,math.pi/2),(left+r,bottom+r,math.pi)]:
         for i in range(13):
@@ -58,10 +58,10 @@ def campus_shell(n,roof=False):
         slab("Continuous curved foundation",pts,-.21,.015,"cream")
         band("Rounded low facade",pts,.10,.34,.19,"pearl",True)
         glazing("Cutaway low glazing",front,.34,.74)
-        band("Rounded front window cap",front,.74,.87,.23,"pearl")
+        band("Rounded front window cap",front,.72,.91,.31,"pearl")
         band("Front cyan signature",front,.75,.79,.25,"led")
         glazing("High glass walls",back,.34,1.78)
-        band("Swept upper cream fascia",back,1.76,2.05,.34,"pearl")
+        band("Swept upper cream fascia",back,1.73,2.08,.43,"pearl")
         band("Cyan signature band",back,1.78,1.84,.36,"led")
         for x in [-1.98,n-.09]:
             for y in [-.10,-n+.10]:
