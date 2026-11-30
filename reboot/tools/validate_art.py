@@ -74,6 +74,8 @@ for role in manifest["staff_roles"]:
     names={n.get("name") for n in model["nodes"]}
     if role=="technician":
         assert model.get("skins"),"pilot has no skin"
+        assert len(model.get("images",[]))>=3,"Missing embedded face and fabric paint"
+        assert sum(1 for m in model["materials"] if "baseColorTexture" in m.get("pbrMetallicRoughness",{}))>=3,"Missing painted PBR materials"
         assert {"Hips","Spine","Head","UpperArmL","UpperArmR","ForearmL","ForearmR","ThighL","ThighR","ShinL","ShinR"} <= names,role
         clips={a["name"] for a in model.get("animations",[])}
         assert {"Idle","Walk","Inspect","Repair","Celebrate"} <= clips,clips

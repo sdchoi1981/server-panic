@@ -158,8 +158,8 @@ func setup_world()->void:
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color("#849ca4")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("#e0e3f3")
-	env.ambient_light_energy=0.37
+	env.ambient_light_color=Color("#eee5d7")
+	env.ambient_light_energy=0.48
 	env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
 	campus_env=env
 	environment.environment=env
@@ -170,8 +170,9 @@ func setup_world()->void:
 	sun.light_energy=0.83
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_blend_splits=false
-	sun.shadow_bias=0.09
-	sun.shadow_normal_bias=1.15
+	sun.shadow_bias=0.055
+	sun.shadow_normal_bias=0.65
+	sun.light_angular_distance=1.4
 	sun.directional_shadow_max_distance=28.0
 	sun.shadow_enabled=true
 	add_child(sun)
@@ -2206,14 +2207,14 @@ func toggle_lighting()->void:
 func apply_lighting(dusk:bool)->void:
 	if not is_instance_valid(campus_env):
 		return
-	campus_env.background_color=Color("#647d91") if dusk else Color("#a7ddf8")
-	campus_env.ambient_light_color=Color("#9cb6df") if dusk else Color("#e2e9ff")
-	campus_env.ambient_light_energy=0.34 if dusk else 0.36
+	campus_env.background_color=Color("#707b88") if dusk else Color("#d4ddd6")
+	campus_env.ambient_light_color=Color("#b5b4ca") if dusk else Color("#f4e8d8")
+	campus_env.ambient_light_energy=0.40 if dusk else 0.48
 	sun.rotation_degrees=Vector3(-24,-65,0) if dusk else Vector3(-43,-47,0)
-	sun.light_color=Color("#ffbd7c") if dusk else Color("#ffe1b8")
-	sun.light_energy=0.65 if dusk else 0.62
-	fill_sun.light_color=Color("#8bb9fc") if dusk else Color("#b5d8ef")
-	fill_sun.light_energy=0.26 if dusk else 0.15
+	sun.light_color=Color("#ffc58c") if dusk else Color("#fff0d6")
+	sun.light_energy=0.55 if dusk else 0.48
+	fill_sun.light_color=Color("#a8b9d2") if dusk else Color("#d4e0e5")
+	fill_sun.light_energy=0.24 if dusk else 0.24
 	for light in campus_lamps:
 		if is_instance_valid(light):
 			light.light_energy=0.9 if dusk else 0.18

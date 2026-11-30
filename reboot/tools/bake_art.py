@@ -296,19 +296,20 @@ for n in [6,8,10,12]:
         reset(); campus_shell(n,roof); export(("campus_roof_" if roof else "campus_shell_")+str(n))
 exec(compile(Path(__file__).with_name("rc72_characters.py").read_text(),"rc72_characters.py","exec"))
 exec(compile(Path(__file__).with_name("rc73_pilot.py").read_text(),"rc73_pilot.py","exec"))
+exec(compile(Path(__file__).with_name("rc74_diorama.py").read_text(),"rc74_diorama.py","exec"))
 for role in ["technician","server","office","manager"]:
     reset()
     if role=="technician":
-        rig,h=pilot_engineer(); pilot_export(rig,"staff_"+role)
+        rig,h=rc74_engineer(); pilot_export(rig,"staff_"+role)
     else:
         h=staff_sculpt(role); export("staff_"+role)
     lighting(h)
     scene=bpy.context.scene
-    scene.cycles.samples=64
+    scene.cycles.samples=96 if role=="technician" else 64
     scene.render.resolution_x=640; scene.render.resolution_y=640
-    scene.view_settings.view_transform="Standard"
+    scene.view_settings.view_transform="AgX" if role=="technician" else "Standard"
     scene.view_settings.look="None"
-    scene.view_settings.exposure=-.35
+    scene.view_settings.exposure=.25 if role=="technician" else -.35
     scene.camera.location=(2.1,-5,2.0)
     scene.camera.rotation_euler=(Vector((0,0,h*.50))-scene.camera.location).to_track_quat("-Z","Y").to_euler()
     scene.camera.data.ortho_scale=1.48
@@ -332,4 +333,4 @@ for key in ["equipment","rooms","staff","clients","upgrade","expand"]:
         shutil.copyfile(OUT/"staff_technician.png",OUT/"dock_staff.png")
         continue
     reset(); h=dock(key); icon("dock_"+key,h)
-(OUT/"manifest.json").write_text(json.dumps({"version":5,"pilot":"technician","campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))
+(OUT/"manifest.json").write_text(json.dumps({"version":6,"pilot":"technician","art_direction":"painted_diorama","campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))

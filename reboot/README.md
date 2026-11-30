@@ -27,3 +27,6 @@ A dedicated staff geometry source replaces the former sphere-based character. Co
 
 ## RC73 one-character pilot
 Facilities engineer only: voxel-welded continuous shirt, trousers, skin, hands, hair and helmet; smooth armature vertex weights; real GLB skin and five named keyframed clips. Simpler inset eyes, short neck, small smile. Godot AnimationPlayer drives the pilot and captures it alone. Other three roles remain RC72 placeholders until the pilot is visually accepted. This is still original scripted sculpture, not external artist-authored art; quality is unverified until renders are reviewed. No release packaging.
+
+## RC74 painted diorama pilot
+Original engineer now uses tapered cross-section sleeves and trousers, polished continuous surfaces, smaller portrait proportions, painted facial expression and fabric grain in three embedded UV textures, matte costume and helmet, and a warmer balanced environment. GLB skin and five animation clips retained. Compatibility renderer remains the default for current CI/hardware; Forward+ AO/indirect lighting and DOF are deferred until separately benchmarked. Other staff, buildings, equipment and UI remain previous art. No automatic video or release packaging. Visual acceptance pending.
