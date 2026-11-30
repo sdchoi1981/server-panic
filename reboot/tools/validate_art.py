@@ -42,6 +42,11 @@ for n in manifest["campus_sizes"]:
 for role in manifest["staff_roles"]:
     model=read_glb("staff_"+role)
     names={n.get("name") for n in model["nodes"]}
-    assert {"StaffRig","LegL","LegR","ArmL","ArmR","HeadJoint"} <= names,role
+    assert {"StaffRig","LegL","LegR","ArmL","ArmR","HeadJoint","KneeL","KneeR","ElbowL","ElbowR","EyeL","EyeR"} <= names,role
     png(p/("staff_"+role+".png"))
-print("RC71 verified eight campus models and four articulated staff GLBs")
+    # Inspect the actual generated file, not a claimed art score.
+    assert len(model["meshes"])>=45 and len(model["materials"])>=12,role
+    w,h=struct.unpack(">II",(p/("staff_"+role+".png")).read_bytes()[16:24])
+    assert w>=640 and h>=640,role
+
+print("RC72 verified four detailed articulated staff models and high-resolution portraits")

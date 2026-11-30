@@ -49,3 +49,17 @@ for i,file in enumerate(files):
     sheet.paste(im,(x+(cell_w-im.width)//2,y+10),im)
     draw.text((x+18,y+221),file.stem.replace("prop_","").replace("_"," "),fill="#173b65")
 sheet.save(p/"production-contact-sheet.jpg",quality=93)
+
+# Separate native 640px role renders are kept intact; create a review sheet from them.
+roles=["technician","server","office","manager"]
+sheet=Image.new("RGB",(1440,410),"#eaf4fc"); draw=ImageDraw.Draw(sheet)
+for i,role in enumerate(roles):
+    file=p/("staff_"+role+".png")
+    im=Image.open(file).convert("RGBA")
+    bbox=im.getchannel("A").point(lambda x:255 if x>12 else 0).getbbox()
+    im=im.crop(bbox); im.thumbnail((310,325),Image.Resampling.LANCZOS)
+    x=i*360
+    draw.rounded_rectangle((x+8,8,x+352,402),20,fill="white",outline="#b2d8ee",width=2)
+    sheet.paste(im,(x+(360-im.width)//2,18+(325-im.height)//2),im)
+    draw.text((x+24,370),role,fill="#173b65")
+sheet.save(p/"staff-production-sheet.jpg",quality=95)

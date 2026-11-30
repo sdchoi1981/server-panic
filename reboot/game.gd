@@ -38,6 +38,7 @@ var staff_rigs:Array[Dictionary]=[]
 var imported_staff_count:int=0
 var imported_campus:bool=false
 var staff_motion_samples:int=0
+var staff_celebrate_until:float=0.0
 var staff_capture_pose:bool=false
 var materials:Dictionary={}
 var model_cache:Dictionary={}
@@ -358,12 +359,12 @@ func rebuild_workers()->void:
 			if scene!=null:
 				var visual:=scene.instantiate() as Node3D
 				person.add_child(visual)
-				visual.scale=Vector3.ONE*0.84
-				for key in ["LegL","LegR","ArmL","ArmR","HeadJoint"]:
+				visual.scale=Vector3.ONE*0.79
+				for key in ["LegL","LegR","ArmL","ArmR","HeadJoint","KneeL","KneeR","ElbowL","ElbowR","EyeL","EyeR"]:
 					var joint:=visual.find_child(key,true,false) as Node3D
 					if joint!=null:
 						rig[key]=joint
-				if rig.size()==5:
+				if rig.size()==11:
 					imported_staff_count+=1
 				else:
 					person.remove_child(visual)
@@ -374,21 +375,42 @@ func rebuild_workers()->void:
 		staff_rigs.append(rig)
 		staff_nodes.append(person)
 
-func animate_imported_staff(i:int,t:float,moving:bool,checking:bool)->void:
+func animate_imported_staff(i:int,t:float,moving:bool,checking:bool,repairing:bool=false,celebrating:bool=false)->void:
 	var rig:Dictionary=staff_rigs[i]
 	if rig.is_empty():
 		campus_art.animate(staff_nodes[i],t,moving)
 		return
-	var stride:float=sin(t*8.5)*0.46 if moving else 0.0
-	var arm:float=sin(t*8.5)*0.37 if moving else 0.0
+	var wave:float=sin(t*8.5) if moving else 0.0
+	var stride:float=wave*0.38
 	(rig["LegL"] as Node3D).rotation.x=stride
 	(rig["LegR"] as Node3D).rotation.x=-stride
-	(rig["ArmL"] as Node3D).rotation.x=-arm
-	(rig["ArmR"] as Node3D).rotation.x=arm if not checking else -0.60+sin(t*3.0)*0.09
-	(rig["HeadJoint"] as Node3D).rotation.y=sin(t*1.8)*0.12 if checking else sin(t*2.0)*0.035
+	(rig["KneeL"] as Node3D).rotation.x=maxf(0.0,-wave)*0.48
+	(rig["KneeR"] as Node3D).rotation.x=maxf(0.0,wave)*0.48
+	(rig["ArmL"] as Node3D).rotation.x=-wave*0.32
+	(rig["ArmR"] as Node3D).rotation.x=wave*0.32
+	(rig["ArmL"] as Node3D).rotation.z=0.08
+	(rig["ArmR"] as Node3D).rotation.z=-0.08
+	(rig["ElbowL"] as Node3D).rotation.x=-0.10-maxf(wave,0.0)*0.18
+	(rig["ElbowR"] as Node3D).rotation.x=-0.10-maxf(-wave,0.0)*0.18
+	(rig["HeadJoint"] as Node3D).rotation=Vector3(0.015*sin(t*2.5),sin(t*1.8)*0.055,0)
+	if checking:
+		(rig["ArmR"] as Node3D).rotation.x=-0.45
+		(rig["ElbowR"] as Node3D).rotation.x=-0.78
+		(rig["HeadJoint"] as Node3D).rotation.x=0.16
+	if repairing:
+		(rig["ArmR"] as Node3D).rotation.x=-0.78+sin(t*7.0)*0.14
+		(rig["ElbowR"] as Node3D).rotation.x=-0.60+sin(t*7.0)*0.24
+		(rig["HeadJoint"] as Node3D).rotation.x=0.18
+	if celebrating:
+		(rig["ArmL"] as Node3D).rotation.z=-1.2+sin(t*9.0)*0.18
+		(rig["ArmR"] as Node3D).rotation.z=1.2+sin(t*9.0)*0.18
+		(rig["ElbowL"] as Node3D).rotation.x=-0.40
+		(rig["ElbowR"] as Node3D).rotation.x=-0.40
+	var blink:float=0.12 if fposmod(t+float(i)*0.7,4.2)>4.08 else 1.0
+	for key in ["EyeL","EyeR"]:
+		(rig[key] as Node3D).scale.y=blink
 	if moving and absf(stride)>0.05:
 		staff_motion_samples+=1
-
 
 func style(fill:Color,edge:Color)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
@@ -901,7 +923,24 @@ func open_menu(key:String)->void:
 				card.add_child(status)
 		"Staff":
 			v.add_child(label("Your team  %d / 8" % model.staff,30))
-			v.add_child(label("Operations technicians maintain your facility.",22))
+			v.add_child(label("Meet the team that keeps your data center running.",22))
+			var roster:=HBoxContainer.new()
+			v.add_child(roster)
+			var roles:Array[String]=["technician","server","office","manager"]
+			for i in range(roles.size()):
+				var profile:=panel(roster)
+				(profile.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				var portrait:=TextureRect.new()
+				portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+				portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				portrait.custom_minimum_size=Vector2(180,230)
+				var portrait_path:String="res://assets/baked/staff_"+roles[i]+".png"
+				if ResourceLoader.exists(portrait_path):
+					portrait.texture=load(portrait_path)
+				profile.add_child(portrait)
+				var role_label:=label(["Facilities engineer","Server engineer","Office coordinator","Manager"][i],19)
+				role_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+				profile.add_child(role_label)
 			v.add_child(button("Hire technician  $600",func():model.hire();rebuild_workers();refresh();open_menu("Staff"),true))
 		"Rooms":
 			v.add_child(label("Office  ·  Break room  ·  Server hall",27))
@@ -929,6 +968,7 @@ func advance_day()->void:
 		model.advance()
 		refresh()
 		if model.profit>0:
+			staff_celebrate_until=phase+1.1
 			flash("Daily profit  +$%d" % model.profit)
 func show_title()->void:
 	game_hud.hide()
@@ -993,7 +1033,9 @@ func _process(delta:float)->void:
 		p.position=Vector3(0.5+(t if t<span else span*2.0-t),0.10+(0.0 if checking else absf(sin(phase*8.0+i))*0.025),2.5+3.0*(i%maxi(1,floori(float(model.size)/3.0))))
 		p.rotation.y=direction*PI/2.0
 		p.rotation.z=0.0 if checking else sin(phase*8.0+i)*0.025
-		animate_imported_staff(i,phase+i*0.6,not checking,checking)
+		var celebrating:bool=phase<staff_celebrate_until
+		var repairing:bool=checking and model.health<98.0 and i%4==0
+		animate_imported_staff(i,phase+i*0.6,not checking and not celebrating,checking and not celebrating,repairing and not celebrating,celebrating)
 	if running and not is_instance_valid(title_screen):
 		timer+=delta*speed
 		if timer>=10.0:
@@ -1208,6 +1250,11 @@ func capture_reboot()->void:
 		if not await save_frame("staff-closeup"):
 			get_tree().quit(1)
 			return
+		for i in range(staff_nodes.size()):
+			animate_imported_staff(i,0.25,false,false,i==0,i==3)
+		if not await save_frame("staff-work-poses"):
+			get_tree().quit(1)
+			return
 		game_hud.show()
 		for i in range(staff_nodes.size()):
 			staff_nodes[i].transform=previous_transforms[i]
@@ -1216,6 +1263,11 @@ func capture_reboot()->void:
 	camera.transform=saved_transform
 	camera.size=saved_size
 	toggle_focus()
+	open_menu("Staff")
+	if not await save_frame("staff-roster"):
+		get_tree().quit(1)
+		return
+	close_menu()
 	toggle_exterior()
 	if not await save_frame("campus-exterior"):
 		get_tree().quit(1)
