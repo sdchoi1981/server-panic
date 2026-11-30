@@ -15,6 +15,9 @@ var top:Label
 var stat_values:Array[Label]=[]
 var task_labels:Array[Label]=[]
 var utility_meters:Array[ProgressBar]=[]
+var utility_values:Array[Label]=[]
+var focus_mode:bool=false
+var focus_button:Button
 var right_panel:PanelContainer
 var dimmer:ColorRect
 var goals:Label
@@ -206,8 +209,11 @@ func rebuild_site()->void:
 	box3(site,Vector3(n/2,-0.03,n/2),Vector3(n+0.32,0.16,n+0.32),"#a8afb2")
 	for x in range(model.size):
 		for z in range(model.size):
-			var tile_color:String="#c4d7e7" if z%3==2 else ("#d9dfe5" if (x+z)%2==0 else "#cbd3dc")
+			var tile_color:String="#d2e3f3" if z%3==2 else ("#e6ebf0" if (x+z)%2==0 else "#dce2e9")
 			box3(site,Vector3(x+0.5,0.055,z+0.5),Vector3(0.986,0.09,0.986),tile_color)
+			if z%3==2:
+				for edge in [0.08,0.92]:
+					box3(site,Vector3(x+0.5,0.103,z+float(edge)),Vector3(0.98,0.004,0.025),"#729ac4")
 	# Cutaway walls: back and left, transparent glazing between pale structural pillars.
 	for i in range(model.size):
 		for side in range(2):
@@ -390,14 +396,25 @@ func setup_ui()->void:
 		stat_values.append(value)
 	run_button=button("▶",func():running=not running;refresh())
 	row.add_child(run_button)
-	row.add_child(button("Next day",advance_day))
+	var day_button:=button("Next day",advance_day)
+	day_button.tooltip_text="Advance one business day (N)"
+	row.add_child(day_button)
 	speed_button=button("1×",func():speed=3.0 if speed==1 else 1.0;refresh())
 	row.add_child(speed_button)
 	row.add_child(button("Save",save_game))
 	roof_button=button("Roof",toggle_exterior)
 	roof_button.add_theme_font_size_override("font_size",16)
 	row.add_child(roof_button)
-	row.add_child(button("Infra",toggle_infrastructure))
+	var infra_button:=button("Infra",toggle_infrastructure)
+	infra_button.tooltip_text="Power and network infrastructure (I)"
+	row.add_child(infra_button)
+	focus_button=button("Focus",toggle_focus)
+	focus_button.add_theme_font_size_override("font_size",16)
+	focus_button.tooltip_text="Toggle company panel (H); reset camera (F)"
+	row.add_child(focus_button)
+	run_button.tooltip_text="Pause or resume daily simulation"
+	speed_button.tooltip_text="Change simulation speed"
+	roof_button.tooltip_text="Switch between exterior and cutaway (R)"
 	make_world_bubbles()
 	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
@@ -426,6 +443,11 @@ func setup_ui()->void:
 		meter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		line.add_child(meter)
 		utility_meters.append(meter)
+		var metric:=label("0%",14,Color("#536984"))
+		metric.custom_minimum_size.x=48
+		metric.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(metric)
+		utility_values.append(metric)
 	var customer:=panel(right)
 	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#ffffff"),GOLD))
 	customer.add_child(label("★  NEXT OPPORTUNITY",16,Color("#536984")))
@@ -449,10 +471,10 @@ func setup_ui()->void:
 	var nav:=panel(game_hud)
 	var np:PanelContainer=nav.get_parent()
 	np.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	np.offset_left=65
-	np.offset_right=-65
-	np.offset_top=-115
-	np.offset_bottom=-12
+	np.offset_left=90
+	np.offset_right=-90
+	np.offset_top=-107
+	np.offset_bottom=-14
 	var links:=HBoxContainer.new()
 	nav.add_child(links)
 	for title in ["Equipment","Rooms","Staff","Clients","Upgrade","Expand"]:
@@ -464,7 +486,8 @@ func setup_ui()->void:
 		b.add_theme_constant_override("icon_max_width",42)
 		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size.y=82
+		b.custom_minimum_size.y=72
+		b.tooltip_text={"Equipment":"Build and place equipment (B)","Clients":"Review customer contracts (C)","Staff":"Manage technicians","Rooms":"Furnish the facility","Upgrade":"Inspect and upgrade equipment","Expand":"Grow your company"}[key]
 		b.add_theme_font_size_override("font_size",19)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		links.add_child(b)
@@ -520,6 +543,10 @@ func refresh()->void:
 	utility_meters[1].modulate=Color("#ff9c87") if model.power()>model.supply() else Color.WHITE
 	utility_meters[2].value=100.0*model.heat()/maxf(1.0,model.cooling())
 	utility_meters[2].modulate=Color("#ff9c87") if model.heat()>model.cooling() else Color.WHITE
+	var ratios:Array[float]=[100.0*model.demand()/maxf(1.0,model.capacity()),100.0*model.power()/maxf(1.0,model.supply()),100.0*model.heat()/maxf(1.0,model.cooling())]
+	for i in range(utility_values.size()):
+		utility_values[i].text="%.0f%%" % ratios[i]
+		utility_values[i].add_theme_color_override("font_color",Color("#b42318") if ratios[i]>100.0 else (Color("#946200") if ratios[i]>=85.0 else Color("#536984")))
 	if metric_bubbles.size()==3:
 		metric_bubbles[0].text="RACKS  %d / %d" % [model.devices.size(),model.size*(model.size-floori(float(model.size)/3.0))]
 		metric_bubbles[1].text="POWER  %.1f / %.1f kW" % [model.power()/1000.0,model.supply()/1000.0]
@@ -571,7 +598,20 @@ func close_menu()->void:
 	if is_instance_valid(dimmer):
 		dimmer.hide()
 	if is_instance_valid(right_panel):
-		right_panel.show()
+		right_panel.visible=not focus_mode
+
+func toggle_focus()->void:
+	focus_mode=not focus_mode
+	if is_instance_valid(right_panel):
+		right_panel.visible=not focus_mode and not is_instance_valid(modal)
+	if is_instance_valid(focus_button):
+		focus_button.text="Overview" if focus_mode else "Focus"
+
+func reset_camera()->void:
+	var n:float=float(model.size)
+	camera.size=n*1.24+4.5
+	camera.position=Vector3(n*0.5+15,15.2,n*0.5+18)
+	camera.look_at(Vector3(n*0.5+0.7,0,n*0.5-1.0))
 
 func open_menu(key:String)->void:
 	if exterior_mode and key in ["Equipment","Upgrade","Expand"]:
@@ -755,6 +795,8 @@ func _unhandled_input(event:InputEvent)->void:
 			KEY_R: toggle_exterior()
 			KEY_L: toggle_lighting()
 			KEY_I: toggle_infrastructure()
+			KEY_H: toggle_focus()
+			KEY_F: reset_camera()
 	if event is InputEventMouseMotion and selected>=0:
 		var cell:Vector2i=cell_at(event.position)
 		move_placement_preview(cell)
@@ -778,6 +820,8 @@ func _unhandled_input(event:InputEvent)->void:
 			camera.size=minf(35,camera.size*1.1)
 
 func start_new()->void:
+	if focus_mode:
+		toggle_focus()
 	infrastructure_mode=false
 	if is_instance_valid(infrastructure_legend):
 		infrastructure_legend.hide()
@@ -872,6 +916,11 @@ func capture_reboot()->void:
 	if not await save_frame("expanded-showcase"):
 		get_tree().quit(1)
 		return
+	toggle_focus()
+	if not await save_frame("focus-mode"):
+		get_tree().quit(1)
+		return
+	toggle_focus()
 	toggle_exterior()
 	if not await save_frame("campus-exterior"):
 		get_tree().quit(1)
@@ -1389,7 +1438,7 @@ func update_world_bubbles()->void:
 		var p:PanelContainer=metric_panels[i]
 		var target:Vector2=camera.unproject_position(places[i])
 		p.position=target-Vector2(p.size.x/2.0,p.size.y+12)
-		p.visible=not is_instance_valid(modal) and not is_instance_valid(title_screen) and target.x>20 and target.x<view.x-380 and target.y>150 and target.y<view.y-160 and (model.devices.size()>0 if i!=2 else model.staff>0)
+		p.visible=not is_instance_valid(modal) and not is_instance_valid(title_screen) and target.x>20 and target.x<view.x-(40 if focus_mode else 380) and target.y>150 and target.y<view.y-160 and (model.devices.size()>0 if i!=2 else model.staff>0)
 
 func build_room_details(n:float)->void:
 	# Glass-partitioned control room, amber lounge, and an actual loading door.
@@ -1627,7 +1676,7 @@ func toggle_lighting()->void:
 func apply_lighting(dusk:bool)->void:
 	if not is_instance_valid(campus_env):
 		return
-	campus_env.background_color=Color("#647d91") if dusk else Color("#9bb7bf")
+	campus_env.background_color=Color("#647d91") if dusk else Color("#c1cdd9")
 	campus_env.ambient_light_color=Color("#9cb6df") if dusk else Color("#dce9f4")
 	campus_env.ambient_light_energy=0.34 if dusk else 0.40
 	sun.rotation_degrees=Vector3(-24,-65,0) if dusk else Vector3(-43,-47,0)
