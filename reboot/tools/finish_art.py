@@ -20,11 +20,11 @@ skins={
 "dock":("#fffaf0","#eae1cd","#bdb49d"),"dock_hover":("#fff7df","#ebd8a8","#bda675"),
 "panel":("#fdf9ef","#eee8dc","#839b95"),"showcase":("#e5eae0","#d8e1d8","#aabbb0")}
 for name,(top,bottom,edge) in skins.items():
-    N=384; scale=4; r=18*scale
+    N=384; scale=4; r=10*scale
     im=Image.new("RGBA",(N,N)); d=ImageDraw.Draw(im)
     d.rounded_rectangle((4,8,N-5,N-5),r,fill=edge)
     mask=Image.new("L",(N,N)); md=ImageDraw.Draw(mask)
-    md.rounded_rectangle((10,10,N-11,N-22),r-6,fill=255)
+    md.rounded_rectangle((10,10,N-11,N-14),r-6,fill=255)
     layer=Image.new("RGBA",(N,N)); ld=ImageDraw.Draw(layer)
     a=ImageColor.getrgb(top); b=ImageColor.getrgb(bottom)
     for y in range(N):
@@ -32,7 +32,7 @@ for name,(top,bottom,edge) in skins.items():
         ld.line((0,y,N,y),fill=(*col,255))
     im.paste(layer,(0,0),mask)
     d=ImageDraw.Draw(im)
-    d.rounded_rectangle((13,13,N-14,N-25),r-8,outline=(255,255,255,185),width=4)
+    d.rounded_rectangle((13,13,N-14,N-17),r-8,outline=(255,255,255,100),width=2)
     im.resize((96,96),Image.Resampling.LANCZOS).save(p/("ui_"+name+".png"))
 
 # Contact sheet of the actual baked assets, not concept art.
@@ -41,7 +41,7 @@ files=sorted(p.glob("prop_*.png"))+sorted(p.glob("equipment_*.png"))+sorted(p.gl
 cols=6; cell_w=240; cell_h=250
 sheet=Image.new("RGB",(cols*cell_w,60+((len(files)+cols-1)//cols)*cell_h),"#e8e9df")
 draw=ImageDraw.Draw(sheet)
-draw.text((24,20),"RC76 | actual painted miniature assets",fill="#173b65")
+draw.text((24,20),"RC77 | premium miniature production assets",fill="#173b65")
 for i,file in enumerate(files):
     x=i%cols*cell_w; y=60+i//cols*cell_h
     draw.rounded_rectangle((x+8,y+6,x+cell_w-8,y+cell_h-6),18,fill="#ffffff",outline="#c0c7b6",width=2)

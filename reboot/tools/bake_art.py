@@ -320,6 +320,11 @@ for role in ["technician","server","office","manager"]:
         scene.camera.location=(5,0,1.3)
         scene.camera.rotation_euler=(Vector((0,0,h*.50))-scene.camera.location).to_track_quat("-Z","Y").to_euler()
         scene.render.filepath=str(OUT/"pilot-side.png"); bpy.ops.render.render(write_still=True)
+# Replace legacy character prop files with the corresponding new production art.
+import shutil
+for key,role in [("technician","technician"),("office_worker","office")]:
+    for ext in ["glb","png"]:
+        shutil.copyfile(OUT/("staff_"+role+"."+ext),OUT/("prop_"+key+"."+ext))
 for key in ["fascia","canopy","car","truck"]:
     reset()
     if key=="canopy": diorama_tree()
@@ -336,4 +341,4 @@ for key in ["equipment","rooms","staff","clients","upgrade","expand"]:
         shutil.copyfile(OUT/"staff_technician.png",OUT/"dock_staff.png")
         continue
     reset(); h=dock(key); diorama_recolor(); icon("dock_"+key,h)
-(OUT/"manifest.json").write_text(json.dumps({"version":8,"staff_style":"painted_skeletal","art_direction":"painted_diorama","campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))
+(OUT/"manifest.json").write_text(json.dumps({"version":9,"staff_style":"painted_skeletal","art_direction":"painted_diorama","campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))

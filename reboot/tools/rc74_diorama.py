@@ -173,7 +173,7 @@ def rc74_engineer(role="technician"):
     # Slightly smaller head, flatter broad cheeks, sculpted chin and painted expression.
     head=pilot_shape("Miniature portrait",[(.626,.045,.05,0),(.651,.090,.085,-.015),(.691,.157,.141,-.020),(.745,.207,.180,-.007),(.815,.227,.202,.004),(.892,.229,.202,.012),(.960,.194,.174,.022),(1.004,.128,.109,.027),(1.025,.025,.025,.027)],"pilot_skin")
     ears=[B("Ear",(s*.217,.005,.810),(.036,.040,.052),"pilot_skin") for s in [-1,1]]
-    nose=B("Subtle nose",(0,-.192,.790),(.023,.025,.024),"pilot_skin")
+    nose=B("Subtle nose",(0,-.192,.790),{"technician":(.023,.025,.024),"server":(.028,.028,.021),"office":(.019,.023,.022),"manager":(.027,.029,.030)}[role],"pilot_skin")
     skin=rc74_smooth(pilot_union("Hand painted continuous portrait",[head,nose]+ears,.0045,"pilot_skin"),10)
     rc74_uv_texture(skin,"pilot_skin","face")
     smile_points=[rc75_surface_point(skin,x,.733+5.6*x*x,.0010) for x in [-.042,-.035,-.025,-.012,0,.012,.025,.035,.042]]
@@ -181,12 +181,17 @@ def rc74_engineer(role="technician"):
     attach(tube("Fine sculpt-following smile",smile_points,.0035,"pilot_mouth"),"Head")
     for s in [-1,1]:
         ep=rc75_surface_point(skin,s*.078,.844,.002)
-        attach(B("Small inset eye",ep,(.026,.009,.035),"pilot_eye"),"Head")
+        attach(B("Small inset eye",ep,{"technician":(.026,.009,.035),"server":(.029,.009,.029),"office":(.024,.009,.039),"manager":(.025,.009,.031)}[role],"pilot_eye"),"Head")
         attach(B("Tiny painted catchlight",(ep[0]-.007,ep[1]-.008,ep[2]+.012),(.006,.0025,.007),"pilot_glint"),"Head")
         attach(tube("Tapered brow",[(s*.052,-.180,.896),(s*.077,-.192,.907),(s*.102,-.182,.899)],.006,"pilot_hair"),"Head")
     hair=[B("Hair cap",(0,.054,.927),(.228,.184,.109),"pilot_hair"),B("Hair back",(0,.10,.863),(.205,.119,.143),"pilot_hair")]
     for s in [-1,1]:hair.append(B("Side lock",(s*.197,.004,.872),(.043,.088,.084),"pilot_hair"))
-    hair.append(B("Swept fringe",(-.067,-.127,.932),(.147,.064,.052),"pilot_hair"))
+    if role=="manager":
+        hair.append(B("Combed short fringe",(.035,-.118,.941),(.157,.055,.036),"pilot_hair"))
+    elif role=="office":
+        hair.append(B("Side-swept fringe",(.095,-.128,.935),(.115,.065,.051),"pilot_hair"))
+    else:
+        hair.append(B("Swept fringe",(-.067,-.127,.932),(.147,.064,.052),"pilot_hair"))
     if role=="office":
         hair.append(B("Swept side part",(.06,-.102,.974),(.162,.099,.073),"pilot_hair"))
         hair.append(B("Low tied bun",(0,.205,.879),(.090,.088,.100),"pilot_hair"))

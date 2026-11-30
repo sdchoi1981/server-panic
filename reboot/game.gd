@@ -41,6 +41,8 @@ var imported_campus:bool=false
 var staff_motion_samples:int=0
 var staff_celebrate_until:float=0.0
 var staff_capture_pose:bool=false
+var contact_material:StandardMaterial3D
+var photo_mode:bool=false
 var materials:Dictionary={}
 var model_cache:Dictionary={}
 var asset_count:int=0
@@ -115,7 +117,9 @@ func mat(hex:String)->StandardMaterial3D:
 			tex.noise=noise
 			var ramp:=Gradient.new()
 			ramp.colors=PackedColorArray([paint.darkened(0.10),paint.lightened(0.07)])
-			m.uv1_scale=Vector3(12,12,12) if hex=="#73aa45" else Vector3(5,5,5)
+			m.uv1_triplanar=true
+			m.uv1_world_triplanar=true
+			m.uv1_scale=Vector3(0.65,0.65,0.65) if hex=="#73aa45" else Vector3(1.8,1.8,1.8)
 			tex.color_ramp=ramp
 			m.albedo_color=Color.WHITE
 			m.albedo_texture=tex
@@ -133,6 +137,27 @@ func mat(hex:String)->StandardMaterial3D:
 			m.emission_energy_multiplier=0.65
 		materials[hex]=m
 	return materials[hex]
+
+func contact_shadow(parent:Node3D,at:Vector3,extent:Vector2)->void:
+	if contact_material==null:
+		var img:=Image.create(64,64,false,Image.FORMAT_RGBA8)
+		for y in range(64):
+			for x in range(64):
+				var radius:float=Vector2((x-31.5)/31.5,(y-31.5)/31.5).length()
+				img.set_pixel(x,y,Color(0.12,0.10,0.07,pow(clampf(1.0-radius,0.0,1.0),1.6)*0.45))
+		contact_material=StandardMaterial3D.new()
+		contact_material.albedo_texture=ImageTexture.create_from_image(img)
+		contact_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		contact_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		contact_material.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var patch:=MeshInstance3D.new()
+	var plane:=PlaneMesh.new()
+	plane.size=extent
+	patch.mesh=plane
+	patch.material_override=contact_material
+	patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(patch)
+	patch.position=at
 
 func box3(parent:Node3D,pos:Vector3,dimensions:Vector3,color:String)->MeshInstance3D:
 	var node:=MeshInstance3D.new()
@@ -169,8 +194,8 @@ func setup_world()->void:
 	if OS.get_cmdline_user_args().has("--diorama-forward-review"):
 		env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 		env.ssao_enabled=true
-		env.ssao_radius=0.65
-		env.ssao_intensity=1.25
+		env.ssao_radius=0.85
+		env.ssao_intensity=1.65
 		env.ssil_enabled=true
 		env.ssil_radius=2.0
 		env.ssil_intensity=0.5
@@ -183,8 +208,9 @@ func setup_world()->void:
 	sun.light_energy=0.83
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_blend_splits=false
-	sun.shadow_bias=0.055
-	sun.shadow_normal_bias=0.65
+	sun.shadow_bias=0.035
+	sun.shadow_normal_bias=0.30
+	sun.shadow_blur=1.6
 	sun.light_angular_distance=1.4
 	sun.directional_shadow_max_distance=28.0
 	sun.shadow_enabled=true
@@ -325,6 +351,9 @@ func rebuild_devices()->void:
 		var item:Dictionary=model.devices[cell]
 		var rack:Node3D=equipment_art.build(props,int(item.kind),int(item.level))
 		rack.position=Vector3(cell.x+0.5,0.10,cell.y+0.5)
+		if cell.y%3==0 and int(item.kind) not in [3,4,12,13,14,15]:
+			rack.rotation.y=PI
+		contact_shadow(rack,Vector3(0,0.009,0),Vector2(1.04,1.04))
 	rebuild_workers()
 	refresh_infrastructure_layer()
 
@@ -367,6 +396,7 @@ func rebuild_workers()->void:
 	for i in range(model.staff):
 		var person:=Node3D.new()
 		workers.add_child(person)
+		contact_shadow(person,Vector3(0,0.007,0),Vector2(0.68,0.51))
 		var rig:Dictionary={}
 		var role:String=roles[i%roles.size()]
 		var path:String="res://assets/baked/staff_"+role+".glb"
@@ -375,7 +405,8 @@ func rebuild_workers()->void:
 			if scene!=null:
 				var visual:=scene.instantiate() as Node3D
 				person.add_child(visual)
-				visual.scale=Vector3.ONE*0.79
+				var role_scale:float=[0.79,0.83,0.75,0.86][i%4]
+				visual.scale=Vector3.ONE*role_scale
 				for key in ["LegL","LegR","ArmL","ArmR","HeadJoint","KneeL","KneeR","ElbowL","ElbowR","EyeL","EyeR"]:
 					var joint:=visual.find_child(key,true,false) as Node3D
 					if joint!=null:
@@ -469,13 +500,13 @@ func style(fill:Color,edge:Color)->StyleBoxFlat:
 	s.bg_color=fill
 	s.border_color=edge
 	s.set_border_width_all(2)
-	s.border_width_bottom=4
+	s.border_width_bottom=2
 	s.border_blend=true
-	s.set_corner_radius_all(18)
-	s.set_content_margin_all(9)
+	s.set_corner_radius_all(10)
+	s.set_content_margin_all(7)
 	s.shadow_color=Color(0.06,0.19,0.34,0.22)
-	s.shadow_size=5
-	s.shadow_offset=Vector2(0,4)
+	s.shadow_size=3
+	s.shadow_offset=Vector2(0,2)
 	return s
 func casual_font()->FontVariation:
 	if friendly_font==null:
@@ -546,17 +577,17 @@ func setup_ui()->void:
 	emblem.texture=preload("res://art/cloud_mascot.svg")
 	emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	emblem.custom_minimum_size=Vector2(50,48)
+	emblem.custom_minimum_size=Vector2(38,38)
 	brand_group.add_child(emblem)
 	var brand:=VBoxContainer.new()
 	brand_group.add_child(brand)
 	var brand_top:=label("DATA CENTER",18,Color.WHITE)
 	brand_top.add_theme_color_override("font_outline_color",Color("#16518e"))
-	brand_top.add_theme_constant_override("outline_size",4)
+	brand_top.add_theme_constant_override("outline_size",0)
 	brand.add_child(brand_top)
-	var brand_bottom:=label("TYCOON",28,Color("#ffe05c"))
+	var brand_bottom:=label("TYCOON",23,Color("#e8c17c"))
 	brand_bottom.add_theme_color_override("font_outline_color",Color("#9c4b13"))
-	brand_bottom.add_theme_constant_override("outline_size",5)
+	brand_bottom.add_theme_constant_override("outline_size",0)
 	brand.add_child(brand_bottom)
 	for key in ["COMPANY","CASH","DAILY PROFIT","REPUTATION","DAY"]:
 		var stat:=panel(row)
@@ -568,7 +599,7 @@ func setup_ui()->void:
 		icon.texture=load("res://art/"+{"COMPANY":"rank","CASH":"cash","DAILY PROFIT":"upgrade","REPUTATION":"staff","DAY":"day"}[key]+".svg")
 		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size=Vector2(26,26)
+		icon.custom_minimum_size=Vector2(20,20)
 		stat_title.add_child(icon)
 		stat_title.add_child(label(key,13,Color("#67778d")))
 		var value:=label("",23,Color("#16754f") if key=="DAILY PROFIT" else CREAM)
@@ -602,7 +633,7 @@ func setup_ui()->void:
 	right_panel=rp
 	rp.add_theme_stylebox_override("panel",style(Color("#f2eee4"),Color("#8a9d96")))
 	rp.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	rp.offset_left=-338
+	rp.offset_left=-294
 	rp.offset_right=-14
 	rp.offset_top=105
 	var journey:=panel(right)
@@ -639,7 +670,7 @@ func setup_ui()->void:
 	order_art=TextureRect.new()
 	order_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	order_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	order_art.custom_minimum_size.y=96
+	order_art.custom_minimum_size.y=68
 	customer.add_child(order_art)
 	order_name=label("",24,Color("#263549"))
 	customer.add_child(order_name)
@@ -657,9 +688,9 @@ func setup_ui()->void:
 	var np:PanelContainer=nav.get_parent()
 	np.add_theme_stylebox_override("panel",style(Color("#507681"),Color("#35535b")))
 	np.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	np.offset_left=-520
-	np.offset_right=520
-	np.offset_top=-158
+	np.offset_left=-420
+	np.offset_right=420
+	np.offset_top=-116
 	np.offset_bottom=-14
 	var links:=HBoxContainer.new()
 	links.add_theme_constant_override("separation",8)
@@ -667,7 +698,7 @@ func setup_ui()->void:
 	for title in ["Equipment","Rooms","Staff","Clients","Upgrade","Expand"]:
 		var key:String=title
 		var b:=button("",func():open_menu(key))
-		b.custom_minimum_size=Vector2(150,124)
+		b.custom_minimum_size=Vector2(120,88)
 		b.add_theme_stylebox_override("normal",gradient_skin("dock"))
 		b.add_theme_stylebox_override("hover",gradient_skin("dock_hover"))
 		b.tooltip_text={"Equipment":"Build and place equipment (B)","Clients":"Review customer contracts (C)","Staff":"Manage technicians","Rooms":"Furnish the facility","Upgrade":"Inspect and upgrade equipment","Expand":"Grow your company"}[key]
@@ -717,7 +748,7 @@ func dock_render(key:String)->TextureRect:
 	var art:=TextureRect.new()
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size=Vector2(90,90)
+	art.custom_minimum_size=Vector2(65,65)
 	var path:String="res://assets/baked/dock_"+key.to_lower()+".png"
 	if ResourceLoader.exists(path):
 		art.texture=load(path)
@@ -903,6 +934,7 @@ func toggle_focus()->void:
 		focus_button.text="Overview" if focus_mode else "Focus"
 
 func reset_camera()->void:
+	if photo_mode: toggle_photo()
 	var n:float=float(model.size)
 	camera.size=n*1.24+4.5
 	camera.position=Vector3(n*0.5+15,15.2,n*0.5+18)
@@ -1082,9 +1114,13 @@ func _process(delta:float)->void:
 		var elapsed:float=floorf((phase+i*1.2)/9.0)*7.0+minf(cycle,7.0)
 		var t:float=fposmod(elapsed*0.65+i*1.8,span*2.0)
 		var direction:float=1.0 if t<span else -1.0
-		p.position=Vector3(0.5+(t if t<span else span*2.0-t),0.10+(0.0 if checking else absf(sin(phase*8.0+i))*0.025),2.5+3.0*(i%maxi(1,floori(float(model.size)/3.0))))
+		var aisle:float=2.5+3.0*(i%maxi(1,floori(float(model.size)/3.0)))
+		p.position=Vector3(0.5+(t if t<span else span*2.0-t),0.10,aisle)
+		var occupied:=Vector2i(floori(p.position.x),floori(p.position.z))
+		if model.devices.has(occupied):
+			p.position=Vector3(-0.38,0.10,0.6+fposmod(t,float(model.size)-1.0))
 		p.rotation.y=direction*PI/2.0
-		p.rotation.z=0.0 if checking else sin(phase*8.0+i)*0.025
+		p.rotation.z=0.0
 		var celebrating:bool=phase<staff_celebrate_until
 		var repairing:bool=checking and model.health<98.0 and i%4==0
 		animate_imported_staff(i,phase+i*0.6,not checking and not celebrating,checking and not celebrating,repairing and not celebrating,celebrating)
@@ -1121,6 +1157,7 @@ func _unhandled_input(event:InputEvent)->void:
 			KEY_I: toggle_infrastructure()
 			KEY_H: toggle_focus()
 			KEY_F: reset_camera()
+			KEY_P: toggle_photo()
 	if event is InputEventMouseMotion and selected>=0:
 		var cell:Vector2i=cell_at(event.position)
 		move_placement_preview(cell)
@@ -1168,12 +1205,14 @@ func populate_showcase()->void:
 	model=Business.new()
 	model.cash=150000
 	model.size=8
+	# Four rack rows around two clear aisles. Utility equipment remains on the perimeter.
 	for x in range(1,7):
-		for z in [0,1,3,4]:
+		for z in [1,3,4,6]:
 			model.place(0 if x%3==0 else (1 if x%3==1 else 2),Vector2i(x,z))
-	for x in range(8):
-		model.place(3 if x%2==0 else 4,Vector2i(x,6))
-	for x in range(4):
+	for x in [0,7]:
+		for z in [0,1,4,6]:
+			model.place(3 if z%2==0 else 4,Vector2i(x,z))
+	for x in [1,2,5,6]:
 		model.place(4,Vector2i(x,7))
 	for i in range(4):
 		model.hire()
@@ -1181,6 +1220,25 @@ func populate_showcase()->void:
 		model.accept(i)
 	model.advance()
 	rebuild_site()
+
+# Optional Forward+ photo effect; no blur during default gameplay.
+func toggle_photo()->void:
+	if RenderingServer.get_current_rendering_method()!="forward_plus":
+		return
+	photo_mode=not photo_mode
+	if photo_mode:
+		var attrs:=CameraAttributesPractical.new()
+		var focus:float=camera.position.distance_to(Vector3(float(model.size)*0.5,0.65,float(model.size)*0.5))
+		attrs.dof_blur_near_enabled=true
+		attrs.dof_blur_near_distance=maxf(0.5,focus-4.6)
+		attrs.dof_blur_near_transition=3.0
+		attrs.dof_blur_far_enabled=true
+		attrs.dof_blur_far_distance=focus+5.2
+		attrs.dof_blur_far_transition=6.0
+		attrs.dof_blur_amount=0.11
+		camera.attributes=attrs
+	else:
+		camera.attributes=null
 
 func capture_forward_review()->void:
 	# Optional renderer benchmark, never changes the default compatibility renderer.
@@ -1198,6 +1256,20 @@ func capture_forward_review()->void:
 	if not await save_frame("forward-showcase"):
 		get_tree().quit(1)
 		return
+	var regular_transform:Transform3D=camera.transform
+	var regular_size:float=camera.size
+	game_hud.hide()
+	var center:=Vector3(float(model.size)*0.5,0.5,float(model.size)*0.5)
+	camera.position=center+Vector3(12,10,16)
+	camera.look_at(center)
+	camera.size=float(model.size)*1.40+3.0
+	toggle_photo()
+	if not await save_frame("forward-diorama-photo"):
+		get_tree().quit(1)
+		return
+	toggle_photo()
+	camera.transform=regular_transform
+	camera.size=regular_size
 	site.hide()
 	props.hide()
 	game_hud.hide()
@@ -2026,7 +2098,7 @@ func update_world_bubbles()->void:
 		var p:PanelContainer=metric_panels[i]
 		var target:Vector2=camera.unproject_position(places[i])
 		p.position=target-Vector2(p.size.x/2.0,p.size.y+12)
-		p.visible=not is_instance_valid(modal) and not is_instance_valid(title_screen) and target.x>20 and target.x<view.x-(40 if focus_mode else 380) and target.y>150 and target.y<view.y-160 and (model.devices.size()>0 if i!=2 else model.staff>0)
+		p.visible=not is_instance_valid(modal) and not is_instance_valid(title_screen) and target.x>20 and target.x<view.x-(40 if focus_mode else 325) and target.y>150 and target.y<view.y-125 and (model.devices.size()>0 if i!=2 else model.staff>0)
 
 func build_room_details(n:float)->void:
 	# Glass-partitioned control room, amber lounge, and an actual loading door.
@@ -2273,12 +2345,12 @@ func apply_lighting(dusk:bool)->void:
 		return
 	campus_env.background_color=Color("#707b88") if dusk else Color("#d4ddd6")
 	campus_env.ambient_light_color=Color("#b5b4ca") if dusk else Color("#f4e8d8")
-	campus_env.ambient_light_energy=0.40 if dusk else 0.48
+	campus_env.ambient_light_energy=0.30 if dusk else 0.36
 	sun.rotation_degrees=Vector3(-24,-65,0) if dusk else Vector3(-43,-47,0)
 	sun.light_color=Color("#ffc58c") if dusk else Color("#fff0d6")
-	sun.light_energy=0.55 if dusk else 0.48
+	sun.light_energy=0.65 if dusk else 0.72
 	fill_sun.light_color=Color("#a8b9d2") if dusk else Color("#d4e0e5")
-	fill_sun.light_energy=0.24 if dusk else 0.24
+	fill_sun.light_energy=0.14 if dusk else 0.16
 	for light in campus_lamps:
 		if is_instance_valid(light):
 			light.light_energy=0.9 if dusk else 0.18
@@ -2350,6 +2422,19 @@ func add_city_building(parent:Node3D,p:Vector3,d:Vector3,index:int,windows:Array
 	box3(parent,p+Vector3(0,d.y/2,0),d,colors[index%4])
 	box3(parent,p+Vector3(0,d.y+0.08,0),Vector3(d.x+0.14,0.16,d.z+0.14),"#607985")
 	box3(parent,p+Vector3(0,d.y+0.27,0),Vector3(d.x*0.55,0.30,d.z*0.50),"#a0b0b5")
+	box3(parent,p+Vector3(0,0.10,0),Vector3(d.x+0.20,0.20,d.z+0.20),"#a69f90")
+	box3(parent,p+Vector3(0,0.49,d.z/2+0.07),Vector3(d.x*0.65,0.74,0.12),"#435b5c")
+	box3(parent,p+Vector3(0,0.96,d.z/2+0.16),Vector3(d.x*0.77,0.12,0.43),"#d0c5ad")
+	for side in [-1,1]:
+		box3(parent,p+Vector3(side*(d.x/2-0.10),d.y/2,d.z/2+0.048),Vector3(0.13,d.y,0.11),"#d0c5ad")
+		box3(parent,p+Vector3(d.x/2+0.048,d.y/2,side*(d.z/2-0.10)),Vector3(0.11,d.y,0.13),"#d0c5ad")
+	for j in range(1,floori(d.y/0.60)):
+		var ledge_y:float=j*0.60+0.24
+		box3(parent,p+Vector3(0,ledge_y,d.z/2+0.032),Vector3(d.x,0.045,0.11),"#c5c0b1")
+		box3(parent,p+Vector3(d.x/2+0.032,ledge_y,0),Vector3(0.11,0.045,d.z),"#c5c0b1")
+	for j in range(2):
+		box3(parent,p+Vector3((j-0.5)*0.67,d.y+0.21,-d.z*0.28),Vector3(0.48,0.26,0.49),"#798b8a")
+		cylinder3(parent,p+Vector3((j-0.5)*0.67,d.y+0.35,-d.z*0.28),0.15,0.04,"#465757")
 	for floor in range(floori((d.y-0.3)/0.60)):
 		var y:float=0.58+floor*0.60
 		for col in range(maxi(1,floori((d.x-0.2)/0.55))):
