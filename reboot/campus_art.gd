@@ -56,7 +56,7 @@ func tree(p:Node3D,at:Vector3,seed:int)->Node3D:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=seed
 	var h:float=rng.randf_range(1.35,1.9)
-	var colors:Array=["#315d3d","#477e43","#619c48","#82b45b","#a3c36b"]
+	var colors:Array=["#49634b","#617f55","#789963","#8daa78","#a5bb8b"]
 	limb(root,Vector3.ZERO,Vector3(0,h*0.76,0),0.095,0.043,"#85613d")
 	for i in range(5):
 		var a:float=i*TAU/5.0+rng.randf_range(-0.25,0.25)
@@ -67,7 +67,7 @@ func tree(p:Node3D,at:Vector3,seed:int)->Node3D:
 			var theta:float=a+j*2.4
 			var offset:=Vector3(cos(theta)*h*0.13,h*0.14,sin(theta)*h*0.13)
 			oval(root,tip+offset,Vector3(h*0.34,h*0.30,h*0.35),colors[(i+j+2)%colors.size()])
-	oval(root,Vector3(0,h*0.92,0),Vector3(h*0.63,h*0.55,h*0.59),"#6c9d51")
+	oval(root,Vector3(0,h*0.92,0),Vector3(h*0.63,h*0.55,h*0.59),"#829d6b")
 	return root
 func flowerbed(p:Node3D,at:Vector3,seed:int)->void:
 	var rng:=RandomNumberGenerator.new()
@@ -82,7 +82,7 @@ func technician(p:Node3D,index:int)->Node3D:
 	var root:=Node3D.new()
 	p.add_child(root)
 	var skin:String=["#e8b58a","#c99265","#f0c69b","#c68760"][index%4]
-	var shirt:String=["#3b8195","#3b7891","#4b877e","#416e91"][index%4]
+	var shirt:String=["#426a9b","#526b8f","#72849b","#46658e"][index%4]
 	var hair:String=["#624334","#35373a","#79523a","#443631"][index%4]
 	# Soft shapes and articulated limbs, not imported block characters.
 	oval(root,Vector3(0,0.43,0),Vector3(0.29,0.32,0.20),shirt)
@@ -97,11 +97,11 @@ func technician(p:Node3D,index:int)->Node3D:
 		oval(root,Vector3(side*0.086,0.665,0.139),Vector3(0.045,0.020,0.014),"#d78f76")
 	oval(root,Vector3(0,0.685,0.162),Vector3(0.041,0.046,0.036),skin)
 	oval(root,Vector3(0,0.635,0.145),Vector3(0.056,0.013,0.016),"#925f50")
-	oval(root,Vector3(0,0.84,-0.008),Vector3(0.38,0.19,0.35),"#edbb39")
-	oval(root,Vector3(0,0.795,0.04),Vector3(0.43,0.044,0.40),"#ffd56a")
-	oval(root,Vector3(0,0.89,-0.018),Vector3(0.075,0.036,0.25),"#ffe18b")
+	oval(root,Vector3(0,0.84,-0.008),Vector3(0.38,0.19,0.35),"#e3e9f0")
+	oval(root,Vector3(0,0.795,0.04),Vector3(0.43,0.044,0.40),"#f6f8fa")
+	oval(root,Vector3(0,0.89,-0.018),Vector3(0.075,0.036,0.25),"#afc4e0")
 	for side in [-1,1]:
-		block(root,Vector3(side*0.075,0.43,0.102),Vector3(0.047,0.20,0.017),"#e8b75a")
+		block(root,Vector3(side*0.075,0.43,0.102),Vector3(0.047,0.20,0.017),"#a0b9da")
 		var leg:=Node3D.new()
 		root.add_child(leg)
 		leg.name="LegL" if side<0 else "LegR"
