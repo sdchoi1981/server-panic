@@ -56,7 +56,7 @@ func tree(p:Node3D,at:Vector3,seed:int)->Node3D:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=seed
 	var h:float=rng.randf_range(1.35,1.9)
-	var colors:Array=["#49634b","#617f55","#789963","#8daa78","#a5bb8b"]
+	var colors:Array=["#4e943d","#70b33d","#93ca42","#b6dc58","#d1eb72"]
 	limb(root,Vector3.ZERO,Vector3(0,h*0.76,0),0.095,0.043,"#85613d")
 	for i in range(5):
 		var a:float=i*TAU/5.0+rng.randf_range(-0.25,0.25)
@@ -67,7 +67,7 @@ func tree(p:Node3D,at:Vector3,seed:int)->Node3D:
 			var theta:float=a+j*2.4
 			var offset:=Vector3(cos(theta)*h*0.13,h*0.14,sin(theta)*h*0.13)
 			oval(root,tip+offset,Vector3(h*0.34,h*0.30,h*0.35),colors[(i+j+2)%colors.size()])
-	oval(root,Vector3(0,h*0.92,0),Vector3(h*0.63,h*0.55,h*0.59),"#829d6b")
+	oval(root,Vector3(0,h*0.92,0),Vector3(h*0.63,h*0.55,h*0.59),"#a9d847")
 	return root
 func flowerbed(p:Node3D,at:Vector3,seed:int)->void:
 	var rng:=RandomNumberGenerator.new()
@@ -180,8 +180,8 @@ func interior_prop(parent:Node3D,key:String,at:Vector3,target:float,by_height:bo
 				limb(p,Vector3(0,0.10,0),tip,0.027,0.027,"#546578")
 				oval(p,tip,Vector3(0.09,0.10,0.09),"#293747")
 			limb(p,Vector3(0,0.08,0),Vector3(0,0.48,0),0.065,0.045,"#718599")
-			oval(p,Vector3(0,0.48,0),Vector3(0.49,0.13,0.47),"#425875")
-			oval(p,Vector3(0,0.76,-0.19),Vector3(0.48,0.48,0.13),"#425875")
+			oval(p,Vector3(0,0.48,0),Vector3(0.49,0.13,0.47),"#eaa33d")
+			oval(p,Vector3(0,0.76,-0.19),Vector3(0.48,0.48,0.13),"#eaa33d")
 			for x in [-0.27,0.27]:
 				block(p,Vector3(x,0.58,0),Vector3(0.045,0.22,0.045),"#62758b")
 				block(p,Vector3(x,0.69,0),Vector3(0.08,0.055,0.30),"#34465b")
@@ -191,12 +191,12 @@ func interior_prop(parent:Node3D,key:String,at:Vector3,target:float,by_height:bo
 			for x in [-0.39,0.39]:
 				for z in [-0.20,0.20]:
 					block(p,Vector3(x,0.045,z),Vector3(0.075,0.09,0.075),"#526477")
-			block(p,Vector3(0,0.17,0),Vector3(1.0,0.20,0.53),"#6d8dae")
+			block(p,Vector3(0,0.17,0),Vector3(1.0,0.20,0.53),"#f1a23d")
 			for x in [-0.21,0.21]:
-				oval(p,Vector3(x,0.28,0.035),Vector3(0.42,0.14,0.46),"#b4c7da")
-				oval(p,Vector3(x,0.38,-0.18),Vector3(0.43,0.32,0.18),"#9bb4cf")
+				oval(p,Vector3(x,0.28,0.035),Vector3(0.42,0.14,0.46),"#ffd17c")
+				oval(p,Vector3(x,0.38,-0.18),Vector3(0.43,0.32,0.18),"#f8b84b")
 			for x in [-0.45,0.45]:
-				oval(p,Vector3(x,0.32,0),Vector3(0.16,0.25,0.55),"#799abb")
+				oval(p,Vector3(x,0.32,0),Vector3(0.16,0.25,0.55),"#e99532")
 		"coffee":
 			width=1.0
 			height=0.50
@@ -235,3 +235,15 @@ func interior_prop(parent:Node3D,key:String,at:Vector3,target:float,by_height:bo
 	var factor:float=target/(height if by_height else width)
 	p.scale=Vector3.ONE*factor
 	return root
+
+func blossom_tree(parent:Node3D,at:Vector3)->void:
+	var root:=Node3D.new()
+	parent.add_child(root)
+	root.position=at
+	limb(root,Vector3.ZERO,Vector3(0,1.22,0),0.12,0.055,"#9b6b4b")
+	for k in range(8):
+		var a:float=TAU*k/8.0
+		var tip:=Vector3(cos(a)*0.45,1.28+float(k%2)*0.18,sin(a)*0.45)
+		limb(root,Vector3(0,0.65,0),tip,0.05,0.02,"#9b6b4b")
+		oval(root,tip,Vector3(0.87,0.73,0.85),["#ff96b7","#ffc5d8","#f485ae"][k%3])
+	oval(root,Vector3(0,1.69,0),Vector3(1.0,0.78,0.93),"#ffb5cd")

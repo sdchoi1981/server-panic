@@ -24,10 +24,10 @@ M={}
 def palette():
     global M
     M={k:mat(k,*v) for k,v in {
-        "shell":((.075,.10,.14),.45,.32),"steel":((.43,.52,.63),.7,.30),
-        "black":((.014,.024,.042),.22,.52),"white":((.79,.84,.89),.30,.35),
-        "blue":((.035,.29,.65),.35,.30),"led":((.05,.65,1),.12,.28,2.2),
-        "green":((.04,.68,.43),.25,.38,1.2),"gold":((.83,.43,.09),.48,.33),
+        "shell":((.09,.15,.28),.25,.30),"steel":((.37,.49,.72),.32,.30),
+        "black":((.014,.024,.042),.22,.52),"white":((.89,.94,1),.16,.30),
+        "blue":((.025,.40,.94),.22,.25),"led":((.025,.78,1),.08,.25,2.7),
+        "green":((.04,.68,.43),.25,.38,1.2),"gold":((1,.49,.035),.22,.28),
         "copper":((.72,.30,.13),.66,.32),"rubber":((.033,.039,.05),0,.75),
         "glass":((.08,.24,.42),.65,.18),"fabric":((.22,.39,.62),0,.8),
         "skin":((.68,.43,.27),0,.60)}.items()}
@@ -41,7 +41,7 @@ def reset():
 def finish(o,name,material,bevel):
     o.name=name; o.data.materials.append(M[material])
     if bevel:
-        b=o.modifiers.new("Manufactured radius","BEVEL"); b.width=bevel; b.segments=3
+        b=o.modifiers.new("Manufactured radius","BEVEL"); b.width=bevel; b.segments=5
         b.affect="EDGES"
         w=o.modifiers.new("Weighted surface normals","WEIGHTED_NORMAL"); w.keep_sharp=True
     return o
@@ -75,23 +75,25 @@ def fan(x,z,r,y=-.366):
     cyl("Fan hub",(x,y-.052,z),r*.24,.03,"blue",True)
 def housing(h,utility=False):
     cube("Recessed plinth",(0,0,.035),(.75,.76,.07),"rubber",.025)
-    cube("Powder-coated enclosure",(0,0,h/2+.06),(.69,.67,h),"white" if utility else "shell",.035)
-    cube("Top cap",(0,0,h+.06),(.74,.72,.055),"steel",.018)
-    cube("Recessed front",(0,-.345,h/2+.06),(.57,.045,h*.88),"black",.014)
+    cube("Powder-coated enclosure",(0,0,h/2+.06),(.73,.70,h),"white" if utility else "shell",.075)
+    cube("Top cap",(0,0,h+.06),(.78,.75,.09),"steel",.035)
+    cube("Recessed front",(0,-.345,h/2+.06),(.59,.075,h*.86),"black",.025)
     for side in [-1,1]:
         cube("Rack extrusion",(side*.31,-.355,h/2+.06),(.045,.07,h*.93),"steel",.01)
         cube("Side service cover",(side*.35,0,h*.52),(.026,.55,h*.73),"shell" if utility else "steel")
         for j in range(8):
             cube("Side ventilation",(side*.366,0,h*.35+j*h*.045),(.012,.38,.016),"black",.003)
         for z in [.13,h-.04]: screw(side*.31,z)
+    for k in range(3):
+        cube("Amber side accent",(.382,-.02,h*.42+k*.12),(.035,.32,.075),"gold",.016)
     cube("Rear access panel",(0,.35,h/2+.06),(.55,.035,h*.8),"black")
     for j in range(4):
         cube("Rear connector",(0,.374,h*.23+j*h*.15),(.39,.025,.045),"steel")
 def row(z,h,count,accent="led"):
-    cube("Removable module",(0,-.38,z),(.55,.065,h),"shell",.012)
+    cube("Removable module",(0,-.38,z),(.55,.065,h),"shell",.025)
     for j in range(count):
         x=-.24+(j+.5)*.48/count
-        cube("Hot swap tray",(x,-.424,z),(.42/count,.045,h*.65),"steel",.006)
+        cube("Hot swap tray",(x,-.424,z),(.42/count,.045,h*.65),"steel",.012)
         cube("Tray latch",(x,-.452,z),(.26/count,.012,h*.15),"black",.002)
         cube("Status light",(x,-.46,z+h*.19),(.017,.01,.012),accent,.002)
 def ports(z,count):

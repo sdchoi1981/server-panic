@@ -9,3 +9,6 @@ This is a first interactive prototype, not a 1:1 recreation: models use procedur
 
 ## RC69 Blender art pipeline (first production pass)
 Run `blender --background --python-exit-code 1 --python reboot/tools/bake_art.py -- reboot/assets/baked` from the repository root, then import `reboot` in Godot. Generated GLBs and transparent PNGs are CI artifacts, not checked in. Without them the local dev build uses the older equipment meshes and SVG dock icons. The capture job requires all baked assets and verifies imported models are instantiated. This pass covers equipment and dock icons; building shells, animated staff and city assets are still existing assets. The legacy root project is not replaced or packaged.
+
+## Casual art direction pass
+Bright toy-like campus, cyan and cream HUD, orange primary actions, bolder labels, gold-selected shop tiles, colorful landscape and rounded equipment shells. First implementation pass; not pixel-exact recreation of mockups. Simulation and save logic unchanged.

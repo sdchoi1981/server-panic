@@ -65,6 +65,7 @@ var placement_ghost:Node3D
 var run_button:Button
 var speed_button:Button
 var button_skins:Dictionary={}
+var friendly_font:FontVariation
 var sun:DirectionalLight3D
 var shop_group:int=0
 var shop_choice:int=0
@@ -75,10 +76,10 @@ var sound:AudioStreamPlayer
 var audio_cues:Dictionary={}
 var audio_enabled:bool=true
 const SAVE_PATH="user://reboot_company.json"
-const TEAL=Color("#f8fafc")
+const TEAL=Color("#fff9ec")
 const MINT=Color("#2465b3")
 const GOLD=Color("#215caa")
-const CREAM=Color("#253244")
+const CREAM=Color("#17305c")
 func _ready()->void:
 	setup_world()
 	setup_ui()
@@ -92,7 +93,7 @@ func mat(hex:String)->StandardMaterial3D:
 		var m:=StandardMaterial3D.new()
 		m.albedo_color=Color(hex)
 		m.roughness=0.62
-		if hex in ["#9eaf96","#d9dfe5","#cbd3dc","#c4d7e7","#616d7b"]:
+		if hex in ["#91c55a","#d9dfe5","#cbd3dc","#c4d7e7","#626a81"]:
 			var noise:=FastNoiseLite.new()
 			noise.seed=87
 			noise.frequency=0.12
@@ -162,8 +163,8 @@ func setup_world()->void:
 	sun.light_energy=0.83
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_blend_splits=false
-	sun.shadow_bias=0.10
-	sun.shadow_normal_bias=1.0
+	sun.shadow_bias=0.04
+	sun.shadow_normal_bias=1.4
 	sun.directional_shadow_max_distance=28.0
 	sun.shadow_enabled=true
 	add_child(sun)
@@ -204,7 +205,7 @@ func rebuild_site()->void:
 	roof_sections.clear()
 	var n:float=float(model.size)
 	var length:float=n+5.0
-	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+50,0.35,length+50),"#9eaf96")
+	box3(site,Vector3(n/2,-0.27,n/2),Vector3(length+50,0.35,length+50),"#91c55a")
 	box3(site,Vector3(n/2-0.8,-0.14,n/2+0.6),Vector3(n+8.2,0.20,n+6.0),"#b8c0bf")
 	box3(site,Vector3(n/2,-0.03,n/2),Vector3(n+0.32,0.16,n+0.32),"#a8afb2")
 	for x in range(model.size):
@@ -219,15 +220,15 @@ func rebuild_site()->void:
 		for side in range(2):
 			var p:Vector3=Vector3(i+0.5,0.92,0) if side==0 else Vector3(-2.14,0.92,i+0.5)
 			var dims:Vector3=Vector3(1.0,1.84,0.13) if side==0 else Vector3(0.13,1.84,1.0)
-			box3(site,p-Vector3(0,0.68,0),Vector3(dims.x,0.48,dims.z),"#e5e9ed")
-			box3(site,p+Vector3(0,0.76,0),Vector3(dims.x,0.32,dims.z),"#e5e9ed")
+			box3(site,p-Vector3(0,0.68,0),Vector3(dims.x,0.48,dims.z),"#fff3d9")
+			box3(site,p+Vector3(0,0.76,0),Vector3(dims.x,0.32,dims.z),"#fff3d9")
 			var pane:Vector3=Vector3(0.91,1.2,0.06) if side==0 else Vector3(0.06,1.2,0.91)
 			var glass:=box3(site,p+Vector3(0,0.08,0),pane,"#91b1ce")
 			glass.material_override=glass_material()
 			glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			box3(site,p+Vector3(0,0.94,0),Vector3(dims.x,0.15,dims.z),"#f4f6f8")
+			box3(site,p+Vector3(0,0.94,0),Vector3(dims.x,0.15,dims.z),"#fcf9ee")
 	# Adjacent office and lounge are real geometry; equipment hall remains editable.
-	box3(site,Vector3(-1.1,0.04,n*0.5),Vector3(2.1,0.15,n),"#d4c9bb")
+	box3(site,Vector3(-1.1,0.04,n*0.5),Vector3(2.1,0.15,n),"#f2d5a8")
 	for i in range(2):
 		var z:float=0.85+float(i)*1.45
 		place_asset(site,"desk",Vector3(-1.08,0.12,z),1.32,false)
@@ -235,7 +236,7 @@ func rebuild_site()->void:
 		place_asset(site,"keyboard",Vector3(-0.93,0.62,z+0.15),0.34,false)
 		place_asset(site,"chair",Vector3(-1.08,0.12,z+0.62),0.68,true,PI)
 	var lounge:float=n-1.12
-	box3(site,Vector3(-1.05,0.14,lounge),Vector3(1.80,0.025,1.85),"#b78f67")
+	box3(site,Vector3(-1.05,0.14,lounge),Vector3(1.80,0.025,1.85),"#f4b55b")
 	place_asset(site,"sofa",Vector3(-1.39,0.15,lounge),1.15,false,PI/2.0)
 	place_asset(site,"coffee",Vector3(-0.65,0.15,lounge+0.25),0.62,false)
 	place_asset(site,"shelf",Vector3(-1.82,0.12,lounge-0.78),0.92,true)
@@ -244,10 +245,10 @@ func rebuild_site()->void:
 	plant(site,-1.80,0.20)
 	# Glass entrance canopy and loading bay.
 	box3(site,Vector3(n*0.5,0.02,n+0.55),Vector3(n+4.1,0.12,1.0),"#e7d9bf")
-	box3(site,Vector3(n*0.43,1.15,n+0.27),Vector3(2.0,0.17,0.65),"#477cae")
+	box3(site,Vector3(n*0.43,1.15,n+0.27),Vector3(2.0,0.17,0.65),"#159cdb")
 	for x in [n*0.43-0.9,n*0.43+0.9]:
 		box3(site,Vector3(x,0.57,n+0.27),Vector3(0.12,1.15,0.12),"#e4e8ed")
-	box3(site,Vector3(n*0.5,0.005,n+2.2),Vector3(n+5.4,0.06,1.9),"#616d7b")
+	box3(site,Vector3(n*0.5,0.005,n+2.2),Vector3(n+5.4,0.06,1.9),"#626a81")
 	for i in range(int(n)+3):
 		box3(site,Vector3(i-1.0,0.044,n+2.2),Vector3(0.48,0.012,0.045),"#f6de8b")
 	box3(site,Vector3(n+1.0,0.015,n*0.55),Vector3(1.9,0.07,n+1),"#68737a")
@@ -275,6 +276,7 @@ func rebuild_site()->void:
 	build_campus_envelope(n)
 	build_operations_suite(n)
 	build_city_district(n)
+	build_casual_landmarks(n)
 	apply_lighting(dusk_mode)
 	camera.size=n*1.24+4.5
 	camera.position=Vector3(n*0.5+15,15.2,n*0.5+18)
@@ -304,23 +306,33 @@ func style(fill:Color,edge:Color)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
 	s.bg_color=fill
 	s.border_color=edge
-	s.set_border_width_all(1)
+	s.set_border_width_all(2)
+	s.border_width_bottom=4
 	s.border_blend=true
-	s.set_corner_radius_all(12)
-	s.set_content_margin_all(10)
-	s.shadow_color=Color("#26375025")
+	s.set_corner_radius_all(18)
+	s.set_content_margin_all(9)
+	s.shadow_color=Color(0.06,0.19,0.34,0.22)
 	s.shadow_size=5
-	s.shadow_offset=Vector2(0,3)
+	s.shadow_offset=Vector2(0,4)
 	return s
+func casual_font()->FontVariation:
+	if friendly_font==null:
+		friendly_font=FontVariation.new()
+		friendly_font.base_font=ThemeDB.fallback_font
+		friendly_font.variation_embolden=0.65
+	return friendly_font
+
 func label(text:String,px:int=20,tint:Color=CREAM)->Label:
 	var l:=Label.new()
 	l.text=text
+	l.add_theme_font_override("font",casual_font())
 	l.add_theme_font_size_override("font_size",px)
 	l.add_theme_color_override("font_color",tint)
 	return l
 func button(text:String,cb:Callable,primary:bool=false)->Button:
 	var b:=Button.new()
 	b.text=text
+	b.add_theme_font_override("font",casual_font())
 	b.custom_minimum_size.y=48
 	b.add_theme_font_size_override("font_size",22)
 	b.add_theme_stylebox_override("normal",gradient_skin("gold" if primary else "teal"))
@@ -358,7 +370,7 @@ func setup_ui()->void:
 	game_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var header:=panel(game_hud)
 	var hp:PanelContainer=header.get_parent()
-	hp.add_theme_stylebox_override("panel",style(Color("#f8fafcf5"),Color("#d1dbe8")))
+	hp.add_theme_stylebox_override("panel",style(Color("#39b8e6"),Color("#1878b6")))
 	hp.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hp.offset_left=12
 	hp.offset_right=-12
@@ -369,18 +381,24 @@ func setup_ui()->void:
 	var brand_group:=HBoxContainer.new()
 	row.add_child(brand_group)
 	var emblem:=TextureRect.new()
-	emblem.texture=preload("res://art/equipment.svg")
+	emblem.texture=preload("res://art/cloud_mascot.svg")
 	emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	emblem.custom_minimum_size=Vector2(50,48)
 	brand_group.add_child(emblem)
 	var brand:=VBoxContainer.new()
 	brand_group.add_child(brand)
-	brand.add_child(label("DATA CENTER",19))
-	brand.add_child(label("TYCOON",29,GOLD))
+	var brand_top:=label("DATA CENTER",18,Color.WHITE)
+	brand_top.add_theme_color_override("font_outline_color",Color("#16518e"))
+	brand_top.add_theme_constant_override("outline_size",4)
+	brand.add_child(brand_top)
+	var brand_bottom:=label("TYCOON",28,Color("#ffe05c"))
+	brand_bottom.add_theme_color_override("font_outline_color",Color("#9c4b13"))
+	brand_bottom.add_theme_constant_override("outline_size",5)
+	brand.add_child(brand_bottom)
 	for key in ["COMPANY","CASH","DAILY PROFIT","REPUTATION","DAY"]:
 		var stat:=panel(row)
-		(stat.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#eef3f9"),Color("#e1e7ef")))
+		(stat.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#f5fbff"),Color("#9cd6f3")))
 		(stat.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var stat_title:=HBoxContainer.new()
 		stat.add_child(stat_title)
@@ -398,6 +416,7 @@ func setup_ui()->void:
 	row.add_child(run_button)
 	var day_button:=button("Next day",advance_day)
 	day_button.tooltip_text="Advance one business day (N)"
+	make_action(day_button)
 	row.add_child(day_button)
 	speed_button=button("1×",func():speed=3.0 if speed==1 else 1.0;refresh())
 	row.add_child(speed_button)
@@ -419,17 +438,21 @@ func setup_ui()->void:
 	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
 	right_panel=rp
+	rp.add_theme_stylebox_override("panel",style(Color("#eafaff"),Color("#27a9e3")))
 	rp.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	rp.offset_left=-338
 	rp.offset_right=-14
 	rp.offset_top=105
 	var journey:=panel(right)
-	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#eff4fa"),Color("#d7e0ea")))
+	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#f7fcff"),Color("#91d4f3")))
 	journey.add_child(label("YOUR COMPANY JOURNEY",15,GOLD))
 	journey_title=label("",25,CREAM)
 	journey_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	journey.add_child(journey_title)
 	journey_progress=make_meter()
+	var growth_fill:=style(Color("#26c75f"),Color("#159648"))
+	growth_fill.set_content_margin_all(0)
+	journey_progress.add_theme_stylebox_override("fill",growth_fill)
 	journey.add_child(journey_progress)
 	journey_caption=label("",15,MINT)
 	journey.add_child(journey_caption)
@@ -449,7 +472,7 @@ func setup_ui()->void:
 		line.add_child(metric)
 		utility_values.append(metric)
 	var customer:=panel(right)
-	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#ffffff"),GOLD))
+	(customer.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fffaf0"),Color("#f4bc58")))
 	customer.add_child(label("★  NEXT OPPORTUNITY",16,Color("#536984")))
 	order_art=TextureRect.new()
 	order_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -470,7 +493,7 @@ func setup_ui()->void:
 	customer.add_child(action_button)
 	var nav:=panel(game_hud)
 	var np:PanelContainer=nav.get_parent()
-	np.add_theme_stylebox_override("panel",style(Color("#f8fafcf5"),Color("#c8d6e7")))
+	np.add_theme_stylebox_override("panel",style(Color("#29a9e0"),Color("#1479b9")))
 	np.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	np.offset_left=-520
 	np.offset_right=520
@@ -483,6 +506,8 @@ func setup_ui()->void:
 		var key:String=title
 		var b:=button("",func():open_menu(key))
 		b.custom_minimum_size=Vector2(150,112)
+		b.add_theme_stylebox_override("normal",style(Color("#fff3d7"),Color("#efcc88")))
+		b.add_theme_stylebox_override("hover",style(Color("#fff5ab"),Color("#efb62d")))
 		b.tooltip_text={"Equipment":"Build and place equipment (B)","Clients":"Review customer contracts (C)","Staff":"Manage technicians","Rooms":"Furnish the facility","Upgrade":"Inspect and upgrade equipment","Expand":"Grow your company"}[key]
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		links.add_child(b)
@@ -739,10 +764,16 @@ func open_menu(key:String)->void:
 	modal.offset_bottom=360 if key=="Equipment" else 326
 	var h:=HBoxContainer.new()
 	v.add_child(h)
-	var heading:=label({"Equipment":"EQUIPMENT SHOP","Clients":"CUSTOMER CONTRACTS","Expand":"COMPANY GROWTH"}.get(key,key.to_upper()),30,GOLD)
-	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	h.add_child(heading)
-	h.add_child(button("×",close_menu))
+	var heading_shell:=panel(h)
+	(heading_shell.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	(heading_shell.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#168fe3"),Color("#1269b8")))
+	var heading:=label({"Equipment":"EQUIPMENT SHOP","Clients":"CUSTOMER CONTRACTS","Expand":"COMPANY GROWTH"}.get(key,key.to_upper()),29,Color.WHITE)
+	heading_shell.add_child(heading)
+	var close:=button("×",close_menu,true)
+	close.custom_minimum_size=Vector2(58,48)
+	close.add_theme_stylebox_override("normal",style(Color("#ef5e59"),Color("#ba343f")))
+	close.add_theme_stylebox_override("hover",style(Color("#ff7770"),Color("#ba343f")))
+	h.add_child(close)
 	match key:
 		"Settings":
 			v.add_child(label("Display settings",26,GOLD))
@@ -844,7 +875,7 @@ func show_title()->void:
 	name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(name)
 	var title:=label("TYCOON",68,GOLD)
-	title.add_theme_color_override("font_outline_color",Color("#f8fafc"))
+	title.add_theme_color_override("font_outline_color",Color("#fff9ec"))
 	title.add_theme_constant_override("outline_size",0)
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
@@ -1080,6 +1111,35 @@ func capture_reboot()->void:
 	toggle_focus()
 	get_tree().quit(0)
 
+func build_casual_landmarks(n:float)->void:
+	box3(site,Vector3(n*0.43,1.38,n+0.34),Vector3(2.45,0.42,0.25),"#12a6e1")
+	box3(site,Vector3(n*0.43,1.58,n+0.36),Vector3(2.42,0.055,0.30),"#c9f4ff")
+	var sign:=Label3D.new()
+	sign.text="DATA CENTER"
+	sign.font=casual_font()
+	sign.font_size=54
+	sign.pixel_size=0.006
+	sign.modulate=Color.WHITE
+	sign.outline_modulate=Color("#12629a")
+	sign.outline_size=6
+	site.add_child(sign)
+	sign.position=Vector3(n*0.43,1.38,n+0.49)
+	for x in [-2.7,n+2.1]:
+		campus_art.blossom_tree(site,Vector3(x,0.01,n+3.3))
+	for k in range(6):
+		box3(site,Vector3(n*0.43-0.73+k*0.28,0.075,n+2.20),Vector3(0.14,0.012,1.38),"#fff7e6")
+	var fountain:=Node3D.new()
+	site.add_child(fountain)
+	fountain.position=Vector3(n+3.4,0.08,n+3.1)
+	equipment_art.disc(fountain,Vector3(0,0.08,0),0.77,0.16,"#f6d4a1")
+	equipment_art.disc(fountain,Vector3(0,0.17,0),0.66,0.05,"#37bbf2")
+	equipment_art.disc(fountain,Vector3(0,0.25,0),0.16,0.18,"#fff3df")
+	for k in range(8):
+		var a:float=TAU*k/8.0
+		var jet:=equipment_art.disc(fountain,Vector3(cos(a)*0.21,0.42,sin(a)*0.21),0.023,0.44,"#9feaff")
+		jet.rotation.z=cos(a)*0.24
+		jet.rotation.x=sin(a)*0.24
+
 func decorate_site(n:float)->void:
 	# Continuous grounds, front glass facade, structural columns and street furniture.
 	for i in range(model.size):
@@ -1095,7 +1155,7 @@ func decorate_site(n:float)->void:
 	for x in [n*0.43-0.65,n*0.43+0.65]:
 		box3(site,Vector3(x,0.60,n+0.25),Vector3(0.05,1.03,0.07),"#385e65")
 		box3(site,Vector3(x,0.58,n+0.30),Vector3(0.06,0.25,0.06),"#d8be80")
-	box3(site,Vector3(n*0.43,1.25,n+0.6),Vector3(1.8,0.26,0.08),"#3569a4")
+	box3(site,Vector3(n*0.43,1.25,n+0.6),Vector3(1.8,0.26,0.08),"#128bc8")
 	for j in range(3):
 		box3(site,Vector3(n*0.43,0.08+j*0.016,n+0.35+j*0.16),Vector3(1.95,0.055,0.20),"#bdc7bf")
 	var sign:=Label3D.new()
@@ -1136,11 +1196,11 @@ func make_meter()->ProgressBar:
 	var bar:=ProgressBar.new()
 	bar.show_percentage=false
 	bar.max_value=100
-	bar.custom_minimum_size=Vector2(90,12)
-	var base:=style(Color("#e5ebf3"),Color("#d5dfea"))
+	bar.custom_minimum_size=Vector2(90,16)
+	var base:=style(Color("#d9e9f6"),Color("#b7d5ea"))
 	base.set_content_margin_all(0)
 	base.set_corner_radius_all(6)
-	var fill:=style(Color("#397fd7"),Color("#397fd7"))
+	var fill:=style(Color("#139fea"),Color("#0572c0"))
 	fill.set_content_margin_all(0)
 	fill.set_corner_radius_all(6)
 	bar.add_theme_stylebox_override("background",base)
@@ -1161,6 +1221,7 @@ func build_growth(v:VBoxContainer)->void:
 		art.custom_minimum_size.y=110
 		card.add_child(art)
 		var name_label:=label(names[i],21,GOLD if i+1==model.rank else CREAM)
+		name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(name_label)
 		var lock_label:=label("CURRENT" if i+1==model.rank else ("COMPLETE" if i+1<model.rank else "LOCKED"),14,MINT)
@@ -1196,21 +1257,22 @@ func gradient_skin(key:String)->StyleBoxFlat:
 	if button_skins.has(key):
 		return button_skins[key]
 	var palettes:Dictionary={
-		"gold":["#2868c5","#2868c5"],
-		"gold_hover":["#347bd8","#347bd8"],
-		"teal":["#ffffff","#d8e1ec"],
-		"mint":["#eaf2ff","#92b7e8"],
-		"pressed":["#d5e5fa","#86aee2"],
-		"disabled":["#e9edf2","#dce2ea"],
-		"panel":["#f8fafc","#d5dde7"],
-		"action":["#2367c9","#2367c9"],
-		"action_hover":["#347bd8","#347bd8"]
+		"gold":["#118ae8","#075caf"],
+		"gold_hover":["#39baff","#0879cc"],
+		"teal":["#fffdf5","#a9cce6"],
+		"mint":["#e3f6ff","#54afe6"],
+		"pressed":["#d5eaff","#439de2"],
+		"disabled":["#e9edf2","#c0cbd8"],
+		"panel":["#fffaf0","#269ed9"],
+		"action":["#ff9c17","#c7610e"],
+		"action_hover":["#ffbd34","#db7512"]
 	}
 	var colors:Array=palettes[key]
 	var skin:=style(Color(colors[0]),Color(colors[1]))
-	skin.set_corner_radius_all(10)
-	skin.set_border_width_all(1)
-	skin.shadow_size=4 if key=="panel" else 0
+	skin.set_corner_radius_all(18 if key=="panel" else 15)
+	skin.set_border_width_all(4 if key=="panel" else 2)
+	skin.border_width_bottom=5
+	skin.shadow_size=8 if key=="panel" else 3
 	skin.set_content_margin_all(10)
 	button_skins[key]=skin
 	return skin
@@ -1248,14 +1310,16 @@ func build_shop(v:VBoxContainer)->void:
 		var data:Dictionary=Business.ITEMS[kind]
 		var card:=panel(tiles)
 		(card.get_parent() as PanelContainer).custom_minimum_size.x=248
-		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#ffffff"),GOLD if kind==shop_choice else Color("#d3dce8")))
+		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fff7da") if kind==shop_choice else Color("#ffffff"),Color("#ffc328") if kind==shop_choice else Color("#b2d7f0")))
 		var showcase:=panel(card)
-		(showcase.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#edf3fa"),Color("#dce7f2")))
+		(showcase.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#d7f0ff"),Color("#b0e1fa")))
 		showcase.add_child(equipment_picture(kind,128))
 		var name_label:=label(str(data.name),19,Color("#263549"))
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		card.add_child(name_label)
-		card.add_child(label("$%d  ·  $%d/day" % [data.cost,data.upkeep],19,Color("#3b5b80")))
+		var price:=label("$%d  ·  $%d/day" % [data.cost,data.upkeep],18,Color("#157944"))
+		price.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		card.add_child(price)
 		var choose:=button("Selected" if kind==shop_choice else "Select",func():
 			shop_choice=kind
 			open_menu("Equipment"),kind==shop_choice)
@@ -1267,7 +1331,7 @@ func build_shop(v:VBoxContainer)->void:
 	var item:Dictionary=Business.ITEMS[shop_choice]
 	details.add_child(label(str(item.name),26,GOLD))
 	var hero:=panel(details)
-	(hero.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#edf3fa"),Color("#dce7f2")))
+	(hero.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#a9e2fa"),Color("#7bc9f2")))
 	hero.add_child(equipment_picture(shop_choice,205))
 	var desc:=label(str(item.desc),19)
 	desc.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1828,14 +1892,14 @@ func toggle_lighting()->void:
 func apply_lighting(dusk:bool)->void:
 	if not is_instance_valid(campus_env):
 		return
-	campus_env.background_color=Color("#647d91") if dusk else Color("#c1cdd9")
-	campus_env.ambient_light_color=Color("#9cb6df") if dusk else Color("#dce9f4")
-	campus_env.ambient_light_energy=0.34 if dusk else 0.40
+	campus_env.background_color=Color("#647d91") if dusk else Color("#a7ddf8")
+	campus_env.ambient_light_color=Color("#9cb6df") if dusk else Color("#fff1dd")
+	campus_env.ambient_light_energy=0.34 if dusk else 0.64
 	sun.rotation_degrees=Vector3(-24,-65,0) if dusk else Vector3(-43,-47,0)
 	sun.light_color=Color("#ffbd7c") if dusk else Color("#fff0d7")
-	sun.light_energy=0.65 if dusk else 0.68
+	sun.light_energy=0.65 if dusk else 0.93
 	fill_sun.light_color=Color("#8bb9fc") if dusk else Color("#b5d8ef")
-	fill_sun.light_energy=0.26 if dusk else 0.16
+	fill_sun.light_energy=0.26 if dusk else 0.25
 	for light in campus_lamps:
 		if is_instance_valid(light):
 			light.light_energy=0.9 if dusk else 0.18
@@ -1849,8 +1913,8 @@ func build_city_district(n:float)->void:
 	site.add_child(district)
 	box3(district,Vector3(n/2,-0.12,-8.15),Vector3(n+34,0.17,8.9),"#bac3cc")
 	box3(district,Vector3(-8.4,-0.12,n/2),Vector3(8.9,0.17,n+20),"#bac3cc")
-	box3(district,Vector3(n/2,-0.02,-4.30),Vector3(n+34,0.08,2.15),"#616d7b")
-	box3(district,Vector3(-5.0,-0.018,n/2),Vector3(2.15,0.08,n+22),"#616d7b")
+	box3(district,Vector3(n/2,-0.02,-4.30),Vector3(n+34,0.08,2.15),"#626a81")
+	box3(district,Vector3(-5.0,-0.018,n/2),Vector3(2.15,0.08,n+22),"#626a81")
 	for i in range(int(n)+25):
 		var x:float=i-12.0
 		box3(district,Vector3(x,0.031,-4.30),Vector3(0.52,0.018,0.04),"#e8d4a4")
