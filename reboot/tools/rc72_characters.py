@@ -46,7 +46,9 @@ def staff_sculpt(role,offset=(0,0,0),scale=1.0):
     def group():
         return set(bpy.context.scene.objects)-before
     def fresh(fn):
-        a=set(bpy.context.scene.objects); fn(); return list(set(bpy.context.scene.objects)-a)
+        a=set(bpy.context.scene.objects); fn()
+        bpy.context.view_layer.update()
+        return sorted(set(bpy.context.scene.objects)-a,key=lambda o:o.name)
     def ball(n,pos,dim,m): return sphere(n,pos,dim,m)
     def block(n,pos,dim,m,bev=.025): return cube(n,pos,dim,m,bev)
     def oval_tube(n,points,r,m): return tube(n,points,r,m)
@@ -155,6 +157,7 @@ def staff_sculpt(role,offset=(0,0,0),scale=1.0):
             ball("Clothing button",(0,-.112,.40+j*.046),(.010,.008,.010),"gold" if tech else "navy")
     for obj in fresh(torso):
         world=obj.matrix_world.copy();obj.parent=root;obj.matrix_world=world
+    bpy.context.view_layer.update()
     for side,suffix in [(-1,"L"),(1,"R")]:
         x=side*.100
         def thigh():
@@ -193,6 +196,11 @@ def staff_sculpt(role,offset=(0,0,0),scale=1.0):
                     for j in range(4): block("Checklist line",(.245,-.127,.315+j*.034),(.096,.005,.009),"workblue",.002)
         elbow=pivot("Elbow"+suffix,(side*.236,0,.435),fresh(forearm))
         world=elbow.matrix_world.copy();elbow.parent=arm;elbow.matrix_world=world
+    # Validate each world-space part before scaling the root for the dock.
+    bpy.context.view_layer.update()
+    for obj in group():
+        if obj.type=="MESH":
+            assert max(obj.dimensions)<.75,(role,obj.name,tuple(obj.dimensions))
     root.scale=(scale,scale,scale);root.location=offset
     bpy.context.view_layer.update()
     return 1.22*scale

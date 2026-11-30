@@ -365,7 +365,15 @@ func rebuild_workers()->void:
 					if joint!=null:
 						rig[key]=joint
 				if rig.size()==11:
-					imported_staff_count+=1
+					var bounds:Dictionary={"box":AABB(),"valid":false}
+					mesh_bounds(visual,Transform3D.IDENTITY,bounds)
+					var aabb:AABB=bounds.box
+					if bounds.valid and aabb.size.x<0.85 and aabb.size.y<1.20 and aabb.size.y>0.75 and aabb.size.z<0.80:
+						imported_staff_count+=1
+					else:
+						person.remove_child(visual)
+						visual.queue_free()
+						rig.clear()
 				else:
 					person.remove_child(visual)
 					visual.queue_free()
