@@ -90,10 +90,14 @@ const MINT=Color("#2465b3")
 const GOLD=Color("#215caa")
 const CREAM=Color("#17305c")
 func _ready()->void:
+	print("Initializing world")
 	setup_world()
+	print("Initializing HUD")
 	setup_ui()
 	setup_sound()
+	print("Initializing title scene")
 	show_title()
+	print("Title scene ready")
 	if OS.get_cmdline_user_args().has("--diorama-forward-review"):
 		capture_forward_review.call_deferred()
 	elif OS.get_cmdline_user_args().has("--capture-reboot"):
@@ -1381,10 +1385,13 @@ func capture_forward_review()->void:
 	get_tree().quit(0)
 
 func save_frame(name:String)->bool:
+	print("Capture start: ",name)
 	for frame in range(3):
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-	return get_viewport().get_texture().get_image().save_png("res://build/"+name+".png")==OK
+	var saved:bool=get_viewport().get_texture().get_image().save_png("res://build/"+name+".png")==OK
+	print("Capture complete: ",name," success=",saved)
+	return saved
 
 func capture_reboot()->void:
 	if OS.get_cmdline_user_args().has("--require-baked-assets"):
