@@ -59,99 +59,197 @@ func fan(p:Node3D,at:Vector3,r:float)->void:
 	for k in range(5):
 		part(p,at+Vector3(0,0.073,(k-2)*r*0.32),Vector3(r*1.58,0.009,0.012),"#657e89",0.4)
 
+# RC68: independent equipment silhouettes, faceplates, utility assemblies and service detailing.
+const DARK="#202b3a"
+const FRAME="#526174"
+const STEEL="#a6b4c3"
+const WHITE="#e0e7ef"
+const INK="#111a27"
+
+func face(p:Node3D,x:float,y:float,w:float,h:float,hex:String,z:float=0.352)->void:
+	part(p,Vector3(x,y,z),Vector3(w,h,0.025),hex,0.25)
+
+func led(p:Node3D,x:float,y:float,tint:String,z:float=0.38)->void:
+	part(p,Vector3(x,y,z),Vector3(0.026,0.017,0.012),tint,0.0,0.85)
+
+func grille(p:Node3D,y:float,w:float,h:float,z:float=0.36)->void:
+	face(p,0,y,w,h,INK,z)
+	for j in range(5):
+		face(p,0,y+(j-2)*h/6.0,w*0.9,0.012,FRAME,z+0.017)
+
+func front_fan(p:Node3D,x:float,y:float,r:float,tint:String)->void:
+	var rim:=disc(p,Vector3(x,y,0.38),r,0.035,STEEL,0.45)
+	rim.rotation.x=PI/2
+	var core:=disc(p,Vector3(x,y,0.405),r*0.81,0.018,INK)
+	core.rotation.x=PI/2
+	for j in range(4):
+		var blade:=part(p,Vector3(x,y,0.422),Vector3(r*1.45,0.012,0.012),FRAME,0.3)
+		blade.rotation.z=j*PI/4.0
+	var hub:=disc(p,Vector3(x,y,0.434),r*0.23,0.016,tint,0.2)
+	hub.rotation.x=PI/2
+
+func rack_shell(p:Node3D,h:float,tint:String)->void:
+	part(p,Vector3(0,0.036,0),Vector3(0.76,0.072,0.76),INK,0.25)
+	part(p,Vector3(0,h/2.0+0.08,0),Vector3(0.64,h,0.64),DARK,0.28)
+	part(p,Vector3(0,h+0.08,0),Vector3(0.70,0.06,0.70),FRAME,0.45)
+	part(p,Vector3(0,h+0.12,0),Vector3(0.54,0.025,0.52),INK)
+	for side in [-1,1]:
+		part(p,Vector3(side*0.328,h/2.0+0.08,0.34),Vector3(0.05,h,0.05),STEEL,0.45)
+		part(p,Vector3(side*0.328,h/2.0+0.08,-0.34),Vector3(0.05,h,0.05),FRAME,0.45)
+		part(p,Vector3(side*0.332,h*0.56,0),Vector3(0.018,h*0.70,0.52),FRAME,0.25)
+		for j in range(6):
+			part(p,Vector3(side*0.345,h*0.35+j*h*0.067,0),Vector3(0.012,0.018,0.43),INK)
+		for z in [-0.27,0.27]:
+			part(p,Vector3(side*0.27,0.025,z),Vector3(0.09,0.05,0.09),DARK)
+	face(p,0,h+0.032,0.55,0.055,FRAME)
+	led(p,0.22,h+0.032,tint)
+	part(p,Vector3(0,h*0.55,-0.334),Vector3(0.52,h*0.76,0.022),INK)
+	for j in range(4):
+		part(p,Vector3(0,h*0.26+j*h*0.14,-0.35),Vector3(0.40,0.045,0.018),FRAME)
+		part(p,Vector3(0.13,h*0.26+j*h*0.14,-0.366),Vector3(0.05,0.025,0.012),tint,0.0,0.45)
+
+func server_row(p:Node3D,y:float,h:float,tint:String,drives:int)->void:
+	face(p,0,y,0.55,h,INK)
+	for j in range(drives):
+		var x:float=-0.23+(float(j)+0.5)*0.46/float(drives)
+		face(p,x,y,0.42/float(drives),h*0.64,FRAME,0.375)
+		led(p,x,y-h*0.17,tint,0.397)
+	face(p,-0.264,y,0.018,h*0.7,STEEL)
+	face(p,0.264,y,0.018,h*0.7,STEEL)
+
+func ports(p:Node3D,y:float,count:int,tint:String)->void:
+	face(p,0,y,0.55,0.12,FRAME)
+	for j in range(count):
+		var x:float=-0.24+(float(j)+0.5)*0.48/float(count)
+		face(p,x,y,0.39/float(count),0.045,INK,0.376)
+		led(p,x,y+0.038,tint,0.392)
+
+func display_panel(p:Node3D,y:float,tint:String)->void:
+	face(p,0,y,0.47,0.22,INK)
+	face(p,0,y,0.41,0.16,"#304b66",0.375)
+	for j in range(5):
+		var h:float=0.025+float((j*7)%4)*0.021
+		part(p,Vector3(-0.15+j*0.075,y-0.045+h/2.0,0.397),Vector3(0.042,h,0.012),tint,0.0,0.45)
+
+func pipe(p:Node3D,a:Vector3,b:Vector3,r:float,tint:String)->void:
+	var d:=disc(p,(a+b)*0.5,r,a.distance_to(b),tint,0.35)
+	d.quaternion=Quaternion(Vector3.UP,(b-a).normalized())
+
+func cabinet(p:Node3D,h:float,tint:String)->void:
+	part(p,Vector3(0,0.035,0),Vector3(0.84,0.07,0.80),DARK)
+	part(p,Vector3(0,h/2.0+0.07,0),Vector3(0.75,h,0.68),WHITE,0.25)
+	part(p,Vector3(0,h+0.08,0),Vector3(0.78,0.06,0.72),STEEL,0.38)
+	for side in [-1,1]:
+		part(p,Vector3(side*0.37,h*0.53,0.345),Vector3(0.028,h*0.83,0.028),FRAME)
+		part(p,Vector3(side*0.385,h*0.62,0),Vector3(0.012,h*0.46,0.45),FRAME)
+		for j in range(4):
+			part(p,Vector3(side*0.397,h*0.47+j*h*0.09,0),Vector3(0.01,0.025,0.38),INK)
+	face(p,0,h*0.88,0.57,0.065,FRAME)
+	led(p,0.22,h*0.88,tint)
+
 func build(parent:Node3D,kind:int,level:int=1)->Node3D:
 	var p:=Node3D.new()
 	parent.add_child(p)
-	var family:int=FAMILY[kind]
 	var tint:String=ACCENTS[kind]
-	part(p,Vector3(0,0.035,0),Vector3(0.86,0.07,0.86),"#4c6774",0.2)
-	for sign in [-1,1]:
-		part(p,Vector3(sign*0.39,0.079,0),Vector3(0.024,0.014,0.78),tint,0.0,0.55)
-	if family in [0,1,2,5]:
-		var h:float=1.63 if family!=2 else 1.38
-		var top:float=h+0.11
-		part(p,Vector3(0,0.11+h/2,0),Vector3(0.66,h,0.65),"#243644",0.28)
-		part(p,Vector3(0,top,0),Vector3(0.73,0.075,0.72),"#9aaeb7",0.55)
-		part(p,Vector3(0,top+0.043,0),Vector3(0.56,0.015,0.53),"#172b39")
-		for i in range(7):
-			part(p,Vector3(-0.24+0.08*i,top+0.055,0),Vector3(0.032,0.009,0.48),"#627c89",0.4)
-		for sign in [-1,1]:
-			part(p,Vector3(sign*0.312,0.12+h/2,0.337),Vector3(0.055,h,0.048),"#8199a6",0.48)
-			part(p,Vector3(sign*0.339,0.12+h/2,0),Vector3(0.025,h*0.91,0.56),"#304654",0.30)
-			for v in range(9):
-				part(p,Vector3(sign*0.356,0.24+v*h*0.095,0),Vector3(0.013,0.025,0.42),"#152936")
-		var slots:int=8 if family==0 else (6 if family==1 else 5)
-		var pitch:float=(h-0.20)/float(slots)
-		for i in range(slots):
-			var y:float=0.23+pitch*(i+0.5)
-			part(p,Vector3(0,y,0.352),Vector3(0.55,pitch*0.85,0.045),"#101e2a")
-			part(p,Vector3(0,y+pitch*0.30,0.378),Vector3(0.47,0.014,0.016),"#607988",0.38)
-			if kind in [10,19]:
-				for j in range(2):
-					var wheel:=disc(p,Vector3(-0.12+j*0.24,y,0.389),pitch*0.31,0.026,tint,0.25)
-					wheel.rotation.x=PI/2
-			elif family==1:
+	var h:float=1.62
+	if FAMILY[kind] in [0,1,2,5]:
+		var heights:Array[float]=[1.62,1.70,1.20,0.0,0.0,1.34,1.08,1.46,1.14,1.68,1.78,1.52,0.0,0.0,0.0,0.0,1.42,1.12,1.30,1.74]
+		h=heights[kind]
+		rack_shell(p,h,tint)
+		match kind:
+			0:
+				for j in range(7):
+					server_row(p,0.25+j*0.18,0.14,tint,2)
+			1:
+				for j in range(5):
+					server_row(p,0.30+j*0.25,0.20,tint,4)
+			2:
+				for j in range(5):
+					ports(p,0.23+j*0.17,8,tint)
+			5:
+				grille(p,0.40,0.50,0.39)
+				ports(p,0.78,6,tint)
+				display_panel(p,1.05,tint)
+			6:
 				for j in range(4):
-					part(p,Vector3(-0.18+j*0.12,y,0.382),Vector3(0.082,pitch*0.56,0.025),"#48606f",0.22)
-					part(p,Vector3(-0.18+j*0.12,y+0.025,0.40),Vector3(0.052,0.016,0.012),tint,0.0,0.8)
-			elif family==2:
-				for j in range(8):
-					part(p,Vector3(-0.22+j*0.059,y,0.384),Vector3(0.041,0.052,0.026),"#708590",0.2)
-					part(p,Vector3(-0.22+j*0.059,y+0.012,0.40),Vector3(0.023,0.012,0.012),tint,0.0,0.7)
-			else:
-				part(p,Vector3(-0.06,y,0.382),Vector3(0.34,0.033,0.018),tint,0.0,0.75)
+					server_row(p,0.22+j*0.18,0.14,tint,3)
+			7:
+				for j in range(5):
+					ports(p,0.23+j*0.20,6,tint)
+				face(p,0,1.32,0.42,0.07,tint)
+			8:
+				display_panel(p,0.88,tint)
 				for j in range(3):
-					part(p,Vector3(0.15+j*0.036,y,0.39),Vector3(0.017,0.022,0.013),"#b1d9ff",0.0,0.5)
-		part(p,Vector3(0,0.20,0.38),Vector3(0.49,0.065,0.03),"#516975",0.25)
-		part(p,Vector3(0.21,0.20,0.40),Vector3(0.05,0.035,0.01),tint,0.0,0.7)
-		part(p,Vector3(0,0.10,0.42),Vector3(0.72,0.025,0.15),"#526d78",0.25)
-		for i in range(level-1):
-			part(p,Vector3(-0.22+i*0.13,top+0.08,-0.29),Vector3(0.085,0.045,0.08),"#ffd078",0.2,0.3)
+					ports(p,0.24+j*0.18,4,tint)
+			9:
+				for j in range(4):
+					server_row(p,0.31+j*0.32,0.25,tint,2)
+				face(p,0,1.53,0.47,0.08,STEEL)
+			10:
+				for j in range(4):
+					front_fan(p,-0.14,0.37+j*0.33,0.105,tint)
+					front_fan(p,0.14,0.37+j*0.33,0.105,tint)
+			11:
+				for j in range(6):
+					server_row(p,0.23+j*0.19,0.15,tint,5)
+			16:
+				for j in range(3):
+					ports(p,0.27+j*0.19,8,tint)
+				display_panel(p,1.13,tint)
+			17:
+				grille(p,0.37,0.50,0.36)
+				display_panel(p,0.82,tint)
+			18:
+				grille(p,0.36,0.50,0.35)
+				display_panel(p,0.87,tint)
+				face(p,0,1.13,0.30,0.04,tint)
+			19:
+				for j in range(3):
+					front_fan(p,0,0.35+j*0.40,0.17,tint)
+					led(p,0.24,0.35+j*0.40,tint)
+				face(p,0,1.54,0.46,0.075,tint)
 	else:
-		var h:float=0.76 if kind!=12 else 0.91
-		part(p,Vector3(0,0.10+h/2,0),Vector3(0.75,h,0.74),"#d1d9e0",0.28)
-		part(p,Vector3(0,h+0.105,0),Vector3(0.80,0.07,0.79),"#e9edf2",0.38)
-		for sign in [-1,1]:
-			part(p,Vector3(sign*0.37,0.12+h/2,0),Vector3(0.025,h*0.86,0.55),"#5a7481",0.35)
-			for v in range(8):
-				part(p,Vector3(sign*0.389,0.22+v*h*0.075,0),Vector3(0.014,0.023,0.47),"#2b434f")
-		part(p,Vector3(0,0.16+h/2,0.381),Vector3(0.61,h*0.65,0.027),"#6c8790",0.3)
-		part(p,Vector3(0.11,0.17+h/2,0.402),Vector3(0.29,0.22,0.025),"#203b46")
-		part(p,Vector3(0.11,0.17+h/2,0.42),Vector3(0.20,0.09,0.01),tint,0.0,0.65)
-		if family==3:
-			if kind==14:
-				for z in [-0.18,0.18]:
-					fan(p,Vector3(0,h+0.155,z),0.17)
-			else:
-				fan(p,Vector3(0,h+0.155,0),0.28)
-			for j in range(2):
-				var pipe:=disc(p,Vector3(-0.23,0.18+j*0.17,0.44),0.052,0.25,tint,0.25)
-				pipe.rotation.x=PI/2
-		else:
-			for i in range(5):
-				part(p,Vector3(0,h+0.151,-0.22+i*0.11),Vector3(0.61,0.013,0.045),"#344e5a")
-			for i in range(4):
-				part(p,Vector3(-0.22,0.20+i*0.14,0.412),Vector3(0.09,0.038,0.018),tint,0.0,0.5)
-		for i in range(level-1):
-			part(p,Vector3(-0.22+i*0.13,h+0.16,-0.32),Vector3(0.085,0.045,0.07),"#ffd078",0.2,0.3)
-	# Rear service panels, cable ports and side cooling intake distinguish real racks from solid blocks.
-	if family in [0,1,2,5]:
-		var tall:float=1.63 if family!=2 else 1.38
-		part(p,Vector3(0,tall*0.50+0.11,-0.339),Vector3(0.56,tall*0.88,0.035),"#142733")
-		for i in range(6):
-			var y:float=0.25+i*(tall-0.30)/6.0
-			part(p,Vector3(0,y,-0.365),Vector3(0.47,0.065,0.022),"#4b6371",0.30)
-			for j in range(4):
-				part(p,Vector3(-0.16+j*0.10,y,-0.383),Vector3(0.055,0.030,0.012),tint,0.0,0.35)
-		for side in [-1,1]:
-			part(p,Vector3(side*0.371,tall*0.72,0.12),Vector3(0.014,0.32,0.28),"#425d6a",0.35)
-			for i in range(4):
-				part(p,Vector3(side*0.382,tall*0.72-0.10+i*0.065,0.12),Vector3(0.008,0.021,0.22),"#152733")
-	else:
-		for i in range(3):
-			part(p,Vector3(-0.22+i*0.22,0.36,-0.386),Vector3(0.16,0.38,0.028),"#435e69",0.25)
-			for j in range(4):
-				part(p,Vector3(-0.22+i*0.22,0.23+j*0.08,-0.405),Vector3(0.12,0.018,0.014),"#263e49")
+		match kind:
+			3:
+				h=0.86
+				cabinet(p,h,tint)
+				fan(p,Vector3(0,h+0.13,0),0.27)
+				grille(p,0.40,0.58,0.46)
+			4:
+				h=1.03
+				cabinet(p,h,tint)
+				for j in range(4):
+					server_row(p,0.22+j*0.16,0.12,tint,2)
+				face(p,0,0.85,0.35,0.08,tint)
+			12:
+				h=0.80
+				part(p,Vector3(0,0.08,0),Vector3(0.88,0.16,0.84),DARK)
+				part(p,Vector3(0,0.43,0),Vector3(0.80,0.54,0.74),"#d1a34b",0.25)
+				grille(p,0.43,0.63,0.33,0.385)
+				pipe(p,Vector3(-0.24,0.66,-0.18),Vector3(-0.24,0.88,-0.18),0.065,STEEL)
+				pipe(p,Vector3(-0.24,0.88,-0.18),Vector3(0.12,0.88,-0.18),0.055,STEEL)
+				part(p,Vector3(0.24,0.72,0.18),Vector3(0.20,0.12,0.25),DARK)
+			13:
+				h=1.44
+				cabinet(p,h,tint)
+				for j in range(6):
+					face(p,0,0.25+j*0.15,0.49,0.11,DARK)
+					face(p,-0.12,0.25+j*0.15,0.10,0.05,tint,0.38)
+					led(p,0.18,0.25+j*0.15,tint)
+			14:
+				h=0.72
+				cabinet(p,h,tint)
+				for side in [-1,1]:
+					fan(p,Vector3(0,h+0.13,side*0.17),0.145)
+					pipe(p,Vector3(side*0.20,0.19,0.39),Vector3(side*0.20,0.57,0.39),0.044,tint if side<0 else "#d48b5c")
+					pipe(p,Vector3(side*0.20,0.57,0.39),Vector3(side*0.09,0.57,0.39),0.044,tint if side<0 else "#d48b5c")
+			15:
+				h=1.30
+				cabinet(p,h,tint)
+				front_fan(p,0,0.47,0.24,tint)
+				front_fan(p,0,1.00,0.20,tint)
+	for j in range(clampi(level-1,0,4)):
+		part(p,Vector3(-0.21+j*0.14,h+0.16,-0.25),Vector3(0.075,0.035,0.065),"#f1bb54",0.1,0.45)
 	return p
 
 func preview(kind:int,height:int)->TextureRect:
@@ -187,8 +285,8 @@ func preview(kind:int,height:int)->TextureRect:
 	var cam:=Camera3D.new()
 	root.add_child(cam)
 	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
-	cam.size=2.35 if FAMILY[kind] in [0,1,2,5] else 1.8
-	cam.transform=Transform3D(Basis.IDENTITY,Vector3(3.6,2.8,4.2)).looking_at(Vector3(0,0.85 if FAMILY[kind] in [0,1,2,5] else 0.48,0))
+	cam.size=2.55
+	cam.transform=Transform3D(Basis.IDENTITY,Vector3(3.6,2.8,4.2)).looking_at(Vector3(0,0.77,0))
 	cam.current=true
 	result.texture=view.get_texture()
 	return result

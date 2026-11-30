@@ -385,7 +385,7 @@ func setup_ui()->void:
 		var stat_title:=HBoxContainer.new()
 		stat.add_child(stat_title)
 		var icon:=TextureRect.new()
-		icon.texture=load("res://art/"+{"COMPANY":"rooms","CASH":"clients","DAILY PROFIT":"upgrade","REPUTATION":"staff","DAY":"expand"}[key]+".svg")
+		icon.texture=load("res://art/"+{"COMPANY":"rank","CASH":"cash","DAILY PROFIT":"upgrade","REPUTATION":"staff","DAY":"day"}[key]+".svg")
 		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.custom_minimum_size=Vector2(20,20)
@@ -936,6 +936,25 @@ func capture_reboot()->void:
 		get_tree().quit(1)
 		return
 	toggle_infrastructure()
+	# Render all twenty new meshes in a real playable scene, independent of saved progress.
+	model=Business.new()
+	model.cash=150000
+	model.size=8
+	var cells:Array[Vector2i]=[]
+	for z in [0,1,3,4,6,7]:
+		for x in range(8):
+			cells.append(Vector2i(x,z))
+	for kind in range(Business.ITEMS.size()):
+		if not model.place(kind,cells[kind]):
+			get_tree().quit(1)
+			return
+	rebuild_site()
+	refresh()
+	toggle_focus()
+	if not await save_frame("equipment-catalog-3d"):
+		get_tree().quit(1)
+		return
+	toggle_focus()
 	get_tree().quit(0)
 
 func decorate_site(n:float)->void:
