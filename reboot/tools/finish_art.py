@@ -3,7 +3,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageColor
 p=Path(sys.argv[1])
 # Alpha-crop product renders, then retain a consistent transparent safe margin.
-for f in list(p.glob("equipment_*.png"))+list(p.glob("dock_*.png")):
+for f in list(p.glob("equipment_*.png"))+list(p.glob("dock_*.png"))+list(p.glob("prop_*.png")):
     im=Image.open(f).convert("RGBA")
     bbox=im.getchannel("A").point(lambda x:255 if x>12 else 0).getbbox()
     if not bbox: raise RuntimeError(f"blank {f}")
@@ -34,3 +34,18 @@ for name,(top,bottom,edge) in skins.items():
     d=ImageDraw.Draw(im)
     d.rounded_rectangle((13,13,N-14,N-25),r-8,outline=(255,255,255,185),width=4)
     im.resize((96,96),Image.Resampling.LANCZOS).save(p/("ui_"+name+".png"))
+
+# Contact sheet of the actual baked assets, not concept art.
+from PIL import ImageFont
+files=sorted(p.glob("prop_*.png"))+sorted(p.glob("equipment_*.png"))+sorted(p.glob("dock_*.png"))
+cols=6; cell_w=240; cell_h=250
+sheet=Image.new("RGB",(cols*cell_w,60+((len(files)+cols-1)//cols)*cell_h),"#eaf4fc")
+draw=ImageDraw.Draw(sheet)
+draw.text((24,20),"RC70 | actual Blender production asset renders",fill="#173b65")
+for i,file in enumerate(files):
+    x=i%cols*cell_w; y=60+i//cols*cell_h
+    draw.rounded_rectangle((x+8,y+6,x+cell_w-8,y+cell_h-6),18,fill="#ffffff",outline="#b2d8ee",width=2)
+    im=Image.open(file).convert("RGBA"); im.thumbnail((208,208),Image.Resampling.LANCZOS)
+    sheet.paste(im,(x+(cell_w-im.width)//2,y+10),im)
+    draw.text((x+18,y+221),file.stem.replace("prop_","").replace("_"," "),fill="#173b65")
+sheet.save(p/"production-contact-sheet.jpg",quality=93)

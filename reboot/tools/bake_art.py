@@ -75,8 +75,9 @@ def fan(x,z,r,y=-.366):
     cyl("Fan hub",(x,y-.052,z),r*.24,.03,"blue",True)
 def housing(h,utility=False):
     cube("Recessed plinth",(0,0,.035),(.75,.76,.07),"rubber",.025)
-    cube("Powder-coated enclosure",(0,0,h/2+.06),(.73,.70,h),"white" if utility else "shell",.075)
-    cube("Top cap",(0,0,h+.06),(.78,.75,.09),"steel",.035)
+    cube("Rounded continuous enclosure",(0,0,h/2+.06),(.76,.74,h),"white" if utility else "shell",.105)
+    cube("Integrated rounded crown",(0,0,h-.005),(.74,.71,.19),"steel",.075)
+    for j in range(4): cube("Top cooling vent",(-.18+j*.12,0,h+.092),(.065,.33,.014),"black",.004)
     cube("Recessed front",(0,-.345,h/2+.06),(.59,.075,h*.86),"black",.025)
     for side in [-1,1]:
         cube("Rack extrusion",(side*.31,-.355,h/2+.06),(.045,.07,h*.93),"steel",.01)
@@ -116,15 +117,20 @@ def equipment(i):
     h=HEIGHTS[i]
     housing(h,i in [3,4,12,13,14,15])
     if i in [0,1,6,9,11]:
-        n={0:8,1:6,6:4,9:4,11:7}[i]; d={0:2,1:4,6:3,9:2,11:5}[i]
+        n={0:5,1:5,6:4,9:4,11:6}[i]; d={0:2,1:4,6:3,9:2,11:5}[i]
         pitch=(h-.30)/n
         for j in range(n): row(.20+pitch*(j+.5),pitch*.82,d)
     elif i in [2,7,8,16]:
         n=5 if i in [2,7] else 3
         for j in range(n): ports(.22+j*.17,8 if i in [2,16] else 6)
         if i!=2: screen(h-.23)
+        else:
+            for j in range(3):
+                z=.25+j*.17
+                tube("Patch cable",[(.19,-.46,z),(.25,-.49,z+.05),(.25,-.49,z+.14),(.10,-.46,z+.17)],.012,"gold")
     elif i in [5,17,18]:
         grille(.40,.37); screen(h-.28)
+        for j in range(3): cube("Security status",(.34,-.40,.22+j*.16),(.035,.04,.075),"green",.01)
     elif i in [10,19]:
         n=4 if i==10 else 3
         for j in range(n):
@@ -132,7 +138,9 @@ def equipment(i):
             if i==10:
                 fan(-.14,z,.11); fan(.14,z,.11)
             else: fan(0,z,.17)
-    elif i==3: grille(.38,.44); fan(0,h-.13,.17)
+    elif i==3:
+        fan(0,.27,.18); fan(0,.67,.16)
+        tube("External coolant loop",[(.32,.05,.15),(.39,.05,.32),(.39,.05,.72),(.20,.05,.88)],.044,"led")
     elif i==4:
         for j in range(4): row(.22+j*.16,.12,2,"green")
         screen(h-.16)
@@ -185,6 +193,11 @@ def dock(key):
         cube("Chair back",(0,-.47,.53),(.40,.09,.34),"fabric",.035)
         return 1.0
     if key=="staff":
+        extra_palette()
+        character(-.29,.04,False,.80)
+        character(.27,-.02,True,.72)
+        return .90
+    if key=="legacy_staff":
         for x,y in [(-.25,.10),(.25,-.07)]:
             sphere("Uniform",(x,y,.36),(.20,.13,.28),"fabric")
             sphere("Head",(x,y,.67),(.16,.15,.18),"skin")
@@ -273,6 +286,10 @@ def prop(key):
             for x,z,r in [(.12,.62,.10),(.24,.70,.14),(.38,.62,.10)]:
                 sphere("Cloud logo",(x,-.29,z),(r,.025,r*.8),"white")
         for y in [-.17,.17]: cube("Headlamp",(-.57,y,.31),(.035,.11,.08),"white",.012)
+# Production module has access to the shared mesh and material helpers.
+exec(compile(Path(__file__).with_name("production_art.py").read_text(),"production_art.py","exec"))
+for key in PRODUCTION_KEYS:
+    reset(); h=production_prop(key); export("prop_"+key); icon("prop_"+key,h)
 for key in ["fascia","canopy","car","truck"]:
     reset(); prop(key); export("prop_"+key)
 for i,name in enumerate(NAMES):
@@ -280,4 +297,4 @@ for i,name in enumerate(NAMES):
     export(key); icon(key,h)
 for key in ["equipment","rooms","staff","clients","upgrade","expand"]:
     reset(); h=dock(key); icon("dock_"+key,h)
-(OUT/"manifest.json").write_text(json.dumps({"version":1,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))
+(OUT/"manifest.json").write_text(json.dumps({"version":2,"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))

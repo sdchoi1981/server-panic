@@ -18,4 +18,14 @@ for i in range(20):
     assert len(model["meshes"])>=5 and len(model["materials"])>=3, stem
     png(p/(stem+".png"))
 for name in manifest["dock"]: png(p/("dock_"+name+".png"))
-print("Verified 20 GLBs and 26 RGBA studio renders")
+assert len(manifest["props"])==13
+for name in manifest["props"]:
+    stem="prop_"+name
+    data=(p/(stem+".glb")).read_bytes()
+    magic,version,length,chunk_len,chunk_type=struct.unpack("<4sIIII",data[:20])
+    assert magic==b"glTF" and version==2 and length==len(data) and chunk_type==0x4e4f534a
+    model=json.loads(data[20:20+chunk_len])
+    assert len(model["meshes"])>=3 and len(model["materials"])>=2, stem
+    png(p/(stem+".png"))
+assert (p/"production-contact-sheet.jpg").stat().st_size>10000
+print("Verified 20 equipment GLBs, 13 production props, 39 RGBA renders and contact sheet")

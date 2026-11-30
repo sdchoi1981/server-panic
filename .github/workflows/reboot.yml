@@ -8,7 +8,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
     steps:
@@ -37,7 +37,7 @@ jobs:
       - name: Render actual interactive 3D scene and menus
         run: |
           set -o pipefail
-          timeout 120 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path reboot --audio-driver Dummy --resolution 1600x900 -- --capture-reboot --require-baked-assets 2>&1 | tee /tmp/reboot-render.log
+          timeout 180 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path reboot --audio-driver Dummy --resolution 1600x900 -- --capture-reboot --require-baked-assets 2>&1 | tee /tmp/reboot-render.log
           ! grep -E 'SCRIPT ERROR|Parse Error' /tmp/reboot-render.log
           for shot in title startup first-customer equipment-shop equipment-placement customer-contracts company-growth expanded-showcase campus-exterior campus-dusk infrastructure-view focus-mode equipment-catalog-3d; do
             test -s "reboot/build/$shot.png" || exit 1

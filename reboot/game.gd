@@ -280,6 +280,7 @@ func rebuild_site()->void:
 	build_operations_suite(n)
 	build_city_district(n)
 	build_casual_landmarks(n)
+	build_production_landscape(n)
 	apply_lighting(dusk_mode)
 	camera.size=n*1.24+4.5
 	camera.position=Vector3(n*0.5+15,15.2,n*0.5+18)
@@ -1018,6 +1019,15 @@ func capture_reboot()->void:
 				push_error("Missing baked dock icon "+key)
 				get_tree().quit(1)
 				return
+		for key in ["entrance","glass_corner","roof_solar","blossom","fountain","bench","planter","street_lamp","sofa","monitor","mascot","technician","office_worker"]:
+			if not ResourceLoader.exists("res://assets/baked/prop_"+key+".glb"):
+				push_error("Missing production GLB "+key)
+				get_tree().quit(1)
+				return
+		if not model_cache.has("entrance") or not model_cache.has("fountain") or not model_cache.has("sofa"):
+			push_error("Production art was not instantiated in the world")
+			get_tree().quit(1)
+			return
 		if equipment_art.baked_hits==0:
 			push_error("No imported equipment models instantiated")
 			get_tree().quit(1)
@@ -1115,6 +1125,9 @@ func capture_reboot()->void:
 	get_tree().quit(0)
 
 func build_casual_landmarks(n:float)->void:
+	if ResourceLoader.exists("res://assets/baked/prop_entrance.glb"):
+		place_asset(site,"entrance",Vector3(n*0.43,0.09,n+0.58),2.6,false)
+		return
 	# Rounded imported fascia replaces the thin sign slab when the art pack is available.
 	if ResourceLoader.exists("res://assets/baked/prop_fascia.glb"):
 		place_asset(site,"fascia",Vector3(n*0.43,1.17,n+0.34),2.65,false)
@@ -1146,6 +1159,20 @@ func build_casual_landmarks(n:float)->void:
 		var jet:=equipment_art.disc(fountain,Vector3(cos(a)*0.21,0.42,sin(a)*0.21),0.023,0.44,"#9feaff")
 		jet.rotation.z=cos(a)*0.24
 		jet.rotation.x=sin(a)*0.24
+
+func build_production_landscape(n:float)->void:
+	if not ResourceLoader.exists("res://assets/baked/prop_fountain.glb"):
+		return
+	for x in [-2.7,n+2.1]:
+		place_asset(site,"blossom",Vector3(x,0.01,n+3.6),1.95,true)
+	place_asset(site,"fountain",Vector3(n+2.9,0.06,n+3.5),1.90,false)
+	place_asset(site,"mascot",Vector3(-3.5,0.02,n+3.9),1.10,true)
+	place_asset(site,"bench",Vector3(n+2.25,0.06,n+4.8),1.20,false)
+	for i in range(4):
+		place_asset(site,"planter",Vector3(-1.7+i*(n+1.0)/3.0,0.10,n+3.35),1.1,false)
+		place_asset(site,"street_lamp",Vector3(-1.6+i*(n+1.0)/3.0,0.10,n+3.0),1.15,true)
+	place_asset(site,"glass_corner",Vector3(-2.12,0.10,0.15),1.72,true,PI)
+	place_asset(site,"roof_solar",Vector3(n*0.66,1.72,-0.87),1.80,false)
 
 func decorate_site(n:float)->void:
 	# Continuous grounds, front glass facade, structural columns and street furniture.
@@ -1498,7 +1525,7 @@ func play_cue(key:String)->void:
 
 # Fit genuine imported meshes to the world scale using their combined local AABB.
 func place_asset(parent:Node3D,key:String,pos:Vector3,target:float,by_height:bool,yaw:float=0.0)->Node3D:
-	if key in CampusArt.INTERIOR_PROPS:
+	if key in CampusArt.INTERIOR_PROPS and not ResourceLoader.exists("res://assets/baked/prop_"+key+".glb"):
 		asset_count+=1
 		return campus_art.interior_prop(parent,key,pos,target,by_height,yaw)
 	if not model_cache.has(key):
@@ -1520,7 +1547,7 @@ func place_asset(parent:Node3D,key:String,pos:Vector3,target:float,by_height:boo
 	holder.position=pos
 	holder.rotation.y=yaw
 	holder.add_child(item)
-	if key in ["tree","oak","bush","flowers","plant","truck","car"]:
+	if key in ["tree","oak","bush","flowers","plant","truck","car"] and not ResourceLoader.exists("res://assets/baked/prop_"+key+".glb"):
 		apply_palette(item,key)
 	var bounds:Dictionary={"box":AABB(),"valid":false}
 	mesh_bounds(item,Transform3D.IDENTITY,bounds)
@@ -1756,12 +1783,13 @@ func build_signature_facade(n:float)->void:
 		box3(site,Vector3(x-0.47,0.55,n+0.18),Vector3(0.075,0.73,0.10),"#556d76")
 		box3(site,Vector3(x,0.87,n+0.15),Vector3(0.99,0.09,0.19),"#e0d9c9")
 		box3(site,Vector3(x,0.81,n+0.26),Vector3(0.88,0.018,0.025),"#f9c46e")
-	# Layered canopy with dark fascia and metal seams.
-	box3(site,Vector3(entry,1.18,n+0.55),Vector3(2.18,0.12,1.05),"#244b59")
-	box3(site,Vector3(entry,1.26,n+0.77),Vector3(2.27,0.12,0.59),"#376da8")
-	box3(site,Vector3(entry,1.22,n+1.065),Vector3(2.24,0.028,0.025),"#75c8ff")
-	for x in [entry-0.98,entry+0.98]:
-		box3(site,Vector3(x,0.61,n+0.76),Vector3(0.10,1.16,0.12),"#889fa3")
+	# Layered canopy fallback only; new entrance is an independent model.
+	if not ResourceLoader.exists("res://assets/baked/prop_entrance.glb"):
+		box3(site,Vector3(entry,1.18,n+0.55),Vector3(2.18,0.12,1.05),"#244b59")
+		box3(site,Vector3(entry,1.26,n+0.77),Vector3(2.27,0.12,0.59),"#376da8")
+		box3(site,Vector3(entry,1.22,n+1.065),Vector3(2.24,0.028,0.025),"#75c8ff")
+		for x in [entry-0.98,entry+0.98]:
+			box3(site,Vector3(x,0.61,n+0.76),Vector3(0.10,1.16,0.12),"#889fa3")
 	# Lounge courtyard and warm reception space.
 	box3(site,Vector3(-1.15,0.105,n+0.69),Vector3(1.78,0.07,0.74),"#cfb58b")
 	place_asset(site,"plant",Vector3(-1.82,0.13,n+0.83),0.47,true)
@@ -1817,16 +1845,16 @@ func build_campus_envelope(n:float)->void:
 	box3(wing,Vector3(n*0.5-1.0,1.96,-0.09),Vector3(n+2.3,0.23,0.28),"#526b86")
 	box3(wing,Vector3(-2.19,2.10,n*0.50),Vector3(0.28,0.05,n+0.30),"#e6ddd0")
 	box3(wing,Vector3(n*0.5-1.0,2.10,-0.09),Vector3(n+2.4,0.05,0.33),"#e6ddd0")
-	# Wide, transparent entrance volume with a sign mounted in front of the canopy.
 	var entry:float=n*0.43
-	box3(wing,Vector3(entry,1.43,n+0.93),Vector3(2.20,0.28,0.14),"#315e92")
-	var sign:=Label3D.new()
-	sign.text="DATA CENTER"
-	sign.font_size=52
-	sign.pixel_size=0.005
-	sign.modulate=Color("#edfff4")
-	wing.add_child(sign)
-	sign.position=Vector3(entry,1.43,n+1.015)
+	if not ResourceLoader.exists("res://assets/baked/prop_entrance.glb"):
+		box3(wing,Vector3(entry,1.43,n+0.93),Vector3(2.20,0.28,0.14),"#315e92")
+		var sign:=Label3D.new()
+		sign.text="DATA CENTER"
+		sign.font_size=52
+		sign.pixel_size=0.005
+		sign.modulate=Color("#edfff4")
+		wing.add_child(sign)
+		sign.position=Vector3(entry,1.43,n+1.015)
 	# Solid enclosed exterior mode can be toggled without blocking interior placement.
 	var roof:=Node3D.new()
 	site.add_child(roof)

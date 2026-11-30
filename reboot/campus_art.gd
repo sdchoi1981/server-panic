@@ -82,13 +82,13 @@ func technician(p:Node3D,index:int)->Node3D:
 	var root:=Node3D.new()
 	p.add_child(root)
 	var skin:String=["#e8b58a","#c99265","#f0c69b","#c68760"][index%4]
-	var shirt:String=["#426a9b","#526b8f","#72849b","#46658e"][index%4]
+	var shirt:String=["#1462c9","#1d79d3","#245aba","#1877d1"][index%4]
 	var hair:String=["#624334","#35373a","#79523a","#443631"][index%4]
 	# Soft shapes and articulated limbs, not imported block characters.
 	oval(root,Vector3(0,0.43,0),Vector3(0.29,0.32,0.20),shirt)
 	oval(root,Vector3(0,0.27,0),Vector3(0.24,0.15,0.18),"#344d5d")
 	oval(root,Vector3(0,0.56,0),Vector3(0.10,0.12,0.09),skin)
-	oval(root,Vector3(0,0.70,0.012),Vector3(0.34,0.34,0.31),skin)
+	oval(root,Vector3(0,0.70,0.012),Vector3(0.39,0.37,0.35),skin)
 	oval(root,Vector3(0,0.74,-0.047),Vector3(0.34,0.26,0.24),hair)
 	for side in [-1,1]:
 		oval(root,Vector3(side*0.168,0.69,0),Vector3(0.056,0.088,0.056),skin)
@@ -97,9 +97,9 @@ func technician(p:Node3D,index:int)->Node3D:
 		oval(root,Vector3(side*0.086,0.665,0.139),Vector3(0.045,0.020,0.014),"#d78f76")
 	oval(root,Vector3(0,0.685,0.162),Vector3(0.041,0.046,0.036),skin)
 	oval(root,Vector3(0,0.635,0.145),Vector3(0.056,0.013,0.016),"#925f50")
-	oval(root,Vector3(0,0.84,-0.008),Vector3(0.38,0.19,0.35),"#e3e9f0")
-	oval(root,Vector3(0,0.795,0.04),Vector3(0.43,0.044,0.40),"#f6f8fa")
-	oval(root,Vector3(0,0.89,-0.018),Vector3(0.075,0.036,0.25),"#afc4e0")
+	oval(root,Vector3(0,0.84,-0.008),Vector3(0.43,0.21,0.40),"#ffb623")
+	oval(root,Vector3(0,0.795,0.04),Vector3(0.47,0.055,0.44),"#ffd05b")
+	oval(root,Vector3(0,0.89,-0.018),Vector3(0.075,0.036,0.25),"#ffdf75")
 	for side in [-1,1]:
 		block(root,Vector3(side*0.075,0.43,0.102),Vector3(0.047,0.20,0.017),"#a0b9da")
 		var leg:=Node3D.new()

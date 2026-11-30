@@ -15,3 +15,6 @@ Bright toy-like campus, cyan and cream HUD, orange primary actions, bolder label
 
 ### Casual silhouette and skin pass
 The art job now bakes rounded vehicle, tree and fascia props, crops product icon alpha margins and generates nine-slice gradient UI skins. These are generated artifacts. The reference remains the approved casual mockup; exact visual parity is not claimed.
+
+## RC70 production art modules
+Thirteen original Blender GLB modules: rounded entrance, swept curved glazing, solar roof, blossom, cloud fountain, bench, flower planter, street lamp, sofa, monitor, mascot, and two full-body character prototypes. The world loads the first eleven where applicable; staff walking rigs remain the existing animated Godot models with updated colors/proportions, while the full-body Blender character art is used in the staff dock and is not yet a skeletal animated runtime replacement. CI produces 39 individual PNG renders and a contact sheet and checks asset import/instantiation. The art is scripted original 3D geometry, not hand-sculpted final studio art. Exact mockup parity still requires visual review.
