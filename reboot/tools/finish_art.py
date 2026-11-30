@@ -7,7 +7,9 @@ for f in list(p.glob("equipment_*.png"))+list(p.glob("dock_*.png")):
     im=Image.open(f).convert("RGBA")
     bbox=im.getchannel("A").point(lambda x:255 if x>12 else 0).getbbox()
     if not bbox: raise RuntimeError(f"blank {f}")
-    im=im.crop(bbox); im.thumbnail((290,290),Image.Resampling.LANCZOS)
+    im=im.crop(bbox)
+    scale=290/max(im.size)
+    im=im.resize((max(1,round(im.width*scale)),max(1,round(im.height*scale))),Image.Resampling.LANCZOS)
     out=Image.new("RGBA",(320,320)); out.alpha_composite(im,((320-im.width)//2,(320-im.height)//2)); out.save(f)
 # Nine-slice game skins: rounded bevel, vertical color gradient, inner gloss and bottom lip.
 skins={
