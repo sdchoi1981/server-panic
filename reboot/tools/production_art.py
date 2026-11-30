@@ -127,10 +127,13 @@ def production_prop(key):
         for j in range(7):
             a=j*math.tau/7; x=.42*math.cos(a); y=.42*math.sin(a); z=1.10+.17*(j%2)
             rod("Branch",(0,0,.57),(x,y,z),.052,"wood")
-            sphere("Blossom crown",(x,y,z),(.39,.37,.36),["petal","rose","pale"][j%3])
-            for k in range(6):
-                theta=k*math.tau/6; zz=z+.26+rng.uniform(-.03,.05)
-                blossom(x+.24*math.cos(theta),y+.24*math.sin(theta),zz,.80)
+            sphere("Blossom crown",(x,y,z),(.31,.30,.29),["petal","rose","pale"][j%3])
+            for k in range(12):
+                theta=k*2.399963
+                zz=z+.26*math.cos(k*math.pi/12)
+                rr=.25*math.sin((k+.5)*math.pi/12)
+                sphere("Pink flower cluster",(x+rr*math.cos(theta),y+rr*math.sin(theta),zz),(.17,.16,.15),["petal","rose","pale"][(j+k)%3])
+                if k%3==0: blossom(x+rr*math.cos(theta),y+rr*math.sin(theta),zz+.10,.75)
         sphere("Upper crown",(0,0,1.55),(.44,.43,.35),"pale")
         for j in range(9):
             a=j*math.tau/9; blossom(.33*math.cos(a),.33*math.sin(a),1.77,.8)
@@ -145,7 +148,9 @@ def production_prop(key):
         for j in range(12):
             a=j*math.tau/12
             tube("Water cascade",[(.32*math.cos(a),.32*math.sin(a),.55),(.39*math.cos(a),.39*math.sin(a),.49),(.48*math.cos(a),.48*math.sin(a),.27)],.013,"led")
-        cloud(0,0,.79,.78)
+        for j in range(5):
+            a=j*math.tau/5
+            tube("Arcing fountain jet",[(0,0,.55),(.08*math.cos(a),.08*math.sin(a),.95),(.31*math.cos(a),.31*math.sin(a),.72),(.42*math.cos(a),.42*math.sin(a),.29)],.022,"led")
         for j in range(18):
             a=j*math.tau/18; blossom(.69*math.cos(a),.69*math.sin(a),.23,.65)
         return 1.16

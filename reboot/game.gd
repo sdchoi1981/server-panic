@@ -106,7 +106,7 @@ func _ready()->void:
 func mat(hex:String)->StandardMaterial3D:
 	if not materials.has(hex):
 		var m:=StandardMaterial3D.new()
-		var painted:Dictionary={"#73aa45":"#8fbd49","#626a81":"#626d88","#68737a":"#71746c","#b8c0bf":"#c8c5b9","#a8afb2":"#aaa9a0","#d2e3f3":"#ccd6d0","#e6ebf0":"#e1ddd0","#dce2e9":"#d3d1c5","#f2d5a8":"#f2d3a7","#f4b55b":"#e8b55d","#bac3cc":"#b9bcb2","#e7d9bf":"#dfd4bf"}
+		var painted:Dictionary={"#73aa45":"#82af51","#626a81":"#626d88","#68737a":"#71746c","#b8c0bf":"#c8c5b9","#a8afb2":"#aaa9a0","#d2e3f3":"#ccd6d0","#e6ebf0":"#e1ddd0","#dce2e9":"#d3d1c5","#f2d5a8":"#f2d3a7","#f4b55b":"#e8b55d","#bac3cc":"#b9bcb2","#e7d9bf":"#dfd4bf"}
 		var paint:Color=Color(painted.get(hex,hex))
 		m.albedo_color=paint
 		m.roughness=0.81
@@ -120,8 +120,8 @@ func mat(hex:String)->StandardMaterial3D:
 			tex.seamless=true
 			tex.noise=noise
 			var ramp:=Gradient.new()
-			ramp.colors=PackedColorArray([paint.darkened(0.10),paint.lightened(0.07)])
-			m.uv1_scale=Vector3(6,6,6) if hex=="#73aa45" else Vector3(3,3,3)
+			ramp.colors=PackedColorArray([paint.darkened(0.025),paint.lightened(0.025)])
+			m.uv1_scale=Vector3(2,2,2) if hex=="#73aa45" else Vector3.ONE
 			tex.color_ramp=ramp
 			m.albedo_color=Color.WHITE
 			m.albedo_texture=tex
@@ -197,8 +197,8 @@ func setup_world()->void:
 		env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 		env.ssao_enabled=true
 		env.ssao_radius=0.85
-		env.ssao_intensity=1.0
-		env.ssil_enabled=true
+		env.ssao_intensity=1.25
+		env.ssil_enabled=false
 		env.ssil_radius=2.0
 		env.ssil_intensity=0.5
 	campus_env=env
@@ -210,10 +210,10 @@ func setup_world()->void:
 	sun.light_energy=0.83
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_blend_splits=false
-	sun.shadow_bias=0.065
-	sun.shadow_normal_bias=0.60
+	sun.shadow_bias=0.045
+	sun.shadow_normal_bias=0.40
 	sun.shadow_blur=1.6
-	sun.light_angular_distance=1.4
+	sun.light_angular_distance=0.0
 	sun.directional_shadow_max_distance=28.0
 	sun.shadow_enabled=true
 	add_child(sun)
@@ -243,7 +243,7 @@ func clear_node(node:Node3D)->void:
 
 func tree_at(parent:Node3D,x:float,z:float)->void:
 	if ResourceLoader.exists("res://assets/baked/prop_canopy.glb"):
-		place_asset(parent,"canopy",Vector3(x,0,z),1.45+0.24*absf(sin(x*1.3+z)),true,x+z)
+		place_asset(parent,"canopy",Vector3(x,0,z),1.75+0.45*absf(sin(x*1.3+z)),true,x+z)
 	else:
 		campus_art.tree(parent,Vector3(x,0,z),roundi(x*131+z*73))
 
@@ -346,10 +346,16 @@ func build_campus_interior(n:float)->void:
 		if absf(x-n*0.43)>1.45:
 			for j in range(3):
 				campus_art.oval(site,Vector3(x+j*0.23-0.23,0.20,n+1.02),Vector3(0.19,0.20,0.18),"#79b52b")
-	for x in [-3.0,n+2.2]:
-		place_asset(site,"blossom",Vector3(x,0.01,n+5.4),2.45,true)
-	for i in range(5):
-		tree_at(site,-4.0+float(i)*3.2,n+6.2)
+	for x in [-3.1,n+2.3]:
+		box3(site,Vector3(x,0.015,n+5.8),Vector3(2.1,0.14,1.45),"#d8c9ae")
+		place_asset(site,"blossom",Vector3(x,0.09,n+5.8),2.15,true)
+		place_asset(site,"planter",Vector3(x+0.65,0.09,n+5.2),0.95,false)
+	for i in range(4):
+		var x:float=-0.4+float(i)*(n+0.8)/3.0
+		place_asset(site,"planter",Vector3(x,0.035,n+5.65),1.2,false)
+	for z in [1.1,3.5,6.0]:
+		tree_at(site,n+3.8,float(z))
+		place_asset(site,"planter",Vector3(n+3.2,0.05,float(z)+0.65),1.05,false)
 	apply_lighting(dusk_mode)
 	camera.size=n*1.15+4.1
 	camera.position=Vector3(n*0.5+15,15.2,n*0.5+18)
@@ -368,6 +374,17 @@ func rebuild_devices()->void:
 	rebuild_workers()
 	refresh_infrastructure_layer()
 
+func fix_glazing_shadows(node:Node)->void:
+	if node is MeshInstance3D:
+		var mi:=node as MeshInstance3D
+		if mi.mesh!=null:
+			for i in range(mi.mesh.get_surface_count()):
+				var material:=mi.mesh.surface_get_material(i) as StandardMaterial3D
+				if material!=null and material.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED:
+					mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for child in node.get_children():
+		fix_glazing_shadows(child)
+
 func load_campus_shell(n:float)->bool:
 	var shell_path:String="res://assets/baked/campus_shell_%d.glb" % int(n)
 	var roof_path:String="res://assets/baked/campus_roof_%d.glb" % int(n)
@@ -379,6 +396,8 @@ func load_campus_shell(n:float)->bool:
 		return false
 	var shell:=shell_scene.instantiate() as Node3D
 	var roof:=roof_scene.instantiate() as Node3D
+	fix_glazing_shadows(shell)
+	fix_glazing_shadows(roof)
 	site.add_child(shell)
 	site.add_child(roof)
 	roof_sections.append(roof)
@@ -416,7 +435,7 @@ func rebuild_workers()->void:
 			if scene!=null:
 				var visual:=scene.instantiate() as Node3D
 				person.add_child(visual)
-				var role_scale:float=[0.79,0.83,0.75,0.86][i%4]
+				var role_scale:float=[0.97,0.99,0.94,1.04][i%4]
 				visual.scale=Vector3.ONE*role_scale
 				for key in ["LegL","LegR","ArmL","ArmR","HeadJoint","KneeL","KneeR","ElbowL","ElbowR","EyeL","EyeR"]:
 					var joint:=visual.find_child(key,true,false) as Node3D
@@ -625,7 +644,10 @@ func setup_ui()->void:
 	brand_group.alignment=BoxContainer.ALIGNMENT_CENTER
 	brand_group.custom_minimum_size.x=215
 	row.add_child(brand_group)
-	brand_group.add_child(hud_icon("cloud_mascot",57))
+	var brand_mascot:=hud_icon("cloud_mascot",61)
+	if ResourceLoader.exists("res://assets/baked/hud_mascot.png"):
+		brand_mascot.texture=load("res://assets/baked/hud_mascot.png")
+	brand_group.add_child(brand_mascot)
 	var brand:=VBoxContainer.new()
 	brand.alignment=BoxContainer.ALIGNMENT_CENTER
 	brand.add_theme_constant_override("separation",-5)
@@ -733,7 +755,7 @@ func setup_ui()->void:
 	order_art=TextureRect.new()
 	order_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	order_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	order_art.custom_minimum_size.y=110
+	order_art.custom_minimum_size.y=108
 	customer.add_child(order_art)
 	order_name=label("",24,Color("#102c69"))
 	order_name.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -772,14 +794,14 @@ func setup_ui()->void:
 		b.add_child(content)
 		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		content.offset_top=8
-		content.offset_bottom=-10
+		content.offset_bottom=-14
 		content.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		content.alignment=BoxContainer.ALIGNMENT_CENTER
 		content.add_theme_constant_override("separation",0)
 		var art:=dock_render(key)
 		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		content.add_child(art)
-		var caption:=label(title,21,Color("#102c69"))
+		var caption:=label(title,20,Color("#102c69"))
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		content.add_child(caption)
@@ -812,7 +834,7 @@ func dock_render(key:String)->TextureRect:
 	var art:=TextureRect.new()
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size=Vector2(92,92)
+	art.custom_minimum_size=Vector2(86,86)
 	var path:String="res://assets/baked/dock_"+key.to_lower()+".png"
 	if ResourceLoader.exists(path):
 		art.texture=load(path)
@@ -961,7 +983,7 @@ func refresh()->void:
 		order_progress.value=100.0*available/maxf(1.0,float(c.load))
 		action_button.text="Sign contract" if available>=int(c.load) else "Build equipment"
 	else:
-		order_art.texture=load("res://assets/baked/dock_expand.png") if ResourceLoader.exists("res://assets/baked/dock_expand.png") else preload("res://art/rank_3.svg")
+		order_art.texture=load("res://assets/baked/hud_opportunity.png") if ResourceLoader.exists("res://assets/baked/hud_opportunity.png") else preload("res://art/rank_3.svg")
 		order_name.text="Ready to expand"
 		order_revenue.text="$%d / day" % model.profit
 		order.text="All launch contracts signed. Expand the facility and reach your next company rank."
@@ -1321,6 +1343,17 @@ func toggle_photo()->void:
 	else:
 		camera.attributes=null
 
+func pose_review_staff()->void:
+	var n:float=float(model.size)
+	var anchors:Array[Vector3]=[Vector3(1.5,0.10,2.5),Vector3(n-1.5,0.10,5.5),Vector3(-0.48,0.12,2.55),Vector3(-0.48,0.12,n-2.25)]
+	for i in range(staff_nodes.size()):
+		var pos:Vector3=anchors[i%anchors.size()]
+		var cell:=Vector2i(floori(pos.x),floori(pos.z))
+		if model.devices.has(cell): pos=Vector3(-0.42,0.12,0.60+float(i)*0.55)
+		staff_nodes[i].position=pos
+		staff_nodes[i].rotation.y=0.35 if i%2==0 else -0.55
+		animate_imported_staff(i,0.25,false,true)
+
 func capture_forward_review()->void:
 	# Optional renderer benchmark, never changes the default compatibility renderer.
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
@@ -1330,6 +1363,7 @@ func capture_forward_review()->void:
 	notice.hide()
 	running=false
 	staff_capture_pose=true
+	pose_review_staff()
 	if pilot_skin_count!=model.staff or staff_nodes.size()<4:
 		push_error("Forward review staff not imported")
 		get_tree().quit(1)
@@ -1610,7 +1644,7 @@ func build_casual_landmarks(n:float)->void:
 		logo.outline_modulate=Color("#064e95")
 		logo.outline_size=5
 		site.add_child(logo)
-		logo.position=Vector3(n*0.43,1.88,n+1.25)
+		logo.position=Vector3(n*0.43,1.88,n+1.32)
 		var sub:=Label3D.new()
 		sub.text="TYCOON"
 		sub.font=casual_font()
@@ -1659,9 +1693,9 @@ func build_production_landscape(n:float)->void:
 		return
 	for x in [-2.7,n+2.1]:
 		place_asset(site,"blossom",Vector3(x,0.01,n+3.6),1.95,true)
-	place_asset(site,"fountain",Vector3(n+2.9,0.06,n+3.5),1.90,false)
+	place_asset(site,"fountain",Vector3(n+2.45,0.06,n+2.9),1.72,false)
 	place_asset(site,"mascot",Vector3(-3.5,0.02,n+3.9),1.10,true)
-	place_asset(site,"bench",Vector3(n+2.25,0.06,n+4.8),1.20,false)
+	place_asset(site,"bench",Vector3(n+2.25,0.06,n+3.8),1.20,false)
 	for i in range(4):
 		place_asset(site,"planter",Vector3(-1.7+i*(n+1.0)/3.0,0.10,n+3.35),1.1,false)
 		place_asset(site,"street_lamp",Vector3(-1.6+i*(n+1.0)/3.0,0.10,n+3.0),1.15,true)
@@ -1671,29 +1705,30 @@ func build_production_landscape(n:float)->void:
 
 func decorate_site(n:float)->void:
 	# Continuous grounds, front glass facade, structural columns and street furniture.
-	for i in range(model.size):
-		var x:float=float(i)+0.5
-		if absf(x-n*0.43)>1.05:
-			box3(site,Vector3(x,0.30,n+0.02),Vector3(0.96,0.50,0.14),"#d0dbe5")
-			box3(site,Vector3(x,0.57,n+0.02),Vector3(0.96,0.09,0.19),"#edf1f5")
-		box3(site,Vector3(float(i),0.91,0.11),Vector3(0.07,1.55,0.17),"#e1e1d9")
-		box3(site,Vector3(x,0.38,0.13),Vector3(0.93,0.055,0.08),"#a8c4c6")
-		box3(site,Vector3(x,1.53,0.13),Vector3(0.93,0.055,0.08),"#d8e5e2")
-		box3(site,Vector3(x,0.94,0.14),Vector3(0.025,1.15,0.06),"#b5d2d3")
-		box3(site,Vector3(-2.04,0.91,float(i)),Vector3(0.18,1.55,0.07),"#e1e1d9")
-	for x in [n*0.43-0.65,n*0.43+0.65]:
-		box3(site,Vector3(x,0.60,n+0.25),Vector3(0.05,1.03,0.07),"#385e65")
-		box3(site,Vector3(x,0.58,n+0.30),Vector3(0.06,0.25,0.06),"#d8be80")
-	box3(site,Vector3(n*0.43,1.25,n+0.6),Vector3(1.8,0.26,0.08),"#128bc8")
-	for j in range(3):
-		box3(site,Vector3(n*0.43,0.08+j*0.016,n+0.35+j*0.16),Vector3(1.95,0.055,0.20),"#bdc7bf")
-	var sign:=Label3D.new()
-	sign.text="DATA CENTER"
-	sign.font_size=42
-	sign.pixel_size=0.005
-	sign.modulate=Color("#e8fff2")
-	site.add_child(sign)
-	sign.position=Vector3(n*0.43,1.25,n+0.65)
+	if not imported_campus:
+		for i in range(model.size):
+			var x:float=float(i)+0.5
+			if absf(x-n*0.43)>1.05:
+				box3(site,Vector3(x,0.30,n+0.02),Vector3(0.96,0.50,0.14),"#d0dbe5")
+				box3(site,Vector3(x,0.57,n+0.02),Vector3(0.96,0.09,0.19),"#edf1f5")
+			box3(site,Vector3(float(i),0.91,0.11),Vector3(0.07,1.55,0.17),"#e1e1d9")
+			box3(site,Vector3(x,0.38,0.13),Vector3(0.93,0.055,0.08),"#a8c4c6")
+			box3(site,Vector3(x,1.53,0.13),Vector3(0.93,0.055,0.08),"#d8e5e2")
+			box3(site,Vector3(x,0.94,0.14),Vector3(0.025,1.15,0.06),"#b5d2d3")
+			box3(site,Vector3(-2.04,0.91,float(i)),Vector3(0.18,1.55,0.07),"#e1e1d9")
+		for x in [n*0.43-0.65,n*0.43+0.65]:
+			box3(site,Vector3(x,0.60,n+0.25),Vector3(0.05,1.03,0.07),"#385e65")
+			box3(site,Vector3(x,0.58,n+0.30),Vector3(0.06,0.25,0.06),"#d8be80")
+		box3(site,Vector3(n*0.43,1.25,n+0.6),Vector3(1.8,0.26,0.08),"#128bc8")
+		for j in range(3):
+			box3(site,Vector3(n*0.43,0.08+j*0.016,n+0.35+j*0.16),Vector3(1.95,0.055,0.20),"#bdc7bf")
+		var sign:=Label3D.new()
+		sign.text="DATA CENTER"
+		sign.font_size=42
+		sign.pixel_size=0.005
+		sign.modulate=Color("#e8fff2")
+		site.add_child(sign)
+		sign.position=Vector3(n*0.43,1.25,n+0.65)
 	for i in range(model.size):
 		var x:float=float(i)+0.4
 		if absf(x-n*0.43)>1.0:
@@ -2185,11 +2220,16 @@ func make_world_bubbles()->void:
 	for i in range(3):
 		var p:=PanelContainer.new()
 		game_hud.add_child(p)
-		p.add_theme_stylebox_override("panel",style(Color("#f8fafcf2"),Color("#c8d7e8")))
+		p.add_theme_stylebox_override("panel",gradient_skin("dock"))
 		p.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		var l:=label("",16,MINT)
+		var line:=HBoxContainer.new()
+		line.add_theme_constant_override("separation",5)
+		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		p.add_child(line)
+		line.add_child(hud_icon(["hud_infra","hud_power","staff"][i],24))
+		var l:=label("",17,Color("#102c69"))
 		l.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		p.add_child(l)
+		line.add_child(l)
 		metric_panels.append(p)
 		metric_bubbles.append(l)
 
@@ -2197,13 +2237,13 @@ func update_world_bubbles()->void:
 	if metric_panels.size()!=3 or not is_instance_valid(camera):
 		return
 	var n:float=float(model.size)
-	var places:Array[Vector3]=[Vector3(n*0.50,2.15,0.5),Vector3(n-0.15,1.70,n-0.9),Vector3(-1.08,1.48,1.1)]
+	var places:Array[Vector3]=[Vector3(n*0.50,2.15,0.5),Vector3(n-0.15,1.70,n-0.9),Vector3(-1.05,1.48,2.7)]
 	var view:Vector2=get_viewport().get_visible_rect().size
 	for i in range(3):
 		var p:PanelContainer=metric_panels[i]
 		var target:Vector2=camera.unproject_position(places[i])
 		p.position=target-Vector2(p.size.x/2.0,p.size.y+12)
-		p.visible=not is_instance_valid(modal) and not is_instance_valid(title_screen) and target.x>20 and target.x<view.x-(40 if focus_mode else 356) and target.y>150 and target.y<view.y-166 and (model.devices.size()>0 if i!=2 else model.staff>0)
+		p.visible=not is_instance_valid(modal) and not is_instance_valid(title_screen) and target.x>20 and target.x<view.x-(40 if focus_mode else 356) and target.y>93 and target.y<view.y-166 and (model.devices.size()>0 if i!=2 else model.staff>0)
 
 func build_room_details(n:float)->void:
 	# Glass-partitioned control room, amber lounge, and an actual loading door.
@@ -2450,12 +2490,12 @@ func apply_lighting(dusk:bool)->void:
 		return
 	campus_env.background_color=Color("#707b88") if dusk else Color("#d4ddd6")
 	campus_env.ambient_light_color=Color("#b5b4ca") if dusk else Color("#f4e8d8")
-	campus_env.ambient_light_energy=0.30 if dusk else 0.36
+	campus_env.ambient_light_energy=0.30 if dusk else 0.44
 	sun.rotation_degrees=Vector3(-24,-65,0) if dusk else Vector3(-43,-47,0)
 	sun.light_color=Color("#ffc58c") if dusk else Color("#fff0d6")
-	sun.light_energy=0.65 if dusk else 0.72
+	sun.light_energy=0.60 if dusk else 0.63
 	fill_sun.light_color=Color("#a8b9d2") if dusk else Color("#d4e0e5")
-	fill_sun.light_energy=0.14 if dusk else 0.16
+	fill_sun.light_energy=0.14 if dusk else 0.22
 	for light in campus_lamps:
 		if is_instance_valid(light):
 			light.light_energy=0.9 if dusk else 0.18

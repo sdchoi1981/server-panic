@@ -42,3 +42,6 @@ Compact HUD, two clear review-company aisles with facing rack banks, perimeter c
 
 ## RC78 reference-led casual presentation rebuild
 User-supplied bright blue rounded casual campus concept. Rebuilt integrated top HUD with icon-first status chips, action glyphs, glossy outer frame, enlarged six-icon dock, paired staff portrait, framed company journey and opportunity. New rack enclosure/crown/status geometry, blue cloud entrance, rounded campus bands, lush foreground and brighter materials. Existing business.gd, save schema, commands and grid preserved. Visual acceptance pending; not an exact reconstruction of generated concept art. No video or release packaging.
+
+## RC79 sculpted casual fidelity pass
+New rounded equipment bodies, raised visible status bars and top vents, side/rear details, 3D dock and mascot imagery, glass office icon and layered opportunity render. Larger skinned staff with sculpt-following iris/pupil, safety trim and white hardhats; forward review poses use actual existing employees. Layered clustered foliage, flowering trees, fountain streams and planted foreground; remove duplicate legacy facade, disable transparent glazing shadow casts, revise lighting and reduce noise. Business rules and save schema unchanged. Visual quality and hardware performance pending; no packaging or videos.

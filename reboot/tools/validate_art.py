@@ -18,6 +18,7 @@ for i in range(20):
     assert len(model["meshes"])>=5 and len(model["materials"])>=3, stem
     png(p/(stem+".png"))
 for name in manifest["dock"]: png(p/("dock_"+name+".png"))
+for name in ["hud_mascot","hud_opportunity"]: png(p/(name+".png"))
 assert len(manifest["props"])==13
 for name in manifest["props"]:
     stem="prop_"+name

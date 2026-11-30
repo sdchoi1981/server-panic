@@ -56,13 +56,18 @@ def campus_shell(n,roof=False):
     front=pts[51:]+pts[:26]
     if not roof:
         slab("Continuous curved foundation",pts,-.21,.015,"cream")
-        band("Rounded low facade",pts,.10,.34,.19,"pearl",True)
+        band("Rounded low facade",pts,.08,.31,.28,"pearl",True)
+        band("Blue inset foundation",pts,.035,.075,.30,"blue",True)
         glazing("Cutaway low glazing",front,.34,.74)
         band("Rounded front window cap",front,.72,.91,.31,"pearl")
         band("Front cyan signature",front,.75,.79,.25,"led")
         glazing("High glass walls",back,.34,1.78)
-        band("Swept upper cream fascia",back,1.73,2.08,.43,"pearl")
-        band("Cyan signature band",back,1.78,1.84,.36,"led")
+        band("Swept upper cream fascia",back,1.70,2.12,.48,"pearl")
+        band("Cyan signature band",back,1.76,1.82,.49,"led")
+        for x in [n*.60,n*.82]:
+            cube("Visible roof-edge fan plinth",(x,-.18,2.13),(.61,.65,.12),"pearl",.055)
+            cyl("Visible roof-edge fan",(x,-.18,2.22),.22,.08,"steel")
+            cyl("Fan dark inset",(x,-.18,2.27),.17,.025,"black")
         for x in [-1.98,n-.09]:
             for y in [-.10,-n+.10]:
                 cube("Curved structural pier",(x,y,.53),(.23,.23,1.02),"pearl",.075)

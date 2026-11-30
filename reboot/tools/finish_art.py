@@ -45,13 +45,24 @@ for idx,role in enumerate(["technician","office"]):
     im=im.crop(bbox); im.thumbnail((170,270),Image.Resampling.LANCZOS)
     pair.alpha_composite(im,(10+idx*142+(170-im.width)//2,(320-im.height)//2+idx*12))
 pair.save(p/"dock_staff.png")
+opp=Image.new("RGBA",(320,320))
+rack=Image.open(p/"equipment_00.png").convert("RGBA")
+for x,y,size in [(91,18,144),(12,91,144),(166,91,144)]:
+    item=rack.resize((size,size),Image.Resampling.LANCZOS)
+    opp.alpha_composite(item,(x,y))
+opp.save(p/"hud_opportunity.png")
+mascot=Image.open(p/"hud_mascot.png").convert("RGBA")
+bbox=mascot.getchannel("A").point(lambda x:255 if x>12 else 0).getbbox()
+mascot=mascot.crop(bbox); mascot.thumbnail((300,300),Image.Resampling.LANCZOS)
+square=Image.new("RGBA",(320,320));square.alpha_composite(mascot,((320-mascot.width)//2,(320-mascot.height)//2))
+square.save(p/"hud_mascot.png")
 # Contact sheet of the actual baked assets, not concept art.
 from PIL import ImageFont
 files=sorted(p.glob("prop_*.png"))+sorted(p.glob("equipment_*.png"))+sorted(p.glob("dock_*.png"))
 cols=6; cell_w=240; cell_h=250
 sheet=Image.new("RGB",(cols*cell_w,60+((len(files)+cols-1)//cols)*cell_h),"#e8e9df")
 draw=ImageDraw.Draw(sheet)
-draw.text((24,20),"RC78 | reference-style casual production assets",fill="#173b65")
+draw.text((24,20),"RC79 | sculpted casual game production assets",fill="#173b65")
 for i,file in enumerate(files):
     x=i%cols*cell_w; y=60+i//cols*cell_h
     draw.rounded_rectangle((x+8,y+6,x+cell_w-8,y+cell_h-6),18,fill="#ffffff",outline="#c0c7b6",width=2)
