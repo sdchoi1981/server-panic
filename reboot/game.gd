@@ -332,8 +332,8 @@ func button(text:String,cb:Callable,primary:bool=false)->Button:
 	b.add_theme_color_override("font_hover_color",Color.WHITE if primary else Color("#215caa"))
 	b.add_theme_color_override("font_pressed_color",Color("#215caa"))
 	b.add_theme_color_override("font_focus_color",Color.WHITE if primary else CREAM)
-	b.add_theme_color_override("icon_normal_color",Color.WHITE if primary else Color("#306bb7"))
-	b.add_theme_color_override("icon_hover_color",Color("#306bb7"))
+	for state in ["normal","hover","pressed","focus","hover_pressed"]:
+		b.add_theme_color_override("icon_"+state+"_color",Color.WHITE)
 	b.pressed.connect(func():play_cue("click"))
 	b.pressed.connect(cb)
 	return b
@@ -388,7 +388,7 @@ func setup_ui()->void:
 		icon.texture=load("res://art/"+{"COMPANY":"rank","CASH":"cash","DAILY PROFIT":"upgrade","REPUTATION":"staff","DAY":"day"}[key]+".svg")
 		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size=Vector2(20,20)
+		icon.custom_minimum_size=Vector2(26,26)
 		stat_title.add_child(icon)
 		stat_title.add_child(label(key,13,Color("#67778d")))
 		var value:=label("",23,Color("#16754f") if key=="DAILY PROFIT" else CREAM)
@@ -483,10 +483,10 @@ func setup_ui()->void:
 		b.add_theme_font_size_override("font_size",24)
 		b.icon=load("res://art/"+key.to_lower()+".svg")
 		b.expand_icon=true
-		b.add_theme_constant_override("icon_max_width",42)
+		b.add_theme_constant_override("icon_max_width",48)
 		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size.y=72
+		b.custom_minimum_size.y=78
 		b.tooltip_text={"Equipment":"Build and place equipment (B)","Clients":"Review customer contracts (C)","Staff":"Manage technicians","Rooms":"Furnish the facility","Upgrade":"Inspect and upgrade equipment","Expand":"Grow your company"}[key]
 		b.add_theme_font_size_override("font_size",19)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -1101,6 +1101,9 @@ func build_shop(v:VBoxContainer)->void:
 			shop_group=group
 			shop_choice=shop_indices()[0]
 			open_menu("Equipment"),i==shop_group)
+		tab.icon=load("res://art/"+["compute","ups","cooling","firewall","network"][i]+".svg")
+		tab.expand_icon=true
+		tab.add_theme_constant_override("icon_max_width",34)
 		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tabs.add_child(tab)
 	var split:=HBoxContainer.new()
