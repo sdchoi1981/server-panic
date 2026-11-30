@@ -38,6 +38,7 @@ var staff_rigs:Array[Dictionary]=[]
 var imported_staff_count:int=0
 var imported_campus:bool=false
 var staff_motion_samples:int=0
+var staff_capture_pose:bool=false
 var materials:Dictionary={}
 var model_cache:Dictionary={}
 var asset_count:int=0
@@ -981,7 +982,7 @@ func _process(delta:float)->void:
 	update_world_bubbles()
 	if is_instance_valid(notice) and phase>notice_until:
 		notice.hide()
-	for i in range(staff_nodes.size()):
+	for i in range(staff_nodes.size() if not staff_capture_pose else 0):
 		var p:Node3D=staff_nodes[i]
 		var span:float=maxf(1.0,float(model.size)-1.0)
 		var checking:bool=fposmod(phase+i*1.2,9.0)>7.0
@@ -1186,13 +1187,32 @@ func capture_reboot()->void:
 	var saved_transform:Transform3D=camera.transform
 	var saved_size:float=camera.size
 	if staff_nodes.size()>0:
-		var target:Vector3=staff_nodes[0].position+Vector3(0,0.45,0)
-		camera.position=target+Vector3(2.2,1.8,3.2)
+		# Inspection-only lineup in a clear aisle, not a simulation state change.
+		staff_capture_pose=true
+		var previous_transforms:Array[Transform3D]=[]
+		var previous_running:bool=running
+		running=false
+		var n:float=float(model.size)
+		var lineup:Vector3=Vector3(n*0.5,0.10,n+1.72)
+		for i in range(staff_nodes.size()):
+			var worker:Node3D=staff_nodes[i]
+			previous_transforms.append(worker.transform)
+			worker.position=lineup+Vector3((i-float(staff_nodes.size()-1)*0.5)*0.67,0,0)
+			worker.rotation=Vector3.ZERO
+			animate_imported_staff(i,0.0,false,i%2==1)
+		var target:Vector3=lineup+Vector3(0,0.47,0)
+		camera.position=target+Vector3(0.15,1.0,3.7)
 		camera.look_at(target)
-		camera.size=3.0
+		camera.size=2.1
+		game_hud.hide()
 		if not await save_frame("staff-closeup"):
 			get_tree().quit(1)
 			return
+		game_hud.show()
+		for i in range(staff_nodes.size()):
+			staff_nodes[i].transform=previous_transforms[i]
+		staff_capture_pose=false
+		running=previous_running
 	camera.transform=saved_transform
 	camera.size=saved_size
 	toggle_focus()

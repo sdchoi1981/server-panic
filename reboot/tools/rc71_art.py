@@ -111,6 +111,26 @@ def staff_rig(role):
     elif role=="office":
         M["skin"]=mat("office complexion",(.83,.56,.37),0,.58)
     character(office=role in ["office","manager"])
+    if role=="manager":
+        # Manager is a distinct tailored-jacket model, not a duplicate office worker.
+        for obj in list(bpy.context.scene.objects):
+            if obj.type!="MESH": continue
+            if obj.name.startswith(("Body","Sleeve")):
+                obj.data.materials.clear(); obj.data.materials.append(M["uniform"])
+            if obj.name.startswith("Bun"):
+                bpy.data.objects.remove(obj,do_unlink=True)
+            elif obj.name.startswith("Hair sweep"):
+                obj.scale.z*=.65
+            elif obj.name.startswith("Tablet"):
+                obj.scale*=.75
+        cube("White shirt insert",(0,-.132,.47),(.095,.025,.17),"pearl",.012)
+        cube("Orange tie",(0,-.153,.46),(.038,.016,.12),"gold",.009)
+        for side in [-1,1]:
+            lapel=cube("Jacket lapel",(side*.065,-.151,.49),(.055,.025,.16),"steel",.009)
+            lapel.rotation_euler.y=side*.23
+        for side in [-1,1]:
+            tube("Glasses rim",[(side*.087+.047*math.cos(k*math.tau/12),-.220,.765+.056*math.sin(k*math.tau/12)) for k in range(13)],.008,"shell")
+        rod("Glasses bridge",(-.04,-.221,.77),(.04,-.221,.77),.009,"shell")
     objs=[o for o in bpy.context.scene.objects if o.type=="MESH"]
     root=pivot("StaffRig",(0,0,0),[])
     def choose(prefix,side): return [o for o in objs if o.name.startswith(prefix) and o.location.x*side>0]
