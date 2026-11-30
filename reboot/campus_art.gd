@@ -128,3 +128,110 @@ func animate(root:Node3D,t:float,moving:bool)->void:
 		var limb_node:=rig.get_node_or_null(key) as Node3D
 		if limb_node!=null:
 			limb_node.rotation.x=wave if key in ["LegL","ArmR"] else -wave
+
+# RC68 original interior asset collection; proportions fit the existing campus layout.
+const INTERIOR_PROPS=["desk","monitor","keyboard","chair","sofa","coffee","shelf","lamp","plant"]
+
+func interior_prop(parent:Node3D,key:String,at:Vector3,target:float,by_height:bool,yaw:float)->Node3D:
+	var root:=Node3D.new()
+	parent.add_child(root)
+	root.position=at
+	root.rotation.y=yaw
+	var p:=Node3D.new()
+	root.add_child(p)
+	var width:float=1.0
+	var height:float=1.0
+	match key:
+		"desk":
+			width=1.0
+			height=0.38
+			block(p,Vector3(0,0.35,0),Vector3(1.0,0.055,0.48),"#e4eaf0")
+			block(p,Vector3(0,0.31,-0.17),Vector3(0.90,0.055,0.09),"#66788c")
+			for x in [-0.42,0.42]:
+				for z in [-0.18,0.18]:
+					block(p,Vector3(x,0.16,z),Vector3(0.045,0.32,0.045),"#526275")
+			block(p,Vector3(0.30,0.19,0),Vector3(0.24,0.25,0.38),"#c4d0dd")
+			for y in [0.14,0.23]:
+				block(p,Vector3(0.30,y,0.198),Vector3(0.19,0.018,0.014),"#71869a")
+		"monitor":
+			width=1.0
+			height=0.68
+			block(p,Vector3(0,0.035,0),Vector3(0.48,0.07,0.27),"#536174")
+			block(p,Vector3(0,0.18,-0.04),Vector3(0.11,0.26,0.10),"#68798b")
+			block(p,Vector3(0,0.42,0),Vector3(1.0,0.50,0.085),"#26364a")
+			block(p,Vector3(0,0.42,0.047),Vector3(0.92,0.42,0.012),"#426b94")
+			block(p,Vector3(-0.28,0.42,0.057),Vector3(0.22,0.33,0.008),"#729ec7")
+			for i in range(5):
+				var bar:float=0.06+float((i*7)%4)*0.055
+				block(p,Vector3(-0.04+i*0.09,0.25+bar/2.0,0.058),Vector3(0.055,bar,0.008),"#b1d8fa")
+		"keyboard":
+			width=1.0
+			height=0.08
+			block(p,Vector3(0,0.03,0),Vector3(1.0,0.06,0.36),"#2e4054")
+			for x in range(11):
+				for z in range(3):
+					block(p,Vector3(-0.44+x*0.087,0.067,-0.115+z*0.09),Vector3(0.068,0.012,0.064),"#c6d3e1")
+		"chair":
+			width=0.62
+			height=1.0
+			for i in range(5):
+				var a:float=TAU*i/5.0
+				var tip:=Vector3(cos(a)*0.25,0.055,sin(a)*0.25)
+				limb(p,Vector3(0,0.10,0),tip,0.027,0.027,"#546578")
+				oval(p,tip,Vector3(0.09,0.10,0.09),"#293747")
+			limb(p,Vector3(0,0.08,0),Vector3(0,0.48,0),0.065,0.045,"#718599")
+			oval(p,Vector3(0,0.48,0),Vector3(0.49,0.13,0.47),"#425875")
+			oval(p,Vector3(0,0.76,-0.19),Vector3(0.48,0.48,0.13),"#425875")
+			for x in [-0.27,0.27]:
+				block(p,Vector3(x,0.58,0),Vector3(0.045,0.22,0.045),"#62758b")
+				block(p,Vector3(x,0.69,0),Vector3(0.08,0.055,0.30),"#34465b")
+		"sofa":
+			width=1.0
+			height=0.55
+			for x in [-0.39,0.39]:
+				for z in [-0.20,0.20]:
+					block(p,Vector3(x,0.045,z),Vector3(0.075,0.09,0.075),"#526477")
+			block(p,Vector3(0,0.17,0),Vector3(1.0,0.20,0.53),"#6d8dae")
+			for x in [-0.21,0.21]:
+				oval(p,Vector3(x,0.28,0.035),Vector3(0.42,0.14,0.46),"#b4c7da")
+				oval(p,Vector3(x,0.38,-0.18),Vector3(0.43,0.32,0.18),"#9bb4cf")
+			for x in [-0.45,0.45]:
+				oval(p,Vector3(x,0.32,0),Vector3(0.16,0.25,0.55),"#799abb")
+		"coffee":
+			width=1.0
+			height=0.50
+			limb(p,Vector3(0,0.02,0),Vector3(0,0.10,0),0.33,0.20,"#63788e")
+			limb(p,Vector3(0,0.10,0),Vector3(0,0.43,0),0.065,0.065,"#53677b")
+			limb(p,Vector3(0,0.43,0),Vector3(0,0.49,0),0.50,0.50,"#e5eaf0")
+			block(p,Vector3(-0.12,0.51,0),Vector3(0.20,0.04,0.28),"#7298c7")
+		"shelf":
+			width=0.52
+			height=1.0
+			for x in [-0.25,0.25]:
+				block(p,Vector3(x,0.50,0),Vector3(0.035,1.0,0.30),"#7f92a8")
+			for y in [0.05,0.36,0.67,0.98]:
+				block(p,Vector3(0,y,0),Vector3(0.52,0.04,0.30),"#e4eaf1")
+			for j in range(4):
+				block(p,Vector3(-0.17+j*0.095,0.48,0),Vector3(0.065,0.20,0.20),["#6086b5","#a1b4cd","#d4a670","#74899e"][j])
+			block(p,Vector3(0,0.18,0),Vector3(0.39,0.20,0.25),"#aab9c9")
+		"lamp":
+			width=0.36
+			height=1.0
+			limb(p,Vector3(0,0.02,0),Vector3(0,0.05,0),0.18,0.18,"#607589")
+			limb(p,Vector3(0,0.05,0),Vector3(0,0.80,0),0.025,0.025,"#65788a")
+			limb(p,Vector3(0,0.78,0),Vector3(0,1.0,0),0.18,0.115,"#e5e8ea")
+		"plant":
+			width=0.72
+			height=1.0
+			limb(p,Vector3(0,0.02,0),Vector3(0,0.35,0),0.18,0.25,"#c4d1df")
+			limb(p,Vector3(0,0.35,0),Vector3(0,0.38,0),0.22,0.22,"#5d5348")
+			for j in range(6):
+				var a:float=TAU*j/6.0
+				var tip:=Vector3(cos(a)*0.24,0.67+float(j%2)*0.16,sin(a)*0.24)
+				limb(p,Vector3(0,0.35,0),tip,0.016,0.010,"#527b57")
+				var leaf:=oval(p,tip,Vector3(0.23,0.38,0.10),["#557c59","#73956b","#8da77a"][j%3])
+				leaf.rotation.y=-a
+				leaf.rotation.z=0.40
+	var factor:float=target/(height if by_height else width)
+	p.scale=Vector3.ONE*factor
+	return root

@@ -1280,6 +1280,9 @@ func play_cue(key:String)->void:
 
 # Fit genuine imported meshes to the world scale using their combined local AABB.
 func place_asset(parent:Node3D,key:String,pos:Vector3,target:float,by_height:bool,yaw:float=0.0)->Node3D:
+	if key in CampusArt.INTERIOR_PROPS:
+		asset_count+=1
+		return campus_art.interior_prop(parent,key,pos,target,by_height,yaw)
 	if not model_cache.has(key):
 		var path:String="res://assets/models/"+key+".glb"
 		var resource:Resource=load(path)
