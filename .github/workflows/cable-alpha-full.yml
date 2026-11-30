@@ -1,0 +1,59 @@
+name: Cable Alpha full game validation
+on:
+  pull_request:
+    branches: [main]
+    paths: ['cable_cleanup_v1.0_alpha.zip']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and unpack exact Alpha package
+        run: |
+          echo '45178d9844b6bb2fa2cc17d5ba44ebcebdd7d97cbca212acc9f0e4dd29080c62  cable_cleanup_v1.0_alpha.zip' | sha256sum --check
+          unzip -q cable_cleanup_v1.0_alpha.zip -d /tmp/alpha
+          test -f /tmp/alpha/cable_cleanup_prototype/project.godot
+      - name: Install Godot and software rendering dependencies
+        run: |
+          curl --fail --location --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.4.1-stable_linux.x86_64
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+      - name: Import full project
+        run: |
+          set -euo pipefail
+          timeout 180 /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --headless --path /tmp/alpha/cable_cleanup_prototype --editor --import --quit 2>&1 | tee /tmp/alpha/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/alpha/import.log; then exit 1; fi
+      - name: Execute full Alpha test suite
+        run: |
+          set -euo pipefail
+          for test in constraints rope visual interaction alpha smoke; do
+            timeout 180 /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --headless --path /tmp/alpha/cable_cleanup_prototype --script "res://tests/$test.gd" 2>&1 | tee "/tmp/alpha/$test.log"
+            grep -q '^PASS:' "/tmp/alpha/$test.log"
+            if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:' "/tmp/alpha/$test.log"; then exit 1; fi
+          done
+      - name: Capture 16 actual engine screenshots
+        run: |
+          set -euo pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --path /tmp/alpha/cable_cleanup_prototype --rendering-method gl_compatibility --resolution 1280x800 --script res://tests/capture.gd 2>&1 | tee /tmp/alpha/capture.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:' /tmp/alpha/capture.log; then exit 1; fi
+          test "$(find /tmp/alpha/cable_cleanup_prototype/captures -name '*.png' | wc -l)" -eq 16
+      - name: Upload real engine captures
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cable-alpha-engine-screenshots
+          path: /tmp/alpha/cable_cleanup_prototype/captures/*.png
+          if-no-files-found: error
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cable-alpha-test-logs
+          path: /tmp/alpha/*.log
+          if-no-files-found: ignore
