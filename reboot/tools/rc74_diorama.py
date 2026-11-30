@@ -4,12 +4,12 @@ import numpy as np
 def rc74_materials():
     pilot_materials()
     for key,color,roughness in [
-        ("pilot_skin",(.73,.43,.26),.79),("pilot_blue",(.065,.19,.32),.89),
+        ("pilot_skin",(.73,.43,.26),.79),("pilot_blue",(.035,.26,.66),.58),
         ("pilot_dark",(.036,.072,.12),.88),("pilot_seam",(.14,.29,.42),.86),
-        ("pilot_hair",(.085,.038,.021),.84),("pilot_eye",(.025,.016,.014),.47),
-        ("pilot_helmet",(.86,.51,.095),.76),("pilot_belt",(.26,.105,.043),.86),
+        ("pilot_hair",(.085,.038,.021),.84),("pilot_eye",(.025,.016,.014),.23),
+        ("pilot_helmet",(.91,.94,.99),.40),("pilot_belt",(.26,.105,.043),.86),
         ("pilot_shoe",(.075,.053,.038),.84),("pilot_sole",(.10,.085,.065),.94),
-        ("pilot_glint",(.90,.83,.68),.72),("pilot_badge",(.80,.83,.77),.82)]:
+        ("pilot_glint",(.90,.83,.68),.72),("pilot_badge",(.025,.45,.92),.42)]:
         M[key]=mat(key,color,0,roughness)
 def rc74_sweep(name,sections,material):
     # Elliptical cross-sections perpendicular to a smooth centerline, not a chain of spheres.
@@ -104,10 +104,10 @@ def rc75_folds(obj,kind):
             sleeve=max(0,min(1,(abs(x)-.135)/.09))
             elbow=math.exp(-((z-.435)/.048)**2)
             waist=math.exp(-((z-.357)/.035)**2)*(1-sleeve)
-            amp=.0035*(sleeve*elbow*math.sin((z+.15*abs(x))*180)+waist*math.sin((z+.19*x)*150))
+            amp=.0018*(sleeve*elbow*math.sin((z+.15*abs(x))*180)+waist*math.sin((z+.19*x)*150))
         else:
             knee=math.exp(-((z-.18)/.047)**2)
-            amp=.0025*knee*math.sin((z+.16*abs(x))*155)
+            amp=.0015*knee*math.sin((z+.16*abs(x))*155)
         # World transform is identity after union; fold only on front and back surfaces.
         p.y+=amp*max(-1,min(1,y/.045))
     obj.data.update()
@@ -116,11 +116,14 @@ def rc74_engineer(role="technician"):
     assert role in ["technician","server","office","manager"]
     work=role in ["technician","server"]
     for key,color in {
-        "server":{"pilot_blue":(.085,.255,.265),"pilot_helmet":(.76,.76,.66),"pilot_skin":(.49,.25,.13),"pilot_hair":(.043,.026,.018)},
+        "server":{"pilot_blue":(.035,.38,.60),"pilot_helmet":(.90,.93,.98),"pilot_skin":(.49,.25,.13),"pilot_hair":(.043,.026,.018)},
         "office":{"pilot_blue":(.76,.67,.52),"pilot_dark":(.22,.30,.29),"pilot_skin":(.82,.51,.34),"pilot_hair":(.25,.10,.038)},
         "manager":{"pilot_blue":(.115,.155,.18),"pilot_dark":(.075,.10,.12),"pilot_skin":(.65,.37,.22),"pilot_hair":(.15,.12,.10)}
     }.get(role,{}).items():
         M[key]=mat(key,color,0,.84)
+    M["eye_white"]=mat("eye white",(.94,.91,.85),0,.32)
+    M["eye_iris"]=mat("warm iris",(.25,.10,.037),0,.28)
+    M["safety_trim"]=mat("orange safety trim",(1,.36,.025),0,.48)
     for key,color in [("role_shirt",(.84,.79,.67)),("role_tie",(.57,.20,.08)),("role_screen",(.06,.32,.30)),("role_frame",(.09,.12,.14)),("role_paper",(.86,.80,.67)),("role_glasses",(.19,.13,.075))]:
         M[key]=mat(key,color,0,.68)
     shirt=[pilot_shape("Tailored jacket torso",[(.29,.105,.075,0),(.34,.146,.098,0),(.43,.153,.109,0),(.53,.165,.106,0),(.59,.148,.087,0),(.63,.085,.063,0)],"pilot_blue")]
@@ -144,7 +147,7 @@ def rc74_engineer(role="technician"):
         attach(B("Rubber sole",(s*.09,-.052,.018),(.092,.135,.016),"pilot_sole"),"Foot"+side)
         attach(tube("Boot welt",[(s*.09-.078,-.079,.037),(s*.09,-.17,.037),(s*.09+.078,-.079,.037)],.005,"pilot_sole"),"Foot"+side)
         if work: attach(tube("Stitched bib strap",[(s*.085,-.060,.603),(s*.083,-.101,.54),(s*.083,-.116,.46)],.020,"pilot_dark"),"Spine")
-        if work: attach(cube("Painted brass buckle",(s*.083,-.127,.52),(.039,.020,.038),"pilot_helmet",.009),"Spine")
+        if work: attach(cube("Painted brass buckle",(s*.083,-.127,.52),(.039,.020,.038),"safety_trim",.009),"Spine")
         attach(tube("Sleeve cuff seam",[(s*.245-.043,-.038,.337),(s*.245,-.058,.335),(s*.245+.043,-.038,.337)],.006,"pilot_seam"),"Forearm"+side)
         if role=="technician": attach(cube("Tool pouch",(s*.136,-.021,.316),(.077,.102,.087),"pilot_belt",.021),"Hips")
     if work:
@@ -173,7 +176,7 @@ def rc74_engineer(role="technician"):
     # Slightly smaller head, flatter broad cheeks, sculpted chin and painted expression.
     head=pilot_shape("Miniature portrait",[(.626,.045,.05,0),(.651,.090,.085,-.015),(.691,.157,.141,-.020),(.745,.207,.180,-.007),(.815,.227,.202,.004),(.892,.229,.202,.012),(.960,.194,.174,.022),(1.004,.128,.109,.027),(1.025,.025,.025,.027)],"pilot_skin")
     ears=[B("Ear",(s*.217,.005,.810),(.036,.040,.052),"pilot_skin") for s in [-1,1]]
-    nose=B("Subtle nose",(0,-.192,.790),(.023,.025,.024),"pilot_skin")
+    nose=B("Subtle nose",(0,-.192,.790),{"technician":(.023,.025,.024),"server":(.028,.028,.021),"office":(.019,.023,.022),"manager":(.027,.029,.030)}[role],"pilot_skin")
     skin=rc74_smooth(pilot_union("Hand painted continuous portrait",[head,nose]+ears,.0045,"pilot_skin"),10)
     rc74_uv_texture(skin,"pilot_skin","face")
     smile_points=[rc75_surface_point(skin,x,.733+5.6*x*x,.0010) for x in [-.042,-.035,-.025,-.012,0,.012,.025,.035,.042]]
@@ -181,12 +184,20 @@ def rc74_engineer(role="technician"):
     attach(tube("Fine sculpt-following smile",smile_points,.0035,"pilot_mouth"),"Head")
     for s in [-1,1]:
         ep=rc75_surface_point(skin,s*.078,.844,.002)
-        attach(B("Small inset eye",ep,(.026,.009,.035),"pilot_eye"),"Head")
-        attach(B("Tiny painted catchlight",(ep[0]-.007,ep[1]-.008,ep[2]+.012),(.006,.0025,.007),"pilot_glint"),"Head")
+        attach(B("Rounded eye white",ep,(.042,.015,.048),"eye_white"),"Head")
+        attach(B("Warm iris",(ep[0],ep[1]-.013,ep[2]),(.029,.009,.034),"eye_iris"),"Head")
+        attach(B("Dark pupil",(ep[0],ep[1]-.021,ep[2]),(.020,.006,.025),"pilot_eye"),"Head")
+        attach(B("Eye catchlight",(ep[0]-.009,ep[1]-.026,ep[2]+.012),(.009,.003,.010),"pilot_glint"),"Head")
+        attach(B("Secondary eye catchlight",(ep[0]+.010,ep[1]-.026,ep[2]-.013),(.004,.002,.005),"pilot_glint"),"Head")
         attach(tube("Tapered brow",[(s*.052,-.180,.896),(s*.077,-.192,.907),(s*.102,-.182,.899)],.006,"pilot_hair"),"Head")
     hair=[B("Hair cap",(0,.054,.927),(.228,.184,.109),"pilot_hair"),B("Hair back",(0,.10,.863),(.205,.119,.143),"pilot_hair")]
     for s in [-1,1]:hair.append(B("Side lock",(s*.197,.004,.872),(.043,.088,.084),"pilot_hair"))
-    hair.append(B("Swept fringe",(-.067,-.127,.932),(.147,.064,.052),"pilot_hair"))
+    if role=="manager":
+        hair.append(B("Combed short fringe",(.035,-.118,.941),(.157,.055,.036),"pilot_hair"))
+    elif role=="office":
+        hair.append(B("Side-swept fringe",(.095,-.128,.935),(.115,.065,.051),"pilot_hair"))
+    else:
+        hair.append(B("Swept fringe",(-.067,-.127,.932),(.147,.064,.052),"pilot_hair"))
     if role=="office":
         hair.append(B("Swept side part",(.06,-.102,.974),(.162,.099,.073),"pilot_hair"))
         hair.append(B("Low tied bun",(0,.205,.879),(.090,.088,.100),"pilot_hair"))
@@ -216,7 +227,7 @@ def rc74_engineer(role="technician"):
     elif role=="manager":
         for s in [-1,1]:
             x=s*.078
-            attach(tube("Thin spectacle rim",[(x+.039*math.cos(j*math.tau/24),-.210,.844+.048*math.sin(j*math.tau/24)) for j in range(25)],.0045,"role_glasses"),"Head")
+            attach(tube("Thin spectacle rim",[(x+.047*math.cos(j*math.tau/24),-.231,.844+.048*math.sin(j*math.tau/24)) for j in range(25)],.0045,"role_glasses"),"Head")
             attach(tube("Spectacle temple",[(x+s*.039,-.21,.85),(s*.206,-.06,.858),(s*.227,.015,.84)],.0045,"role_glasses"),"Head")
         attach(tube("Spectacle bridge",[(-.039,-.214,.85),(0,-.218,.86),(.039,-.214,.85)],.0045,"role_glasses"),"Head")
     if role in ["server","office","manager"]:

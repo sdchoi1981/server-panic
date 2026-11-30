@@ -74,24 +74,25 @@ def fan(x,z,r,y=-.366):
         blade.rotation_euler.y=-a+.35
     cyl("Fan hub",(x,y-.052,z),r*.24,.03,"blue",True)
 def housing(h,utility=False):
-    cube("Recessed plinth",(0,0,.035),(.75,.76,.07),"rubber",.025)
-    cube("Rounded continuous enclosure",(0,0,h/2+.06),(.76,.74,h),"white" if utility else "shell",.105)
-    cube("Integrated rounded crown",(0,0,h-.005),(.74,.71,.19),"steel",.075)
-    for j in range(4): cube("Top cooling vent",(-.18+j*.12,0,h+.092),(.065,.33,.014),"black",.004)
-    cube("Recessed front",(0,-.345,h/2+.06),(.59,.075,h*.86),"black",.025)
-    for side in [-1,1]:
-        cube("Rack extrusion",(side*.31,-.355,h/2+.06),(.045,.07,h*.93),"steel",.01)
-        cube("Side service cover",(side*.35,0,h*.52),(.026,.55,h*.73),"shell" if utility else "steel")
-        for j in range(8):
-            cube("Side ventilation",(side*.366,0,h*.35+j*h*.045),(.012,.38,.016),"black",.003)
-        for z in [.13,h-.04]: screw(side*.31,z)
-    for k in range(3):
-        cube("Amber side accent",(.382,-.02,h*.42+k*.12),(.035,.32,.075),"gold",.016)
-    cube("Rear access panel",(0,.35,h/2+.06),(.55,.035,h*.8),"black")
+    cube("Soft rubber plinth",(0,0,.035),(.77,.77,.07),"rubber",.032)
+    cube("Rounded continuous enclosure",(0,.015,h/2+.06),(.82,.77,h),"white" if utility else "shell",.167)
+    cube("Rounded crown",(0,.015,h-.015),(.79,.74,.22),"steel",.098)
     for j in range(4):
-        cube("Rear connector",(0,.374,h*.23+j*h*.15),(.39,.025,.045),"steel")
+        cube("Visible top cooling vent",(-.18+j*.12,.025,h+.101),(.058,.31,.023),"black",.009)
+    cube("Deep front face",(0,-.382,h/2+.055),(.64,.085,h*.84),"black",.065)
+    for side in [-1,1]:
+        cube("Rounded rack corner rail",(side*.339,-.393,h/2+.06),(.09,.092,h*.86),"steel",.042)
+        for j in range(5):
+            cube("Visible side ventilation",(side*.416,.025,h*.31+j*h*.085),(.024,.35,.028),"black",.008)
+        cube("Side cyan status window",(side*.421,.025,h*.73),(.030,.35,.055),"led",.012)
+    for j in range(2):
+        cube("Rounded amber side light",(.428,-.025,h*.46+j*.13),(.035,.27,.054),"gold",.014)
+    cube("Rear access panel",(0,.402,h/2+.06),(.56,.052,h*.77),"steel",.038)
+    for j in range(4):
+        cube("Rear connector",(0,.438,h*.27+j*h*.13),(.37,.026,.044),"black",.008)
+    cube("Rear service indicator",(.17,.444,h*.82),(.072,.026,.055),"led",.012)
 def row(z,h,count,accent="led"):
-    cube("Removable module",(0,-.38,z),(.55,.065,h),"shell",.025)
+    cube("Removable module",(0,-.430,z),(.55,.065,h),"shell",.028)
     for j in range(count):
         x=-.24+(j+.5)*.48/count
         cube("Hot swap tray",(x,-.424,z),(.42/count,.045,h*.65),"steel",.012)
@@ -162,8 +163,8 @@ def equipment(i):
     if i in [0,1,6,9,11]:
         for j in range({0:5,1:4,6:3,9:3,11:5}[i]):
             z=.24+j*(h-.38)/max(1,{0:5,1:4,6:3,9:3,11:5}[i]-1)
-            cube("Chunky illuminated status band",(-.045,-.475,z),(.31,.022,.050),"led",.010)
-            cube("Service LED",(.19,-.475,z),(.041,.025,.041),"green",.009)
+            cube("Chunky illuminated status band",(-.055,-.488,z),(.36,.030,.081),"led",.015)
+            cube("Service LED",(.22,-.488,z),(.063,.029,.063),"gold",.013)
     for obj in list(bpy.context.scene.objects):
         if obj.type=="MESH":
             obj.location.z*=.79
@@ -173,15 +174,24 @@ def dock(key):
     if key=="equipment":
         for j in range(3):
             z=.17+j*.27
-            cube("Server module",(0,0,z),(.98,.66,.24),"shell",.06)
-            cube("Silver module edge",(0,0,z+.12),(.98,.66,.045),"steel",.02)
-            cube("Bright status bar",(-.07,-.345,z),(.56,.035,.067),"led",.015)
-            cube("Health light",(.30,-.347,z),(.055,.035,.055),"green",.012)
+            cube("Server module",(0,0,z),(.98,.66,.24),"blue",.105)
+            cube("Rounded module shoulder",(0,0,z+.085),(.96,.65,.09),"shell",.035)
+            cube("Bright status bar",(-.09,-.348,z),(.48,.045,.085),"led",.020)
+            for x in [.23,.36]: sphere("Round gold status light",(x,-.351,z),(.045,.025,.045),"gold")
         return .86
     if key=="rooms":
         cube("Room foundation",(0,0,.04),(1.25,1.0,.08),"steel",.03)
-        cube("Back wall",(0,.46,.45),(1.25,.08,.85),"white",.03)
-        cube("Side wall",(-.58,0,.45),(.08,1.0,.85),"white",.03)
+        extra_palette()
+        cube("Back glazing",(0,.46,.45),(1.25,.035,.76),"pane",.013)
+        cube("Side glazing",(-.58,0,.45),(.035,1.0,.76),"pane",.013)
+        for x in [-.58,0,.58]: cube("Blue glass upright",(x,.46,.46),(.055,.06,.84),"blue",.020)
+        for y in [-.46,0,.46]: cube("Side glass upright",(-.58,y,.46),(.06,.055,.84),"blue",.020)
+        cube("Back header",(0,.46,.87),(1.27,.095,.09),"blue",.030)
+        cube("Side header",(-.58,0,.87),(.095,1.0,.09),"blue",.030)
+        cyl("Plant pot",(.43,-.16,.14),.12,.18,"cream")
+        for j in range(5):
+            t=j*math.tau/5
+            sphere("Plant leaf",(.43+.10*math.cos(t),-.16+.10*math.sin(t),.29),(.10,.065,.13),"leaf")
         cube("Desk surface",(0,.12,.43),(.85,.47,.07),"white")
         for x in [-.33,.33]:
             for y in [-.05,.29]: cube("Desk leg",(x,y,.23),(.06,.06,.40),"steel")
@@ -211,30 +221,32 @@ def dock(key):
             cube("ID badge",(x+.07,y-.13,.46),(.07,.025,.10),"steel")
         return .95
     if key=="clients":
-        cube("Briefcase",(0,0,.43),(1.06,.34,.70),"blue",.05)
-        cube("Lid seam",(0,-.18,.54),(1.0,.025,.055),"steel")
-        cube("Lock",(0,-.20,.48),(.18,.045,.13),"gold",.02)
+        cube("Briefcase",(0,0,.43),(1.06,.39,.70),"blue",.125)
+        cube("Lid seam",(0,-.207,.54),(.94,.026,.043),"shell",.014)
+        cube("Lock",(0,-.23,.48),(.18,.045,.13),"gold",.024)
         for x in [-.22,.22]: rod("Handle support",(x,0,.76),(x,0,.94),.045,"steel")
-        rod("Handle",(-.22,0,.94),(.22,0,.94),.065,"gold")
+        tube("Rounded carry handle",[(-.22,0,.80),(-.22,0,.94),(0,0,.98),(.22,0,.94),(.22,0,.80)],.062,"gold")
         for x,z,r in [(-.13,.40,.12),(0,.47,.16),(.15,.40,.12)]:
-            sphere("Cloud badge",(x,-.205,z),(r,.05,r*.8),"white")
+            sphere("Cloud badge",(x,-.243,z),(r,.05,r*.8),"white")
         return 1.0
     if key=="upgrade":
         for j in range(3):
             h=.32+j*.25; x=-.42+j*.42
-            cube("Growth column",(x,0,h/2),(.35,.43,h),["steel","blue","green"][j],.035)
-        return 1.05
+            cube("Growth column",(x,0,h/2),(.35,.43,h),["steel","blue","green"][j],.055)
+        tube("Rising arrow",[(-.50,-.22,.49),(-.16,-.22,.70),(.19,-.22,.86),(.55,-.22,1.14)],.078,"green")
+        for x,z in [(.33,1.14),(.55,.92)]:rod("Arrow tip",(x,-.22,z),(.55,-.22,1.14),.078,"green")
+        return 1.27
     for x in [-.30,.30]:
         for y in [-.30,.30]:
             h=.35+(.20 if x*y>0 else 0)
-            cube("Expansion module",(x,y,h/2),(.53,.53,h),"blue" if x*y>0 else "white",.035)
+            cube("Expansion module",(x,y,h/2),(.53,.53,h),"blue" if x*y>0 else "white",.075)
     return .85
 def export(name):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=str(OUT/(name+".glb")),export_format="GLB",use_selection=True,export_apply=True)
 def lighting(h):
     scene=bpy.context.scene
-    scene.render.engine="CYCLES"; scene.cycles.samples=24; scene.cycles.use_denoising=True
+    scene.render.engine="CYCLES"; scene.cycles.samples=48; scene.cycles.use_denoising=True
     scene.render.resolution_x=320; scene.render.resolution_y=320; scene.render.resolution_percentage=100
     scene.render.film_transparent=True
     scene.render.image_settings.file_format="PNG"; scene.render.image_settings.color_mode="RGBA"
@@ -320,6 +332,11 @@ for role in ["technician","server","office","manager"]:
         scene.camera.location=(5,0,1.3)
         scene.camera.rotation_euler=(Vector((0,0,h*.50))-scene.camera.location).to_track_quat("-Z","Y").to_euler()
         scene.render.filepath=str(OUT/"pilot-side.png"); bpy.ops.render.render(write_still=True)
+# Replace legacy character prop files with the corresponding new production art.
+import shutil
+for key,role in [("technician","technician"),("office_worker","office")]:
+    for ext in ["glb","png"]:
+        shutil.copyfile(OUT/("staff_"+role+"."+ext),OUT/("prop_"+key+"."+ext))
 for key in ["fascia","canopy","car","truck"]:
     reset()
     if key=="canopy": diorama_tree()
@@ -330,10 +347,11 @@ for i,name in enumerate(NAMES):
     reset(); h=equipment(i); key=f"equipment_{i:02d}"
     if i in [0,1,2]: diorama_rack_details(h)
     diorama_recolor(); export(key); icon(key,h)
+reset(); extra_palette(); cloud(0,0,.55,1.45); diorama_recolor(); icon("hud_mascot",1.12)
 for key in ["equipment","rooms","staff","clients","upgrade","expand"]:
     if key=="staff":
         import shutil
         shutil.copyfile(OUT/"staff_technician.png",OUT/"dock_staff.png")
         continue
     reset(); h=dock(key); diorama_recolor(); icon("dock_"+key,h)
-(OUT/"manifest.json").write_text(json.dumps({"version":8,"staff_style":"painted_skeletal","art_direction":"painted_diorama","campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))
+(OUT/"manifest.json").write_text(json.dumps({"version":11,"staff_style":"painted_skeletal","art_direction":"painted_diorama","campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))

@@ -99,9 +99,11 @@ def production_prop(key):
         cube("Deep rounded canopy",(0,-.10,1.34),(2.40,.84,.25),"orange",.12)
         cube("White canopy cap",(0,-.08,1.48),(2.36,.80,.09),"pearl",.045)
         for x in [-.68,0,.68]: cyl("Recessed downlight",(x,-.32,1.21),.075,.02,"warm")
-        cube("Brand plaque",(0,-.44,1.55),(1.30,.16,.46),"blue",.075)
-        cloud(0,-.54,1.57,.66)
-        return 1.82
+        for x,z,r in [(-.48,1.57,.38),(0,1.77,.48),(.48,1.57,.38)]:
+            sphere("Rounded cloud sign",(x,-.48,z),(r,.15,r*.83),"blue")
+        cube("Cloud sign foundation",(0,-.48,1.53),(1.62,.28,.46),"blue",.10)
+        tube("Luminous cloud outline",[(-.25,-.65,1.79),(-.34,-.65,1.91),(-.19,-.65,2.01),(0,-.65,2.10),(.20,-.65,2.01),(.32,-.65,1.89),(.23,-.65,1.79),(-.25,-.65,1.79)],.025,"led")
+        return 2.16
     if key=="glass_corner":
         for z0,z1,m,w in [(0,.12,"pearl",.23),(.12,.24,"blue",.13),(1.42,1.64,"pearl",.25),(1.39,1.43,"led",.09)]:
             arc_mesh("Continuous curved fascia",0,0,.77,w,z0,z1,m)
@@ -125,10 +127,13 @@ def production_prop(key):
         for j in range(7):
             a=j*math.tau/7; x=.42*math.cos(a); y=.42*math.sin(a); z=1.10+.17*(j%2)
             rod("Branch",(0,0,.57),(x,y,z),.052,"wood")
-            sphere("Blossom crown",(x,y,z),(.39,.37,.36),["petal","rose","pale"][j%3])
-            for k in range(6):
-                theta=k*math.tau/6; zz=z+.26+rng.uniform(-.03,.05)
-                blossom(x+.24*math.cos(theta),y+.24*math.sin(theta),zz,.80)
+            sphere("Blossom crown",(x,y,z),(.31,.30,.29),["petal","rose","pale"][j%3])
+            for k in range(12):
+                theta=k*2.399963
+                zz=z+.26*math.cos(k*math.pi/12)
+                rr=.25*math.sin((k+.5)*math.pi/12)
+                sphere("Pink flower cluster",(x+rr*math.cos(theta),y+rr*math.sin(theta),zz),(.17,.16,.15),["petal","rose","pale"][(j+k)%3])
+                if k%3==0: blossom(x+rr*math.cos(theta),y+rr*math.sin(theta),zz+.10,.75)
         sphere("Upper crown",(0,0,1.55),(.44,.43,.35),"pale")
         for j in range(9):
             a=j*math.tau/9; blossom(.33*math.cos(a),.33*math.sin(a),1.77,.8)
@@ -143,7 +148,9 @@ def production_prop(key):
         for j in range(12):
             a=j*math.tau/12
             tube("Water cascade",[(.32*math.cos(a),.32*math.sin(a),.55),(.39*math.cos(a),.39*math.sin(a),.49),(.48*math.cos(a),.48*math.sin(a),.27)],.013,"led")
-        cloud(0,0,.79,.78)
+        for j in range(5):
+            a=j*math.tau/5
+            tube("Arcing fountain jet",[(0,0,.55),(.08*math.cos(a),.08*math.sin(a),.95),(.31*math.cos(a),.31*math.sin(a),.72),(.42*math.cos(a),.42*math.sin(a),.29)],.022,"led")
         for j in range(18):
             a=j*math.tau/18; blossom(.69*math.cos(a),.69*math.sin(a),.23,.65)
         return 1.16
