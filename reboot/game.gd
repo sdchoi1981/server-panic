@@ -377,6 +377,8 @@ func rebuild_workers()->void:
 								if String(anim_name).get_file().to_lower()==key.to_lower():
 									clips[key]=anim_name
 						if clips.size()==5:
+							for key in ["Idle","Walk","Inspect","Repair"]:
+								player.get_animation(clips[key]).loop_mode=Animation.LOOP_LINEAR
 							rig={"player":player,"clips":clips,"skeleton":skeletons[0]}
 				if rig.size()==11 or rig.has("player"):
 					var bounds:Dictionary={"box":AABB(),"valid":false}
@@ -1251,6 +1253,23 @@ func capture_reboot()->void:
 			get_tree().quit(1)
 			return
 		animate_imported_staff(0,0.15,true,false)
+		var pilot_rig:Dictionary=staff_rigs[0]
+		var player:AnimationPlayer=pilot_rig["player"]
+		var skeleton:Skeleton3D=pilot_rig["skeleton"]
+		var thigh:int=skeleton.find_bone("ThighL")
+		if thigh<0:
+			push_error("Pilot thigh bone missing")
+			get_tree().quit(1)
+			return
+		player.play(pilot_rig["clips"]["Walk"])
+		player.seek(0.0,true)
+		var pose_a:Quaternion=skeleton.get_bone_pose_rotation(thigh)
+		player.seek(0.25,true)
+		var pose_b:Quaternion=skeleton.get_bone_pose_rotation(thigh)
+		if absf(pose_a.dot(pose_b))>0.9999:
+			push_error("Pilot walking clip did not deform the thigh")
+			get_tree().quit(1)
+			return
 		if staff_motion_samples==0:
 			push_error("RC71 staff joints did not animate")
 			get_tree().quit(1)
@@ -1292,6 +1311,11 @@ func capture_reboot()->void:
 			get_tree().quit(1)
 			return
 		# Capture the new pilot alone, facing the actual runtime camera.
+		# Unobstructed runtime model review; the normal gameplay screenshot is separate.
+		site.hide()
+		props.hide()
+		for i in range(1,staff_nodes.size()):
+			staff_nodes[i].hide()
 		var pilot_target:Vector3=staff_nodes[0].position+Vector3(0,0.48,0)
 		camera.position=pilot_target+Vector3(0.8,0.6,3.2)
 		camera.look_at(pilot_target)
@@ -1300,6 +1324,10 @@ func capture_reboot()->void:
 		if not await save_frame("pilot-in-game"):
 			get_tree().quit(1)
 			return
+		site.show()
+		props.show()
+		for i in range(1,staff_nodes.size()):
+			staff_nodes[i].show()
 		game_hud.show()
 		for i in range(staff_nodes.size()):
 			staff_nodes[i].transform=previous_transforms[i]
