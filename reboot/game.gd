@@ -1223,7 +1223,15 @@ func populate_showcase()->void:
 
 # Optional Forward+ photo effect; no blur during default gameplay.
 func toggle_photo()->void:
-	if RenderingServer.get_current_rendering_method()!="forward_plus":
+	# Godot 4.3 has no get_current_rendering_method(). Respect the startup override.
+	var method:String=str(ProjectSettings.get_setting("rendering/renderer/rendering_method","gl_compatibility"))
+	var args:PackedStringArray=OS.get_cmdline_args()
+	for i in range(args.size()):
+		if args[i]=="--rendering-method" and i+1<args.size():
+			method=args[i+1]
+		elif args[i].begins_with("--rendering-method="):
+			method=args[i].get_slice("=",1)
+	if method!="forward_plus":
 		return
 	photo_mode=not photo_mode
 	if photo_mode:
