@@ -52,8 +52,8 @@ def campus_shell(n,roof=False):
     extra_palette()
     pts=perimeter(n)
     # Left and far sides stay high, near and right sides stay cut away.
-    back=pts[25:40]
-    front=pts[39:]+pts[:26]
+    back=pts[25:52]
+    front=pts[51:]+pts[:26]
     if not roof:
         slab("Continuous curved foundation",pts,-.21,.015,"cream")
         band("Rounded low facade",pts,.10,.34,.19,"pearl",True)

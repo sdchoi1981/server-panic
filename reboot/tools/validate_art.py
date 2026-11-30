@@ -72,8 +72,8 @@ for role in manifest["staff_roles"]:
     model=read_glb("staff_"+role)
     check_character_bounds(model,role)
     names={n.get("name") for n in model["nodes"]}
-    if role=="technician":
-        assert model.get("skins"),"pilot has no skin"
+    if role in manifest["staff_roles"]:
+        assert model.get("skins"),"staff has no skin"
         assert any("Fine sculpt-following smile" in n for n in names if n),"Missing projected smile"
         assert len(model.get("images",[]))>=3,"Missing embedded face and fabric paint"
         assert sum(1 for m in model["materials"] if "baseColorTexture" in m.get("pbrMetallicRoughness",{}))>=3,"Missing painted PBR materials"
@@ -81,12 +81,12 @@ for role in manifest["staff_roles"]:
         clips={a["name"] for a in model.get("animations",[])}
         assert {"Idle","Walk","Inspect","Repair","Celebrate"} <= clips,clips
         assert any("JOINTS_0" in prim["attributes"] and "WEIGHTS_0" in prim["attributes"] for mesh in model["meshes"] for prim in mesh["primitives"])
-        for view in ["pilot-front.png","pilot-side.png"]:png(p/view)
-    else:
-        assert {"StaffRig","LegL","LegR","ArmL","ArmR","HeadJoint","KneeL","KneeR","ElbowL","ElbowR","EyeL","EyeR"} <= names,role
-        assert len(model["meshes"])>=45 and len(model["materials"])>=12,role
+        if role=="technician":
+            for view in ["pilot-front.png","pilot-side.png"]:png(p/view)
+        required={"technician":"Wrench shaft","server":"Headset headband","office":"Office name badge","manager":"Thin spectacle rim"}[role]
+        assert any(required in n for n in names if n),(role,required)
     png(p/("staff_"+role+".png"))
     w,h=struct.unpack(">II",(p/("staff_"+role+".png")).read_bytes()[16:24])
     assert w>=640 and h>=640,role
 
-print("RC72 verified four detailed articulated staff models and high-resolution portraits")
+print("RC76 verified four skinned diorama staff models and high-resolution portraits")

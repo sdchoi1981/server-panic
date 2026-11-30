@@ -111,8 +111,18 @@ def rc75_folds(obj,kind):
         # World transform is identity after union; fold only on front and back surfaces.
         p.y+=amp*max(-1,min(1,y/.045))
     obj.data.update()
-def rc74_engineer():
+def rc74_engineer(role="technician"):
     rc74_materials();rig=pilot_armature();B=pilot_ball
+    assert role in ["technician","server","office","manager"]
+    work=role in ["technician","server"]
+    for key,color in {
+        "server":{"pilot_blue":(.085,.255,.265),"pilot_helmet":(.76,.76,.66),"pilot_skin":(.49,.25,.13),"pilot_hair":(.043,.026,.018)},
+        "office":{"pilot_blue":(.76,.67,.52),"pilot_dark":(.22,.30,.29),"pilot_skin":(.82,.51,.34),"pilot_hair":(.25,.10,.038)},
+        "manager":{"pilot_blue":(.115,.155,.18),"pilot_dark":(.075,.10,.12),"pilot_skin":(.65,.37,.22),"pilot_hair":(.15,.12,.10)}
+    }.get(role,{}).items():
+        M[key]=mat(key,color,0,.84)
+    for key,color in [("role_shirt",(.84,.79,.67)),("role_tie",(.57,.20,.08)),("role_screen",(.06,.32,.30)),("role_frame",(.09,.12,.14)),("role_paper",(.86,.80,.67)),("role_glasses",(.19,.13,.075))]:
+        M[key]=mat(key,color,0,.68)
     shirt=[pilot_shape("Tailored jacket torso",[(.29,.105,.075,0),(.34,.146,.098,0),(.43,.153,.109,0),(.53,.165,.106,0),(.59,.148,.087,0),(.63,.085,.063,0)],"pilot_blue")]
     for s in [-1,1]:
         shirt.append(rc74_sweep("Tapered jacket sleeve",[(s*.10,0,.59,.045,.045),(s*.14,0,.565,.084,.083),(s*.185,0,.505,.073,.071),(s*.221,-.002,.441,.067,.065),(s*.239,-.006,.37,.059,.059),(s*.245,-.008,.324,.048,.048)],"pilot_blue"))
@@ -133,15 +143,33 @@ def rc74_engineer():
         attach(shoe,"Foot"+side)
         attach(B("Rubber sole",(s*.09,-.052,.018),(.092,.135,.016),"pilot_sole"),"Foot"+side)
         attach(tube("Boot welt",[(s*.09-.078,-.079,.037),(s*.09,-.17,.037),(s*.09+.078,-.079,.037)],.005,"pilot_sole"),"Foot"+side)
-        attach(tube("Stitched bib strap",[(s*.085,-.060,.603),(s*.083,-.101,.54),(s*.083,-.116,.46)],.020,"pilot_dark"),"Spine")
-        attach(cube("Painted brass buckle",(s*.083,-.127,.52),(.039,.020,.038),"pilot_helmet",.009),"Spine")
+        if work: attach(tube("Stitched bib strap",[(s*.085,-.060,.603),(s*.083,-.101,.54),(s*.083,-.116,.46)],.020,"pilot_dark"),"Spine")
+        if work: attach(cube("Painted brass buckle",(s*.083,-.127,.52),(.039,.020,.038),"pilot_helmet",.009),"Spine")
         attach(tube("Sleeve cuff seam",[(s*.245-.043,-.038,.337),(s*.245,-.058,.335),(s*.245+.043,-.038,.337)],.006,"pilot_seam"),"Forearm"+side)
-        attach(cube("Tool pouch",(s*.136,-.021,.316),(.077,.102,.087),"pilot_belt",.021),"Hips")
-    attach(cube("Rounded cloth bib",(0,-.103,.435),(.17,.040,.137),"pilot_dark",.025),"Spine")
-    attach(tube("Bib pocket stitching",[(-.061,-.128,.46),(-.061,-.128,.414),(0,-.131,.402),(.061,-.128,.414),(.061,-.128,.46)],.005,"pilot_seam"),"Spine")
-    attach(tube("Collar seam",[(-.059,-.059,.618),(0,-.077,.590),(.059,-.059,.618)],.008,"pilot_seam"),"Spine")
-    attach(cube("Leather belt",(0,-.058,.325),(.268,.118,.040),"pilot_belt",.015),"Hips")
-    attach(cube("Brass clasp",(0,-.128,.325),(.044,.018,.031),"pilot_helmet",.009),"Hips")
+        if role=="technician": attach(cube("Tool pouch",(s*.136,-.021,.316),(.077,.102,.087),"pilot_belt",.021),"Hips")
+    if work:
+        attach(cube("Rounded cloth bib",(0,-.103,.435),(.17,.040,.137),"pilot_dark",.025),"Spine")
+        attach(tube("Bib pocket stitching",[(-.061,-.128,.46),(-.061,-.128,.414),(0,-.131,.402),(.061,-.128,.414),(.061,-.128,.46)],.005,"pilot_seam"),"Spine")
+        attach(tube("Collar seam",[(-.059,-.059,.618),(0,-.077,.590),(.059,-.059,.618)],.008,"pilot_seam"),"Spine")
+    else:
+        for s in [-1,1]:
+            collar=cube("Tailored collar",(s*.042,-.084,.593),(.064,.028,.070),"role_shirt",.012)
+            collar.rotation_euler.y=s*.35;attach(collar,"Spine")
+        if role=="office":
+            attach(tube("Staff lanyard",[(-.052,-.087,.594),(-.045,-.111,.518),(0,-.122,.462),(.045,-.111,.518),(.052,-.087,.594)],.006,"pilot_dark"),"Spine")
+            attach(cube("Office name badge",(0,-.132,.450),(.052,.012,.071),"role_paper",.009),"Spine")
+            attach(cube("Badge portrait",(0,-.141,.464),(.025,.005,.026),"role_screen",.004),"Spine")
+        else:
+            attach(cube("Shirt insert",(0,-.107,.532),(.076,.022,.142),"role_shirt",.009),"Spine")
+            attach(cube("Copper silk tie",(0,-.126,.521),(.029,.012,.121),"role_tie",.008),"Spine")
+            attach(B("Tie knot",(0,-.131,.58),(.019,.010,.018),"role_tie"),"Spine")
+            for s in [-1,1]:
+                lapel=cube("Suit lapel",(s*.052,-.113,.548),(.045,.022,.135),"pilot_dark",.009)
+                lapel.rotation_euler.y=s*.27;attach(lapel,"Spine")
+            for z in [.392,.435]:attach(B("Suit button",(.012,-.119,z),(.009,.006,.009),"role_glasses"),"Spine")
+    if work:
+        attach(cube("Leather belt",(0,-.058,.325),(.268,.118,.040),"pilot_belt",.015),"Hips")
+        attach(cube("Brass clasp",(0,-.128,.325),(.044,.018,.031),"pilot_helmet",.009),"Hips")
     # Slightly smaller head, flatter broad cheeks, sculpted chin and painted expression.
     head=pilot_shape("Miniature portrait",[(.626,.045,.05,0),(.651,.090,.085,-.015),(.691,.157,.141,-.020),(.745,.207,.180,-.007),(.815,.227,.202,.004),(.892,.229,.202,.012),(.960,.194,.174,.022),(1.004,.128,.109,.027),(1.025,.025,.025,.027)],"pilot_skin")
     ears=[B("Ear",(s*.217,.005,.810),(.036,.040,.052),"pilot_skin") for s in [-1,1]]
@@ -159,6 +187,11 @@ def rc74_engineer():
     hair=[B("Hair cap",(0,.054,.927),(.228,.184,.109),"pilot_hair"),B("Hair back",(0,.10,.863),(.205,.119,.143),"pilot_hair")]
     for s in [-1,1]:hair.append(B("Side lock",(s*.197,.004,.872),(.043,.088,.084),"pilot_hair"))
     hair.append(B("Swept fringe",(-.067,-.127,.932),(.147,.064,.052),"pilot_hair"))
+    if role=="office":
+        hair.append(B("Swept side part",(.06,-.102,.974),(.162,.099,.073),"pilot_hair"))
+        hair.append(B("Low tied bun",(0,.205,.879),(.090,.088,.100),"pilot_hair"))
+    if role=="manager":
+        hair.append(B("Combed crown",(-.035,-.025,.980),(.195,.15,.071),"pilot_hair"))
     hair_mesh=rc74_smooth(pilot_union("Sculpted swept hair",hair,.005,"pilot_hair"),10)
     # Low relief sculpting lines follow the sweep, not separate thick hair cylinders.
     for vert in hair_mesh.data.vertices:
@@ -167,12 +200,33 @@ def rc74_engineer():
             mask=math.exp(-((p.z-.91)/.11)**2)
             p.y+=.0022*mask*math.sin(p.x*94+p.z*35)
     hair_mesh.data.update();attach(hair_mesh,"Head")
-    helmet=pilot_shape("Matte hardhat",[(.943,.222,.201,0),(.958,.246,.221,0),(1.004,.238,.213,0),(1.061,.193,.177,.012),(1.107,.117,.105,.012),(1.126,.025,.025,.012)],"pilot_helmet")
-    brim=B("Rounded visor",(0,-.027,.954),(.260,.247,.020),"pilot_helmet")
-    attach(rc74_smooth(pilot_union("Painted hardhat and visor",[helmet,brim],.005,"pilot_helmet"),10),"Head")
-    for x,z,r in [(-.030,1.003,.023),(0,1.016,.030),(.030,1.003,.023)]:
-        attach(B("Small cloud emblem",(x,-.204,z),(r,.009,r*.65),"pilot_badge"),"Head")
-    attach(rod("Wrench shaft",(.252,-.062,.255),(.252,-.062,.39),.014,"steel"),"HandR")
-    attach(tube("Wrench head",[(.223,-.062,.411),(.224,-.062,.386),(.252,-.062,.374),(.280,-.062,.386),(.281,-.062,.411)],.012,"steel"),"HandR")
+    if work:
+        helmet=pilot_shape("Matte hardhat",[(.943,.222,.201,0),(.958,.246,.221,0),(1.004,.238,.213,0),(1.061,.193,.177,.012),(1.107,.117,.105,.012),(1.126,.025,.025,.012)],"pilot_helmet")
+        brim=B("Rounded visor",(0,-.027,.954),(.260,.247,.020),"pilot_helmet")
+        attach(rc74_smooth(pilot_union("Painted hardhat and visor",[helmet,brim],.005,"pilot_helmet"),10),"Head")
+        for x,z,r in [(-.030,1.003,.023),(0,1.016,.030),(.030,1.003,.023)]:
+            attach(B("Small cloud emblem",(x,-.204,z),(r,.009,r*.65),"pilot_badge"),"Head")
+    if role=="technician":
+        attach(rod("Wrench shaft",(.252,-.062,.255),(.252,-.062,.39),.014,"steel"),"HandR")
+        attach(tube("Wrench head",[(.223,-.062,.411),(.224,-.062,.386),(.252,-.062,.374),(.280,-.062,.386),(.281,-.062,.411)],.012,"steel"),"HandR")
+    elif role=="server":
+        attach(tube("Headset headband",[(-.231,.02,.85),(-.22,.04,.95),(0,.06,1.04),(.22,.04,.95),(.231,.02,.85)],.014,"role_frame"),"Head")
+        for s in [-1,1]:attach(B("Headset cushion",(s*.231,.005,.82),(.028,.045,.051),"role_frame"),"Head")
+        attach(tube("Microphone boom",[(.237,-.01,.82),(.215,-.105,.79),(.145,-.165,.78)],.009,"role_frame"),"Head")
+    elif role=="manager":
+        for s in [-1,1]:
+            x=s*.078
+            attach(tube("Thin spectacle rim",[(x+.039*math.cos(j*math.tau/24),-.210,.844+.048*math.sin(j*math.tau/24)) for j in range(25)],.0045,"role_glasses"),"Head")
+            attach(tube("Spectacle temple",[(x+s*.039,-.21,.85),(s*.206,-.06,.858),(s*.227,.015,.84)],.0045,"role_glasses"),"Head")
+        attach(tube("Spectacle bridge",[(-.039,-.214,.85),(0,-.218,.86),(.039,-.214,.85)],.0045,"role_glasses"),"Head")
+    if role in ["server","office","manager"]:
+        if role=="manager":
+            attach(cube("Leather folio",(.25,-.082,.34),(.146,.034,.201),"pilot_belt",.018),"HandR")
+            attach(cube("Cream checklist",(.25,-.103,.34),(.118,.008,.166),"role_paper",.008),"HandR")
+            for j in range(4):attach(cube("Checklist ink",(.25,-.109,.295+j*.025),(.074,.003,.005),"role_frame",.001),"HandR")
+        else:
+            attach(cube("Tablet enclosure",(.25,-.083,.34),(.145,.036,.198),"role_frame",.018),"HandR")
+            attach(cube("Tablet glass",(.25,-.104,.34),(.119,.007,.168),"role_screen",.009),"HandR")
+            for j in range(3):attach(cube("Telemetry bar",(.215+j*.034,-.110,.318+j*.012),(.020,.004,.034+j*.024),"pilot_glint",.003),"HandR")
     pilot_clips(rig)
-    return rig,1.14
+    return rig,1.14 if work else 1.08

@@ -100,19 +100,22 @@ func _ready()->void:
 func mat(hex:String)->StandardMaterial3D:
 	if not materials.has(hex):
 		var m:=StandardMaterial3D.new()
-		m.albedo_color=Color(hex)
-		m.roughness=0.62
-		if hex in ["#73aa45","#d9dfe5","#cbd3dc","#c4d7e7","#626a81"]:
+		var painted:Dictionary={"#73aa45":"#819668","#626a81":"#626361","#68737a":"#71746c","#b8c0bf":"#c8c5b9","#a8afb2":"#aaa9a0","#d2e3f3":"#ccd6d0","#e6ebf0":"#e1ddd0","#dce2e9":"#d3d1c5","#f2d5a8":"#d7bd94","#f4b55b":"#bf955f","#bac3cc":"#b9bcb2","#e7d9bf":"#dfd4bf"}
+		var paint:Color=Color(painted.get(hex,hex))
+		m.albedo_color=paint
+		m.roughness=0.81
+		if hex in ["#73aa45","#d9dfe5","#cbd3dc","#c4d7e7","#626a81","#68737a","#e7d9bf"] :
 			var noise:=FastNoiseLite.new()
 			noise.seed=87
-			noise.frequency=0.12
+			noise.frequency=0.46 if hex=="#73aa45" else 0.26
 			var tex:=NoiseTexture2D.new()
 			tex.width=128
 			tex.height=128
 			tex.seamless=true
 			tex.noise=noise
 			var ramp:=Gradient.new()
-			ramp.colors=PackedColorArray([Color(hex).darkened(0.06),Color(hex).lightened(0.04)])
+			ramp.colors=PackedColorArray([paint.darkened(0.10),paint.lightened(0.07)])
+			m.uv1_scale=Vector3(12,12,12) if hex=="#73aa45" else Vector3(5,5,5)
 			tex.color_ramp=ramp
 			m.albedo_color=Color.WHITE
 			m.albedo_texture=tex
@@ -377,7 +380,7 @@ func rebuild_workers()->void:
 					var joint:=visual.find_child(key,true,false) as Node3D
 					if joint!=null:
 						rig[key]=joint
-				if role=="technician":
+				if role in roles:
 					var players:=visual.find_children("*","AnimationPlayer",true,false)
 					var skeletons:=visual.find_children("*","Skeleton3D",true,false)
 					if not players.is_empty() and not skeletons.is_empty():
@@ -529,7 +532,7 @@ func setup_ui()->void:
 	game_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var header:=panel(game_hud)
 	var hp:PanelContainer=header.get_parent()
-	hp.add_theme_stylebox_override("panel",style(Color("#39b8e6"),Color("#1878b6")))
+	hp.add_theme_stylebox_override("panel",style(Color("#507681"),Color("#35535b")))
 	hp.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hp.offset_left=12
 	hp.offset_right=-12
@@ -557,7 +560,7 @@ func setup_ui()->void:
 	brand.add_child(brand_bottom)
 	for key in ["COMPANY","CASH","DAILY PROFIT","REPUTATION","DAY"]:
 		var stat:=panel(row)
-		(stat.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#f5fbff"),Color("#9cd6f3")))
+		(stat.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fbf8ef"),Color("#c1c4b6")))
 		(stat.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var stat_title:=HBoxContainer.new()
 		stat.add_child(stat_title)
@@ -597,13 +600,13 @@ func setup_ui()->void:
 	var right:=panel(game_hud)
 	var rp:PanelContainer=right.get_parent()
 	right_panel=rp
-	rp.add_theme_stylebox_override("panel",style(Color("#eafaff"),Color("#27a9e3")))
+	rp.add_theme_stylebox_override("panel",style(Color("#f2eee4"),Color("#8a9d96")))
 	rp.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	rp.offset_left=-338
 	rp.offset_right=-14
 	rp.offset_top=105
 	var journey:=panel(right)
-	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#f7fcff"),Color("#91d4f3")))
+	(journey.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fcf8ee"),Color("#c6c9bc")))
 	journey.add_child(label("YOUR COMPANY JOURNEY",15,GOLD))
 	journey_title=label("",25,CREAM)
 	journey_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -652,7 +655,7 @@ func setup_ui()->void:
 	customer.add_child(action_button)
 	var nav:=panel(game_hud)
 	var np:PanelContainer=nav.get_parent()
-	np.add_theme_stylebox_override("panel",style(Color("#29a9e0"),Color("#1479b9")))
+	np.add_theme_stylebox_override("panel",style(Color("#507681"),Color("#35535b")))
 	np.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	np.offset_left=-520
 	np.offset_right=520
@@ -925,7 +928,7 @@ func open_menu(key:String)->void:
 	v.add_child(h)
 	var heading_shell:=panel(h)
 	(heading_shell.get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	(heading_shell.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#168fe3"),Color("#1269b8")))
+	(heading_shell.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#507681"),Color("#35535b")))
 	var heading:=label({"Equipment":"EQUIPMENT SHOP","Clients":"CUSTOMER CONTRACTS","Expand":"COMPANY GROWTH"}.get(key,key.to_upper()),29,Color.WHITE)
 	heading_shell.add_child(heading)
 	var close:=button("×",close_menu,true)
@@ -1188,8 +1191,8 @@ func capture_forward_review()->void:
 	notice.hide()
 	running=false
 	staff_capture_pose=true
-	if pilot_skin_count<1:
-		push_error("Forward review pilot not imported")
+	if pilot_skin_count!=model.staff or staff_nodes.size()<4:
+		push_error("Forward review staff not imported")
 		get_tree().quit(1)
 		return
 	if not await save_frame("forward-showcase"):
@@ -1198,6 +1201,20 @@ func capture_forward_review()->void:
 	site.hide()
 	props.hide()
 	game_hud.hide()
+	var line_center:=Vector3(4,0.10,10.45)
+	for i in range(staff_nodes.size()):
+		staff_nodes[i].position=line_center+Vector3((float(i)-float(staff_nodes.size()-1)*0.5)*0.72,0,0)
+		staff_nodes[i].rotation=Vector3.ZERO
+		animate_imported_staff(i,0.0,false,false)
+	var line_target:Vector3=line_center+Vector3(0,0.46,0)
+	camera.position=line_target+Vector3(0,0.7,4.0)
+	camera.look_at(line_target)
+	camera.size=1.85
+	var line_stage:=box3(self,line_center-Vector3(0,0.075,0),Vector3(8,0.15,8),"#c5c2b5")
+	if not await save_frame("forward-staff-lineup"):
+		get_tree().quit(1)
+		return
+	line_stage.hide()
 	for i in range(1,staff_nodes.size()):
 		staff_nodes[i].hide()
 	staff_nodes[0].position=Vector3(4,0.10,10.45)
@@ -1294,7 +1311,7 @@ func capture_reboot()->void:
 	refresh()
 	notice.hide()
 	if OS.get_cmdline_user_args().has("--require-baked-assets"):
-		if not imported_campus or imported_staff_count!=model.staff or staff_nodes.size()<4 or pilot_skin_count<1:
+		if not imported_campus or imported_staff_count!=model.staff or staff_nodes.size()<4 or pilot_skin_count!=model.staff:
 			push_error("RC71 campus or staff rig did not instantiate")
 			get_tree().quit(1)
 			return
@@ -1533,10 +1550,10 @@ func make_meter()->ProgressBar:
 	bar.show_percentage=false
 	bar.max_value=100
 	bar.custom_minimum_size=Vector2(90,16)
-	var base:=style(Color("#d9e9f6"),Color("#b7d5ea"))
+	var base:=style(Color("#e3e4d9"),Color("#c5c9bc"))
 	base.set_content_margin_all(0)
 	base.set_corner_radius_all(6)
-	var fill:=style(Color("#139fea"),Color("#0572c0"))
+	var fill:=style(Color("#568a8e"),Color("#3e656a"))
 	fill.set_content_margin_all(0)
 	fill.set_corner_radius_all(6)
 	bar.add_theme_stylebox_override("background",base)
@@ -1658,10 +1675,10 @@ func build_shop(v:VBoxContainer)->void:
 		var data:Dictionary=Business.ITEMS[kind]
 		var card:=panel(tiles)
 		(card.get_parent() as PanelContainer).custom_minimum_size.x=248
-		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fff7da") if kind==shop_choice else Color("#ffffff"),Color("#ffc328") if kind==shop_choice else Color("#b2d7f0")))
+		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#fff7da") if kind==shop_choice else Color("#ffffff"),Color("#ffc328") if kind==shop_choice else Color("#c9c9ba")))
 		card.add_theme_constant_override("separation",4)
 		var showcase:=panel(card)
-		var showcase_skin:=style(Color("#d7f0ff"),Color("#b0e1fa"))
+		var showcase_skin:=style(Color("#e4e9e0"),Color("#b3c1b7"))
 		showcase_skin.set_content_margin_all(3)
 		showcase_skin.shadow_size=0
 		(showcase.get_parent() as PanelContainer).add_theme_stylebox_override("panel",showcase_skin)
