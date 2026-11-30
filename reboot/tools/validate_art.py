@@ -29,3 +29,19 @@ for name in manifest["props"]:
     png(p/(stem+".png"))
 assert (p/"production-contact-sheet.jpg").stat().st_size>10000
 print("Verified 20 equipment GLBs, 13 production props, 39 RGBA renders and contact sheet")
+
+def read_glb(stem):
+    data=(p/(stem+".glb")).read_bytes()
+    magic,version,length,chunk_len,chunk_type=struct.unpack("<4sIIII",data[:20])
+    assert magic==b"glTF" and version==2 and length==len(data) and chunk_type==0x4e4f534a,stem
+    return json.loads(data[20:20+chunk_len])
+for n in manifest["campus_sizes"]:
+    for prefix in ["campus_shell_","campus_roof_"]:
+        model=read_glb(prefix+str(n))
+        assert len(model["meshes"])>=5 and len(model["materials"])>=3
+for role in manifest["staff_roles"]:
+    model=read_glb("staff_"+role)
+    names={n.get("name") for n in model["nodes"]}
+    assert {"StaffRig","LegL","LegR","ArmL","ArmR","HeadJoint"} <= names,role
+    png(p/("staff_"+role+".png"))
+print("RC71 verified eight campus models and four articulated staff GLBs")

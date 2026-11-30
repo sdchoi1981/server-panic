@@ -34,6 +34,10 @@ var timer:float=0
 var speed:float=1
 var phase:float=0
 var staff_nodes:Array[Node3D]=[]
+var staff_rigs:Array[Dictionary]=[]
+var imported_staff_count:int=0
+var imported_campus:bool=false
+var staff_motion_samples:int=0
 var materials:Dictionary={}
 var model_cache:Dictionary={}
 var asset_count:int=0
@@ -218,7 +222,14 @@ func rebuild_site()->void:
 			if z%3==2:
 				for edge in [0.08,0.92]:
 					box3(site,Vector3(x+0.5,0.103,z+float(edge)),Vector3(0.98,0.004,0.025),"#729ac4")
-	# Cutaway walls: back and left, transparent glazing between pale structural pillars.
+	# Imported shell is the primary architecture, legacy remains a local-dev fallback.
+	imported_campus=load_campus_shell(n)
+	if not imported_campus:
+		build_legacy_cutaway(n)
+	# Adjacent office and lounge are real geometry; equipment hall remains editable.
+	build_campus_interior(n)
+
+func build_legacy_cutaway(n:float)->void:
 	for i in range(model.size):
 		for side in range(2):
 			var p:Vector3=Vector3(i+0.5,0.92,0) if side==0 else Vector3(-2.14,0.92,i+0.5)
@@ -230,7 +241,7 @@ func rebuild_site()->void:
 			glass.material_override=glass_material()
 			glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			box3(site,p+Vector3(0,0.94,0),Vector3(dims.x,0.15,dims.z),"#e3e9f2")
-	# Adjacent office and lounge are real geometry; equipment hall remains editable.
+func build_campus_interior(n:float)->void:
 	box3(site,Vector3(-1.1,0.04,n*0.5),Vector3(2.1,0.15,n),"#f2d5a8")
 	for i in range(2):
 		var z:float=0.85+float(i)*1.45
@@ -248,9 +259,10 @@ func rebuild_site()->void:
 	plant(site,-1.80,0.20)
 	# Glass entrance canopy and loading bay.
 	box3(site,Vector3(n*0.5,0.02,n+0.55),Vector3(n+4.1,0.12,1.0),"#e7d9bf")
-	box3(site,Vector3(n*0.43,1.15,n+0.27),Vector3(2.0,0.17,0.65),"#159cdb")
-	for x in [n*0.43-0.9,n*0.43+0.9]:
-		box3(site,Vector3(x,0.57,n+0.27),Vector3(0.12,1.15,0.12),"#e4e8ed")
+	if not imported_campus:
+		box3(site,Vector3(n*0.43,1.15,n+0.27),Vector3(2.0,0.17,0.65),"#159cdb")
+		for x in [n*0.43-0.9,n*0.43+0.9]:
+			box3(site,Vector3(x,0.57,n+0.27),Vector3(0.12,1.15,0.12),"#e4e8ed")
 	box3(site,Vector3(n*0.5,0.005,n+2.2),Vector3(n+5.4,0.06,1.9),"#626a81")
 	for i in range(int(n)+3):
 		box3(site,Vector3(i-1.0,0.044,n+2.2),Vector3(0.48,0.012,0.045),"#f6de8b")
@@ -272,11 +284,14 @@ func rebuild_site()->void:
 	if model.furniture>1:
 		box3(site,Vector3(-1.75,0.58,n-2.2),Vector3(0.45,0.94,0.45),"#4c777b")
 		box3(site,Vector3(-1.75,0.73,n-1.96),Vector3(0.35,0.40,0.03),"#92d8c9")
-	build_architecture(n)
+	if not imported_campus:
+		build_architecture(n)
+		build_signature_facade(n)
+		build_campus_envelope(n)
+	else:
+		build_new_campus_services(n)
 	build_premium_campus(n)
 	build_room_details(n)
-	build_signature_facade(n)
-	build_campus_envelope(n)
 	build_operations_suite(n)
 	build_city_district(n)
 	build_casual_landmarks(n)
@@ -296,14 +311,82 @@ func rebuild_devices()->void:
 	rebuild_workers()
 	refresh_infrastructure_layer()
 
+func load_campus_shell(n:float)->bool:
+	var shell_path:String="res://assets/baked/campus_shell_%d.glb" % int(n)
+	var roof_path:String="res://assets/baked/campus_roof_%d.glb" % int(n)
+	if not ResourceLoader.exists(shell_path) or not ResourceLoader.exists(roof_path):
+		return false
+	var shell_scene:=load(shell_path) as PackedScene
+	var roof_scene:=load(roof_path) as PackedScene
+	if shell_scene==null or roof_scene==null:
+		return false
+	var shell:=shell_scene.instantiate() as Node3D
+	var roof:=roof_scene.instantiate() as Node3D
+	site.add_child(shell)
+	site.add_child(roof)
+	roof_sections.append(roof)
+	roof.visible=exterior_mode
+	asset_count+=2
+	return true
+
+func build_new_campus_services(n:float)->void:
+	# Preserve utility and loading areas outside the construction grid.
+	box3(site,Vector3(n-0.72,1.23,n+0.30),Vector3(1.42,0.14,0.70),"#246b9d")
+	for dx in [-0.60,0.60]:
+		box3(site,Vector3(n-0.72+dx,0.64,n+0.30),Vector3(0.11,1.20,0.12),"#e5edf6")
+	for i in range(6):
+		box3(site,Vector3(n*0.43-0.8+i*0.32,0.047,n+2.2),Vector3(0.19,0.012,1.55),"#fff4db")
+	for j in range(2):
+		var pipe:=cylinder3(site,Vector3(n+0.24,0.36+j*0.16,n*0.29),0.045,n*0.48,"#5c9dc8" if j==0 else "#e9ac37")
+		pipe.rotation.x=PI/2
+
 func rebuild_workers()->void:
 	clear_node(workers)
 	staff_nodes.clear()
+	staff_rigs.clear()
+	imported_staff_count=0
+	var roles:Array[String]=["technician","server","office","manager"]
 	for i in range(model.staff):
 		var person:=Node3D.new()
 		workers.add_child(person)
-		campus_art.technician(person,i)
+		var rig:Dictionary={}
+		var role:String=roles[i%roles.size()]
+		var path:String="res://assets/baked/staff_"+role+".glb"
+		if ResourceLoader.exists(path):
+			var scene:=load(path) as PackedScene
+			if scene!=null:
+				var visual:=scene.instantiate() as Node3D
+				person.add_child(visual)
+				visual.scale=Vector3.ONE*0.84
+				for key in ["LegL","LegR","ArmL","ArmR","HeadJoint"]:
+					var joint:=visual.find_child(key,true,false) as Node3D
+					if joint!=null:
+						rig[key]=joint
+				if rig.size()==5:
+					imported_staff_count+=1
+				else:
+					person.remove_child(visual)
+					visual.queue_free()
+					rig.clear()
+		if rig.is_empty():
+			campus_art.technician(person,i)
+		staff_rigs.append(rig)
 		staff_nodes.append(person)
+
+func animate_imported_staff(i:int,t:float,moving:bool,checking:bool)->void:
+	var rig:Dictionary=staff_rigs[i]
+	if rig.is_empty():
+		campus_art.animate(staff_nodes[i],t,moving)
+		return
+	var stride:float=sin(t*8.5)*0.46 if moving else 0.0
+	var arm:float=sin(t*8.5)*0.37 if moving else 0.0
+	(rig["LegL"] as Node3D).rotation.x=stride
+	(rig["LegR"] as Node3D).rotation.x=-stride
+	(rig["ArmL"] as Node3D).rotation.x=-arm
+	(rig["ArmR"] as Node3D).rotation.x=arm if not checking else -0.60+sin(t*3.0)*0.09
+	(rig["HeadJoint"] as Node3D).rotation.y=sin(t*1.8)*0.12 if checking else sin(t*2.0)*0.035
+	if moving and absf(stride)>0.05:
+		staff_motion_samples+=1
 
 
 func style(fill:Color,edge:Color)->StyleBoxFlat:
@@ -901,12 +984,15 @@ func _process(delta:float)->void:
 	for i in range(staff_nodes.size()):
 		var p:Node3D=staff_nodes[i]
 		var span:float=maxf(1.0,float(model.size)-1.0)
-		var t:float=fposmod(phase*0.65+i*1.8,span*2.0)
+		var checking:bool=fposmod(phase+i*1.2,9.0)>7.0
+		var cycle:float=fposmod(phase+i*1.2,9.0)
+		var elapsed:float=floorf((phase+i*1.2)/9.0)*7.0+minf(cycle,7.0)
+		var t:float=fposmod(elapsed*0.65+i*1.8,span*2.0)
 		var direction:float=1.0 if t<span else -1.0
-		p.position=Vector3(0.5+(t if t<span else span*2.0-t),0.09+absf(sin(phase*8.0+i))*0.025,2.5+3.0*(i%maxi(1,floori(float(model.size)/3.0))))
+		p.position=Vector3(0.5+(t if t<span else span*2.0-t),0.10+(0.0 if checking else absf(sin(phase*8.0+i))*0.025),2.5+3.0*(i%maxi(1,floori(float(model.size)/3.0))))
 		p.rotation.y=direction*PI/2.0
-		p.rotation.z=sin(phase*8.0+i)*0.025
-		campus_art.animate(p,phase+i*0.6,true)
+		p.rotation.z=0.0 if checking else sin(phase*8.0+i)*0.025
+		animate_imported_staff(i,phase+i*0.6,not checking,checking)
 	if running and not is_instance_valid(title_screen):
 		timer+=delta*speed
 		if timer>=10.0:
@@ -1080,6 +1166,16 @@ func capture_reboot()->void:
 	populate_showcase()
 	refresh()
 	notice.hide()
+	if OS.get_cmdline_user_args().has("--require-baked-assets"):
+		if not imported_campus or imported_staff_count!=model.staff or staff_nodes.size()<4:
+			push_error("RC71 campus or staff rig did not instantiate")
+			get_tree().quit(1)
+			return
+		animate_imported_staff(0,0.15,true,false)
+		if staff_motion_samples==0:
+			push_error("RC71 staff joints did not animate")
+			get_tree().quit(1)
+			return
 	if not await save_frame("expanded-showcase"):
 		get_tree().quit(1)
 		return
@@ -1087,6 +1183,18 @@ func capture_reboot()->void:
 	if not await save_frame("focus-mode"):
 		get_tree().quit(1)
 		return
+	var saved_transform:Transform3D=camera.transform
+	var saved_size:float=camera.size
+	if staff_nodes.size()>0:
+		var target:Vector3=staff_nodes[0].position+Vector3(0,0.45,0)
+		camera.position=target+Vector3(2.2,1.8,3.2)
+		camera.look_at(target)
+		camera.size=3.0
+		if not await save_frame("staff-closeup"):
+			get_tree().quit(1)
+			return
+	camera.transform=saved_transform
+	camera.size=saved_size
 	toggle_focus()
 	toggle_exterior()
 	if not await save_frame("campus-exterior"):
@@ -1171,8 +1279,9 @@ func build_production_landscape(n:float)->void:
 	for i in range(4):
 		place_asset(site,"planter",Vector3(-1.7+i*(n+1.0)/3.0,0.10,n+3.35),1.1,false)
 		place_asset(site,"street_lamp",Vector3(-1.6+i*(n+1.0)/3.0,0.10,n+3.0),1.15,true)
-	place_asset(site,"glass_corner",Vector3(-2.12,0.10,0.15),1.72,true,PI)
-	place_asset(site,"roof_solar",Vector3(n*0.66,1.72,-0.87),1.80,false)
+	if not imported_campus:
+		place_asset(site,"glass_corner",Vector3(-2.12,0.10,0.15),1.72,true,PI)
+		place_asset(site,"roof_solar",Vector3(n*0.66,1.72,-0.87),1.80,false)
 
 func decorate_site(n:float)->void:
 	# Continuous grounds, front glass facade, structural columns and street furniture.
@@ -1732,7 +1841,12 @@ func build_room_details(n:float)->void:
 		box3(site,Vector3(-1.88,0.41+i*0.20,n-1.9),Vector3(0.16,0.04,0.55),"#b38c55")
 		for j in range(4):
 			box3(site,Vector3(-1.88,0.49+i*0.20,n-2.10+j*0.12),Vector3(0.14,0.12,0.08),["#c78a62","#4b9298","#d4c676","#628bad"][j])
-	# Split glass bays on the front retain visibility into the playable floor.
+	# Legacy front glass is skipped when continuous curved glazing is imported.
+	if not imported_campus:
+		build_legacy_front_glass(n)
+	build_loading_details(n)
+
+func build_legacy_front_glass(n:float)->void:
 	for i in range(model.size):
 		var x:float=float(i)+0.5
 		if absf(x-n*0.43)>1.05 and x<n-1.35:
@@ -1741,6 +1855,7 @@ func build_room_details(n:float)->void:
 			panel_glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			box3(site,Vector3(x-0.47,0.53,n+0.13),Vector3(0.06,0.66,0.07),"#d4d6cc")
 			box3(site,Vector3(x,0.85,n+0.13),Vector3(0.96,0.065,0.10),"#b6c8c8")
+func build_loading_details(n:float)->void:
 	var loading_x:float=n-0.72
 	for slat in range(6):
 		box3(site,Vector3(loading_x,0.87+slat*0.047,n+0.16),Vector3(1.22,0.038,0.075),"#6a858a")

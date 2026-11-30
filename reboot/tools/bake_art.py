@@ -290,6 +290,12 @@ def prop(key):
 exec(compile(Path(__file__).with_name("production_art.py").read_text(),"production_art.py","exec"))
 for key in PRODUCTION_KEYS:
     reset(); h=production_prop(key); export("prop_"+key); icon("prop_"+key,h)
+exec(compile(Path(__file__).with_name("rc71_art.py").read_text(),"rc71_art.py","exec"))
+for n in [6,8,10,12]:
+    for roof in [False,True]:
+        reset(); campus_shell(n,roof); export(("campus_roof_" if roof else "campus_shell_")+str(n))
+for role in ["technician","server","office","manager"]:
+    reset(); h=staff_rig(role); export("staff_"+role); icon("staff_"+role,h)
 for key in ["fascia","canopy","car","truck"]:
     reset(); prop(key); export("prop_"+key)
 for i,name in enumerate(NAMES):
@@ -297,4 +303,4 @@ for i,name in enumerate(NAMES):
     export(key); icon(key,h)
 for key in ["equipment","rooms","staff","clients","upgrade","expand"]:
     reset(); h=dock(key); icon("dock_"+key,h)
-(OUT/"manifest.json").write_text(json.dumps({"version":2,"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))
+(OUT/"manifest.json").write_text(json.dumps({"version":3,"campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))
