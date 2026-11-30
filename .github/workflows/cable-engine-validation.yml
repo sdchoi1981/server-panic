@@ -1,0 +1,36 @@
+name: Cable Alpha isolated Godot validation
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.4.1
+        run: |
+          curl --fail --location --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.4.1-stable_linux.x86_64
+          /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --version
+      - name: Verify exact Alpha source blobs
+        run: |
+          test "$(git hash-object scripts/cable_physics.gd)" = a118f7ebb9bac016f10acc2506690c16c932a3f8
+          test "$(git hash-object scripts/cable_constraints.gd)" = c57f7b220dd66a85d80a7c2aceba69547a56d8a7
+          test "$(git hash-object scripts/alpha_rules.gd)" = 15a04ccd30ccec3179d20526b72704266b6f3a7f
+          test "$(git hash-object tests/rope.gd)" = e0f7260f7988ad93a503a80136a414c61b79f6a0
+          test "$(git hash-object tests/constraints.gd)" = bbaa96172e4597c7ef4e2a3325020124bbdb784b
+      - name: Execute actual Godot solver tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT=/tmp/godot/Godot_v4.4.1-stable_linux.x86_64
+          for test in constraints rope rules; do
+            timeout 60 "$GODOT" --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "/tmp/$test.log"
+            grep -q '^PASS:' "/tmp/$test.log"
+            if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR:' "/tmp/$test.log"; then exit 1; fi
+          done
