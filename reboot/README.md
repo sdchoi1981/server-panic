@@ -6,3 +6,6 @@ This is a first interactive prototype, not a 1:1 recreation: models use procedur
 
 ## RC58 integrated premium pass
 20 equipment types with five paid levels, category shop with live price/detail panel, JSON save and Continue, paid furnishings, original sound cues, transparent window materials, textured surfaces, mechanical fan geometry and expanded cutaway architecture. Existing capture workflow produces seven real engine screenshots. These are procedural models and shared family illustrations, not 100 unique bespoke meshes; music, advanced animations, full economic depth, localization and professional art production remain unfinished. No release packaging. Visual acceptance is based on actual screenshots, not commit count.
+
+## RC69 Blender art pipeline (first production pass)
+Run `blender --background --python-exit-code 1 --python reboot/tools/bake_art.py -- reboot/assets/baked` from the repository root, then import `reboot` in Godot. Generated GLBs and transparent PNGs are CI artifacts, not checked in. Without them the local dev build uses the older equipment meshes and SVG dock icons. The capture job requires all baked assets and verifies imported models are instantiated. This pass covers equipment and dock icons; building shells, animated staff and city assets are still existing assets. The legacy root project is not replaced or packaged.

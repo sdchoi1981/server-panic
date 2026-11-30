@@ -5,6 +5,8 @@ const FAMILY=[0,1,2,3,4,5,1,2,2,1,0,1,4,4,3,3,5,5,5,0]
 const ACCENTS=["#68b9ff","#5b9eff","#7ba9ec","#91d8ff","#ffb65c","#87b9ff","#8fb5ff","#a0c2ff","#77aaff","#92b8ff","#b586fb","#7f9cf5","#edac52","#f4cf79","#5bcfff","#8bd7e8","#ff806b","#9cb6dc","#87a7db","#bf83ff"]
 var materials:Dictionary={}
 var meshes:Dictionary={}
+var baked_models:Dictionary={}
+var baked_hits:int=0
 func material(hex:String,metal:float=0.0,emission:float=0.0)->StandardMaterial3D:
 	var key:String=hex+":"+str(metal)+":"+str(emission)
 	if not materials.has(key):
@@ -148,6 +150,22 @@ func cabinet(p:Node3D,h:float,tint:String)->void:
 	led(p,0.22,h*0.88,tint)
 
 func build(parent:Node3D,kind:int,level:int=1)->Node3D:
+	var path:String="res://assets/baked/equipment_%02d.glb" % kind
+	if ResourceLoader.exists(path):
+		if not baked_models.has(kind):
+			baked_models[kind]=load(path)
+		var scene:PackedScene=baked_models[kind] as PackedScene
+		if scene!=null:
+			var holder:=Node3D.new()
+			parent.add_child(holder)
+			holder.add_child(scene.instantiate())
+			baked_hits+=1
+			for j in range(clampi(level-1,0,4)):
+				part(holder,Vector3(-0.21+j*0.14,0.15,-0.34),Vector3(0.075,0.035,0.065),"#f1bb54",0.1,0.45)
+			return holder
+	return build_legacy(parent,kind,level)
+
+func build_legacy(parent:Node3D,kind:int,level:int=1)->Node3D:
 	var p:=Node3D.new()
 	parent.add_child(p)
 	var tint:String=ACCENTS[kind]
@@ -257,6 +275,10 @@ func preview(kind:int,height:int)->TextureRect:
 	result.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	result.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	result.custom_minimum_size.y=height
+	var path:String="res://assets/baked/equipment_%02d.png" % kind
+	if ResourceLoader.exists(path):
+		result.texture=load(path)
+		return result
 	var view:=SubViewport.new()
 	view.size=Vector2i(384,384)
 	view.msaa_3d=Viewport.MSAA_4X

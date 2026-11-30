@@ -1,0 +1,21 @@
+import json, struct, sys, pathlib
+p=pathlib.Path(sys.argv[1])
+manifest=json.loads((p/"manifest.json").read_text())
+assert len(manifest["equipment"])==20
+assert len(manifest["dock"])==6
+def png(file):
+    data=file.read_bytes()
+    assert data[:8]==b"\x89PNG\r\n\x1a\n", file
+    w,h=struct.unpack(">II",data[16:24])
+    assert w>=320 and h>=320 and data[25]==6, file
+    assert len(data)>3000, file
+for i in range(20):
+    stem=f"equipment_{i:02d}"
+    data=(p/(stem+".glb")).read_bytes()
+    magic,version,length,chunk_len,chunk_type=struct.unpack("<4sIIII",data[:20])
+    assert magic==b"glTF" and version==2 and length==len(data) and chunk_type==0x4e4f534a
+    model=json.loads(data[20:20+chunk_len])
+    assert len(model["meshes"])>=5 and len(model["materials"])>=3, stem
+    png(p/(stem+".png"))
+for name in manifest["dock"]: png(p/("dock_"+name+".png"))
+print("Verified 20 GLBs and 26 RGBA studio renders")

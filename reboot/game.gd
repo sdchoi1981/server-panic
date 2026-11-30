@@ -531,6 +531,18 @@ func dock_render(key:String)->TextureRect:
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.custom_minimum_size=Vector2(76,76)
+	var path:String="res://assets/baked/dock_"+key.to_lower()+".png"
+	if ResourceLoader.exists(path):
+		art.texture=load(path)
+	else:
+		art.texture=load("res://art/"+key.to_lower()+".svg")
+	return art
+
+func legacy_dock_render(key:String)->TextureRect:
+	var art:=TextureRect.new()
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size=Vector2(76,76)
 	var view:=SubViewport.new()
 	view.size=Vector2i(192,192)
 	view.own_world_3d=true
@@ -961,6 +973,21 @@ func save_frame(name:String)->bool:
 	return get_viewport().get_texture().get_image().save_png("res://build/"+name+".png")==OK
 
 func capture_reboot()->void:
+	if OS.get_cmdline_user_args().has("--require-baked-assets"):
+		for kind in range(Business.ITEMS.size()):
+			if not ResourceLoader.exists("res://assets/baked/equipment_%02d.glb" % kind) or not ResourceLoader.exists("res://assets/baked/equipment_%02d.png" % kind):
+				push_error("Missing baked equipment asset "+str(kind))
+				get_tree().quit(1)
+				return
+		for key in ["equipment","rooms","staff","clients","upgrade","expand"]:
+			if not ResourceLoader.exists("res://assets/baked/dock_"+key+".png"):
+				push_error("Missing baked dock icon "+key)
+				get_tree().quit(1)
+				return
+		if equipment_art.baked_hits==0:
+			push_error("No imported equipment models instantiated")
+			get_tree().quit(1)
+			return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
 	if asset_count<12:
 		push_error("Imported world assets missing")
