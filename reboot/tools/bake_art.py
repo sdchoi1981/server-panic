@@ -295,8 +295,13 @@ for n in [6,8,10,12]:
     for roof in [False,True]:
         reset(); campus_shell(n,roof); export(("campus_roof_" if roof else "campus_shell_")+str(n))
 exec(compile(Path(__file__).with_name("rc72_characters.py").read_text(),"rc72_characters.py","exec"))
+exec(compile(Path(__file__).with_name("rc73_pilot.py").read_text(),"rc73_pilot.py","exec"))
 for role in ["technician","server","office","manager"]:
-    reset(); h=staff_sculpt(role); export("staff_"+role)
+    reset()
+    if role=="technician":
+        rig,h=pilot_engineer(); pilot_export(rig,"staff_"+role)
+    else:
+        h=staff_sculpt(role); export("staff_"+role)
     lighting(h)
     scene=bpy.context.scene
     scene.cycles.samples=64
@@ -309,17 +314,22 @@ for role in ["technician","server","office","manager"]:
     scene.camera.data.ortho_scale=1.48
     scene.render.filepath=str(OUT/("staff_"+role+".png"))
     bpy.ops.render.render(write_still=True)
+    if role=="technician":
+        scene.camera.location=(0,-5,1.1)
+        scene.camera.rotation_euler=(Vector((0,0,h*.50))-scene.camera.location).to_track_quat("-Z","Y").to_euler()
+        scene.render.filepath=str(OUT/"pilot-front.png"); bpy.ops.render.render(write_still=True)
+        scene.camera.location=(5,0,1.3)
+        scene.camera.rotation_euler=(Vector((0,0,h*.50))-scene.camera.location).to_track_quat("-Z","Y").to_euler()
+        scene.render.filepath=str(OUT/"pilot-side.png"); bpy.ops.render.render(write_still=True)
 for key in ["fascia","canopy","car","truck"]:
     reset(); prop(key); export("prop_"+key)
 for i,name in enumerate(NAMES):
     reset(); h=equipment(i); key=f"equipment_{i:02d}"
     export(key); icon(key,h)
 for key in ["equipment","rooms","staff","clients","upgrade","expand"]:
-    reset()
     if key=="staff":
-        staff_sculpt("technician",(-.29,0,0),.80)
-        staff_sculpt("office",(.29,.07,0),.75)
-        h=1.0
-    else: h=dock(key)
-    icon("dock_"+key,h)
-(OUT/"manifest.json").write_text(json.dumps({"version":4,"campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))
+        import shutil
+        shutil.copyfile(OUT/"staff_technician.png",OUT/"dock_staff.png")
+        continue
+    reset(); h=dock(key); icon("dock_"+key,h)
+(OUT/"manifest.json").write_text(json.dumps({"version":5,"pilot":"technician","campus_sizes":[6,8,10,12],"staff_roles":["technician","server","office","manager"],"props":PRODUCTION_KEYS,"equipment":NAMES,"dock":["equipment","rooms","staff","clients","upgrade","expand"]},indent=2))

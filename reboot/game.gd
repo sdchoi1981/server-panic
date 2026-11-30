@@ -36,6 +36,7 @@ var phase:float=0
 var staff_nodes:Array[Node3D]=[]
 var staff_rigs:Array[Dictionary]=[]
 var imported_staff_count:int=0
+var pilot_skin_count:int=0
 var imported_campus:bool=false
 var staff_motion_samples:int=0
 var staff_celebrate_until:float=0.0
@@ -347,6 +348,7 @@ func rebuild_workers()->void:
 	staff_nodes.clear()
 	staff_rigs.clear()
 	imported_staff_count=0
+	pilot_skin_count=0
 	var roles:Array[String]=["technician","server","office","manager"]
 	for i in range(model.staff):
 		var person:=Node3D.new()
@@ -364,12 +366,26 @@ func rebuild_workers()->void:
 					var joint:=visual.find_child(key,true,false) as Node3D
 					if joint!=null:
 						rig[key]=joint
-				if rig.size()==11:
+				if role=="technician":
+					var players:=visual.find_children("*","AnimationPlayer",true,false)
+					var skeletons:=visual.find_children("*","Skeleton3D",true,false)
+					if not players.is_empty() and not skeletons.is_empty():
+						var player:=players[0] as AnimationPlayer
+						var clips:Dictionary={}
+						for key in ["Idle","Walk","Inspect","Repair","Celebrate"]:
+							for anim_name in player.get_animation_list():
+								if String(anim_name).get_file().to_lower()==key.to_lower():
+									clips[key]=anim_name
+						if clips.size()==5:
+							rig={"player":player,"clips":clips,"skeleton":skeletons[0]}
+				if rig.size()==11 or rig.has("player"):
 					var bounds:Dictionary={"box":AABB(),"valid":false}
 					mesh_bounds(visual,Transform3D.IDENTITY,bounds)
 					var aabb:AABB=bounds.box
 					if bounds.valid and aabb.size.x<0.85 and aabb.size.y<1.20 and aabb.size.y>0.75 and aabb.size.z<0.80:
 						imported_staff_count+=1
+						if rig.has("player"):
+							pilot_skin_count+=1
 					else:
 						person.remove_child(visual)
 						visual.queue_free()
@@ -387,6 +403,18 @@ func animate_imported_staff(i:int,t:float,moving:bool,checking:bool,repairing:bo
 	var rig:Dictionary=staff_rigs[i]
 	if rig.is_empty():
 		campus_art.animate(staff_nodes[i],t,moving)
+		return
+	if rig.has("player"):
+		var player:AnimationPlayer=rig["player"]
+		var clips:Dictionary=rig["clips"]
+		var key:String="Celebrate" if celebrating else ("Repair" if repairing else ("Inspect" if checking else ("Walk" if moving else "Idle")))
+		var clip_name:StringName=clips[key]
+		if player.current_animation!=clip_name or not player.is_playing():
+			player.play(clip_name,0.12)
+		if staff_capture_pose:
+			player.seek(0.25,true)
+		if moving and player.current_animation==clip_name:
+			staff_motion_samples+=1
 		return
 	var wave:float=sin(t*8.5) if moving else 0.0
 	var stride:float=wave*0.38
@@ -1218,7 +1246,7 @@ func capture_reboot()->void:
 	refresh()
 	notice.hide()
 	if OS.get_cmdline_user_args().has("--require-baked-assets"):
-		if not imported_campus or imported_staff_count!=model.staff or staff_nodes.size()<4:
+		if not imported_campus or imported_staff_count!=model.staff or staff_nodes.size()<4 or pilot_skin_count<1:
 			push_error("RC71 campus or staff rig did not instantiate")
 			get_tree().quit(1)
 			return
@@ -1243,7 +1271,7 @@ func capture_reboot()->void:
 		var previous_running:bool=running
 		running=false
 		var n:float=float(model.size)
-		var lineup:Vector3=Vector3(n*0.5,0.10,n+1.72)
+		var lineup:Vector3=Vector3(n*0.5,0.10,n+2.45)
 		for i in range(staff_nodes.size()):
 			var worker:Node3D=staff_nodes[i]
 			previous_transforms.append(worker.transform)
@@ -1261,6 +1289,15 @@ func capture_reboot()->void:
 		for i in range(staff_nodes.size()):
 			animate_imported_staff(i,0.25,false,false,i==0,i==3)
 		if not await save_frame("staff-work-poses"):
+			get_tree().quit(1)
+			return
+		# Capture the new pilot alone, facing the actual runtime camera.
+		var pilot_target:Vector3=staff_nodes[0].position+Vector3(0,0.48,0)
+		camera.position=pilot_target+Vector3(0.8,0.6,3.2)
+		camera.look_at(pilot_target)
+		camera.size=1.35
+		animate_imported_staff(0,0.0,false,false)
+		if not await save_frame("pilot-in-game"):
 			get_tree().quit(1)
 			return
 		game_hud.show()

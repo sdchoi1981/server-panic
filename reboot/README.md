@@ -24,3 +24,6 @@ Four building sizes (6/8/10/12) each use a continuous curved GLB shell and indep
 
 ## RC72 character sculpt iteration
 A dedicated staff geometry source replaces the former sphere-based character. Continuous subdivided face and torso profiles, separate eyes and blinking, hairstyle, tailored clothing, costume details and role-specific tools. Four GLBs use hierarchical rigid-part head, eye, shoulder, elbow, hip and knee pivots. Runtime walk, idle, inspection, low-health repair gesture and profit celebration poses are visual only; repair gestures do not change business health. A staff roster and native 640 px studio renders are added. Still a procedural art pipeline rather than manually sculpted/skinned studio assets; human visual acceptance is required. No release packaging.
+
+## RC73 one-character pilot
+Facilities engineer only: voxel-welded continuous shirt, trousers, skin, hands, hair and helmet; smooth armature vertex weights; real GLB skin and five named keyframed clips. Simpler inset eyes, short neck, small smile. Godot AnimationPlayer drives the pilot and captures it alone. Other three roles remain RC72 placeholders until the pilot is visually accepted. This is still original scripted sculpture, not external artist-authored art; quality is unverified until renders are reviewed. No release packaging.

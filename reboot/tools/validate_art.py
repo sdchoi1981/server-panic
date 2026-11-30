@@ -72,10 +72,17 @@ for role in manifest["staff_roles"]:
     model=read_glb("staff_"+role)
     check_character_bounds(model,role)
     names={n.get("name") for n in model["nodes"]}
-    assert {"StaffRig","LegL","LegR","ArmL","ArmR","HeadJoint","KneeL","KneeR","ElbowL","ElbowR","EyeL","EyeR"} <= names,role
+    if role=="technician":
+        assert model.get("skins"),"pilot has no skin"
+        assert {"Hips","Spine","Head","UpperArmL","UpperArmR","ForearmL","ForearmR","ThighL","ThighR","ShinL","ShinR"} <= names,role
+        clips={a["name"] for a in model.get("animations",[])}
+        assert {"Idle","Walk","Inspect","Repair","Celebrate"} <= clips,clips
+        assert any("JOINTS_0" in prim["attributes"] and "WEIGHTS_0" in prim["attributes"] for mesh in model["meshes"] for prim in mesh["primitives"])
+        for view in ["pilot-front.png","pilot-side.png"]:png(p/view)
+    else:
+        assert {"StaffRig","LegL","LegR","ArmL","ArmR","HeadJoint","KneeL","KneeR","ElbowL","ElbowR","EyeL","EyeR"} <= names,role
+        assert len(model["meshes"])>=45 and len(model["materials"])>=12,role
     png(p/("staff_"+role+".png"))
-    # Inspect the actual generated file, not a claimed art score.
-    assert len(model["meshes"])>=45 and len(model["materials"])>=12,role
     w,h=struct.unpack(">II",(p/("staff_"+role+".png")).read_bytes()[16:24])
     assert w>=640 and h>=640,role
 
