@@ -470,27 +470,37 @@ func setup_ui()->void:
 	customer.add_child(action_button)
 	var nav:=panel(game_hud)
 	var np:PanelContainer=nav.get_parent()
-	np.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	np.offset_left=90
-	np.offset_right=-90
-	np.offset_top=-107
+	np.add_theme_stylebox_override("panel",style(Color("#f8fafcf5"),Color("#c8d6e7")))
+	np.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	np.offset_left=-520
+	np.offset_right=520
+	np.offset_top=-146
 	np.offset_bottom=-14
 	var links:=HBoxContainer.new()
+	links.add_theme_constant_override("separation",8)
 	nav.add_child(links)
 	for title in ["Equipment","Rooms","Staff","Clients","Upgrade","Expand"]:
 		var key:String=title
-		var b:=button(title,func():open_menu(key))
-		b.add_theme_font_size_override("font_size",24)
-		b.icon=load("res://art/"+key.to_lower()+".svg")
-		b.expand_icon=true
-		b.add_theme_constant_override("icon_max_width",48)
-		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
-		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size.y=78
+		var b:=button("",func():open_menu(key))
+		b.custom_minimum_size=Vector2(150,112)
 		b.tooltip_text={"Equipment":"Build and place equipment (B)","Clients":"Review customer contracts (C)","Staff":"Manage technicians","Rooms":"Furnish the facility","Upgrade":"Inspect and upgrade equipment","Expand":"Grow your company"}[key]
-		b.add_theme_font_size_override("font_size",19)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		links.add_child(b)
+		var content:=VBoxContainer.new()
+		b.add_child(content)
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		content.offset_top=4
+		content.offset_bottom=-4
+		content.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		content.alignment=BoxContainer.ALIGNMENT_CENTER
+		content.add_theme_constant_override("separation",0)
+		var art:=dock_render(key)
+		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		content.add_child(art)
+		var caption:=label(title,18,Color("#263b54"))
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		content.add_child(caption)
 	build_placement_panel()
 	build_infrastructure_legend()
 	overlay=Control.new()
@@ -514,6 +524,92 @@ func setup_ui()->void:
 	notice.add_theme_constant_override("outline_size",5)
 	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	refresh()
+
+# Real geometry is rendered once in an isolated world. No icon illustration is used for the dock.
+func dock_render(key:String)->TextureRect:
+	var art:=TextureRect.new()
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size=Vector2(76,76)
+	var view:=SubViewport.new()
+	view.size=Vector2i(192,192)
+	view.own_world_3d=true
+	view.transparent_bg=true
+	view.msaa_3d=Viewport.MSAA_4X
+	view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	art.add_child(view)
+	var root:=Node3D.new()
+	view.add_child(root)
+	var world:=WorldEnvironment.new()
+	world.environment=Environment.new()
+	world.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	world.environment.ambient_light_color=Color("#e1efff")
+	world.environment.ambient_light_energy=0.60
+	root.add_child(world)
+	var main_light:=DirectionalLight3D.new()
+	main_light.rotation_degrees=Vector3(-48,-35,0)
+	main_light.light_color=Color("#fff5e9")
+	main_light.light_energy=0.94
+	root.add_child(main_light)
+	var rim:=DirectionalLight3D.new()
+	rim.rotation_degrees=Vector3(-25,140,0)
+	rim.light_color=Color("#93c7ff")
+	rim.light_energy=0.40
+	root.add_child(rim)
+	var center_y:float=0.70
+	var framing:float=2.20
+	match key:
+		"Equipment":
+			equipment_art.build(root,0,1)
+			center_y=0.88
+			framing=2.05
+		"Rooms":
+			equipment_art.part(root,Vector3(0,0.04,0),Vector3(1.4,0.08,1.15),"#d3dfed",0.25)
+			equipment_art.part(root,Vector3(-0.64,0.49,0),Vector3(0.08,0.90,1.15),"#e8eff6")
+			equipment_art.part(root,Vector3(0,0.49,-0.53),Vector3(1.35,0.90,0.08),"#9bb9d9")
+			campus_art.interior_prop(root,"desk",Vector3(-0.12,0.08,-0.17),0.90,false,0)
+			campus_art.interior_prop(root,"monitor",Vector3(-0.12,0.42,-0.22),0.38,false,0)
+			campus_art.interior_prop(root,"chair",Vector3(-0.05,0.08,0.35),0.56,true,PI)
+			center_y=0.42
+			framing=1.95
+		"Staff":
+			campus_art.technician(root,0).position=Vector3(-0.28,0,-0.06)
+			campus_art.technician(root,1).position=Vector3(0.29,0,0.15)
+			center_y=0.45
+			framing=1.40
+		"Clients":
+			equipment_art.part(root,Vector3(0,0.40,0),Vector3(1.1,0.70,0.38),"#375d8c",0.35)
+			equipment_art.part(root,Vector3(0,0.63,0.21),Vector3(1.08,0.26,0.05),"#8eacd1",0.25)
+			equipment_art.part(root,Vector3(0,0.50,0.25),Vector3(0.19,0.14,0.05),"#d8ac59",0.45)
+			for side in [-1,1]:
+				equipment_art.part(root,Vector3(side*0.19,0.82,0),Vector3(0.08,0.18,0.10),"#a9bcd3",0.45)
+			equipment_art.part(root,Vector3(0,0.92,0),Vector3(0.45,0.08,0.10),"#a9bcd3",0.45)
+			center_y=0.45
+			framing=1.55
+		"Upgrade":
+			for n in range(3):
+				var h:float=0.40+float(n)*0.30
+				equipment_art.part(root,Vector3(-0.44+n*0.44,h/2,0),Vector3(0.35,h,0.38),["#799bc2","#4589d3","#2fbcad"][n],0.30)
+				equipment_art.part(root,Vector3(-0.44+n*0.44,h+0.025,0),Vector3(0.35,0.05,0.38),"#cfdeed",0.35)
+			center_y=0.48
+			framing=1.60
+		"Expand":
+			for x in range(2):
+				for z in range(2):
+					var h:float=0.27+float(x+z)*0.15
+					equipment_art.part(root,Vector3(-0.30+x*0.60,h/2,-0.30+z*0.60),Vector3(0.52,h,0.52),["#7da6d3","#d6e2ef","#4687c5"][x+z],0.25)
+					equipment_art.part(root,Vector3(-0.30+x*0.60,h+0.025,-0.30+z*0.60),Vector3(0.52,0.05,0.52),"#eef6ff",0.30)
+			center_y=0.30
+			framing=1.70
+	var cam:=Camera3D.new()
+	root.add_child(cam)
+	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
+	cam.size=framing
+	cam.position=Vector3(3.2,2.5,4.6)
+	cam.look_at(Vector3(0,center_y,0))
+	cam.current=true
+	art.texture=view.get_texture()
+	return art
 
 func refresh()->void:
 	var values:Array=["Lv.%d" % model.rank,"$%d" % model.cash,"%+d/day" % model.profit,"%.0f / 100" % model.reputation,"%03d" % model.day]
@@ -627,8 +723,8 @@ func open_menu(key:String)->void:
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	modal.offset_left=-645
 	modal.offset_right=645
-	modal.offset_top=-326
-	modal.offset_bottom=326
+	modal.offset_top=-360 if key=="Equipment" else -326
+	modal.offset_bottom=360 if key=="Equipment" else 326
 	var h:=HBoxContainer.new()
 	v.add_child(h)
 	var heading:=label({"Equipment":"EQUIPMENT SHOP","Clients":"CUSTOMER CONTRACTS","Expand":"COMPANY GROWTH"}.get(key,key.to_upper()),30,GOLD)
@@ -1126,7 +1222,9 @@ func build_shop(v:VBoxContainer)->void:
 		var card:=panel(tiles)
 		(card.get_parent() as PanelContainer).custom_minimum_size.x=248
 		(card.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#ffffff"),GOLD if kind==shop_choice else Color("#d3dce8")))
-		card.add_child(equipment_picture(kind,95))
+		var showcase:=panel(card)
+		(showcase.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#edf3fa"),Color("#dce7f2")))
+		showcase.add_child(equipment_picture(kind,128))
 		var name_label:=label(str(data.name),19,Color("#263549"))
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		card.add_child(name_label)
@@ -1141,7 +1239,9 @@ func build_shop(v:VBoxContainer)->void:
 	(details.get_parent() as PanelContainer).custom_minimum_size.x=400
 	var item:Dictionary=Business.ITEMS[shop_choice]
 	details.add_child(label(str(item.name),26,GOLD))
-	details.add_child(equipment_picture(shop_choice,170))
+	var hero:=panel(details)
+	(hero.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#edf3fa"),Color("#dce7f2")))
+	hero.add_child(equipment_picture(shop_choice,205))
 	var desc:=label(str(item.desc),19)
 	desc.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(desc)
@@ -1645,8 +1745,8 @@ func build_placement_panel()->void:
 	placement_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	placement_panel.offset_left=-360
 	placement_panel.offset_right=360
-	placement_panel.offset_top=-235
-	placement_panel.offset_bottom=-128
+	placement_panel.offset_top=-274
+	placement_panel.offset_bottom=-164
 	var row:=HBoxContainer.new()
 	v.add_child(row)
 	placement_label=label("",20,GOLD)

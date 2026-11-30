@@ -258,7 +258,8 @@ func preview(kind:int,height:int)->TextureRect:
 	result.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	result.custom_minimum_size.y=height
 	var view:=SubViewport.new()
-	view.size=Vector2i(420,300)
+	view.size=Vector2i(384,384)
+	view.msaa_3d=Viewport.MSAA_4X
 	view.own_world_3d=true
 	view.transparent_bg=true
 	view.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -269,24 +270,26 @@ func preview(kind:int,height:int)->TextureRect:
 	env.environment=Environment.new()
 	env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color=Color("#d6efff")
-	env.environment.ambient_light_energy=0.44
+	env.environment.ambient_light_energy=0.64
 	root.add_child(env)
 	var lamp:=DirectionalLight3D.new()
 	lamp.rotation_degrees=Vector3(-45,-45,0)
-	lamp.light_color=Color("#fff1ce")
+	lamp.light_color=Color("#fff5e8")
 	lamp.light_energy=0.84
 	root.add_child(lamp)
 	var fill:=DirectionalLight3D.new()
 	fill.rotation_degrees=Vector3(-25,135,0)
 	fill.light_color=Color("#9fe7f7")
-	fill.light_energy=0.24
+	fill.light_energy=0.42
 	root.add_child(fill)
 	build(root,kind,1)
 	var cam:=Camera3D.new()
 	root.add_child(cam)
 	cam.projection=Camera3D.PROJECTION_ORTHOGONAL
-	cam.size=2.55
-	cam.transform=Transform3D(Basis.IDENTITY,Vector3(3.6,2.8,4.2)).looking_at(Vector3(0,0.77,0))
+	var heights:Array[float]=[1.62,1.70,1.20,0.86,1.03,1.34,1.08,1.46,1.14,1.68,1.78,1.52,0.80,1.44,0.72,1.30,1.42,1.12,1.30,1.74]
+	var h:float=heights[kind]
+	cam.size=maxf(1.45,h*1.16+0.25)
+	cam.transform=Transform3D(Basis.IDENTITY,Vector3(2.5,2.0,4.2)).looking_at(Vector3(0,h*0.5+0.08,0))
 	cam.current=true
 	result.texture=view.get_texture()
 	return result
