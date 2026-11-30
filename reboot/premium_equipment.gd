@@ -2,7 +2,7 @@ extends RefCounted
 # Shared production mesh library: the shop and playable campus use the same models.
 # Each of the twenty variants has a different enclosure, face, ports or cooling layout.
 const FAMILY=[0,1,2,3,4,5,1,2,2,1,0,1,4,4,3,3,5,5,5,0]
-const ACCENTS=["#45e6dd","#5b9eff","#edc66c","#6edcfe","#ffca64","#63df9f","#f58dc9","#e7bd72","#4edbc9","#92b8ff","#b586fb","#7f9cf5","#edac52","#f4cf79","#5bcfff","#8bd7e8","#ff806b","#7ce6a6","#87e2bb","#bf83ff"]
+const ACCENTS=["#68b9ff","#5b9eff","#7ba9ec","#91d8ff","#ffb65c","#87b9ff","#8fb5ff","#a0c2ff","#77aaff","#92b8ff","#b586fb","#7f9cf5","#edac52","#f4cf79","#5bcfff","#8bd7e8","#ff806b","#9cb6dc","#87a7db","#bf83ff"]
 var materials:Dictionary={}
 var meshes:Dictionary={}
 func material(hex:String,metal:float=0.0,emission:float=0.0)->StandardMaterial3D:
@@ -101,7 +101,7 @@ func build(parent:Node3D,kind:int,level:int=1)->Node3D:
 			else:
 				part(p,Vector3(-0.06,y,0.382),Vector3(0.34,0.033,0.018),tint,0.0,0.75)
 				for j in range(3):
-					part(p,Vector3(0.15+j*0.036,y,0.39),Vector3(0.017,0.022,0.013),"#a0f1b8",0.0,0.5)
+					part(p,Vector3(0.15+j*0.036,y,0.39),Vector3(0.017,0.022,0.013),"#b1d9ff",0.0,0.5)
 		part(p,Vector3(0,0.20,0.38),Vector3(0.49,0.065,0.03),"#516975",0.25)
 		part(p,Vector3(0.21,0.20,0.40),Vector3(0.05,0.035,0.01),tint,0.0,0.7)
 		part(p,Vector3(0,0.10,0.42),Vector3(0.72,0.025,0.15),"#526d78",0.25)
@@ -109,8 +109,8 @@ func build(parent:Node3D,kind:int,level:int=1)->Node3D:
 			part(p,Vector3(-0.22+i*0.13,top+0.08,-0.29),Vector3(0.085,0.045,0.08),"#ffd078",0.2,0.3)
 	else:
 		var h:float=0.76 if kind!=12 else 0.91
-		part(p,Vector3(0,0.10+h/2,0),Vector3(0.75,h,0.74),"#aab9bc",0.28)
-		part(p,Vector3(0,h+0.105,0),Vector3(0.80,0.07,0.79),"#d4dedc",0.38)
+		part(p,Vector3(0,0.10+h/2,0),Vector3(0.75,h,0.74),"#d1d9e0",0.28)
+		part(p,Vector3(0,h+0.105,0),Vector3(0.80,0.07,0.79),"#e9edf2",0.38)
 		for sign in [-1,1]:
 			part(p,Vector3(sign*0.37,0.12+h/2,0),Vector3(0.025,h*0.86,0.55),"#5a7481",0.35)
 			for v in range(8):
