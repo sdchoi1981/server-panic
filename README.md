@@ -1,150 +1,78 @@
-# SERVER PANIC
+# Cable Cleanup Simulator — v1.0 Alpha
 
-IT infrastructure & cybersecurity tycoon.
+- Nine jobs: the eight legacy jobs plus **Full PC service**, an unfolded front/rear representation of one chassis. Each lead is a single continuous cable crossing an aperture; no separate front and rear inventories. The unfolded display is not a true 360-degree chassis or a first-person room.
+- In job 09, select Reconnect, click a secured lead, press R to turn its connector in 90-degree increments, and click the numbered matching socket. Esc cancels the selection. The keyed socket model is a simplified identity and rotation check, not an electrical or dimensional ATX simulation. Other jobs keep their original click-to-connect interaction.
+- Shift+click with the strap or tie tool in job 09 keeps the two or three selected ropes active under XPBD, pinned to their common strap frame at separate offsets. The cable sections remain subject to gravity and approximate contact until the power check. The strap is an anchored frame, not a free-moving deformable or compressible binding. Power completion renders the committed geometric route for stable before/after comparison; other stages retain the original guide-based bundles. Knots and exact two-way rope contacts are not implemented.
+- Workmanship grading (S/A/B/C), 0–100 score, best score saved. Completion, route efficiency and action count determine the score. No time penalty or changes to existing rewards. Job 09 pays 480 credits once. Save schema is additive.
+- New `tests/alpha.gd`; CI runs it alongside the legacy tests and requests 16 actual engine screenshots including the integrated job. Godot 4.4.1 is not installed and GitHub DNS fails in this environment. Engine import, execution, performance, actual captures and repository upload are **unverified**. The GitHub migration helper prepares a separate replacement branch on an authenticated machine and does not force-push main.
+- Art remains procedural; the glove and tool proxies are inherited. No new high-quality character assets, cinematic camera or Steam release in this build.
 
-Build. Scale. Defend. Survive.
+---
 
-Godot 4 / Windows PC / single-player. All incidents are fictional simulations.
+Historical changelog follows; earlier limitations and stage counts describe those versions.
 
-## RC13 development
-Raster floors, modular wall material, six staff rows (36 poses mirrored to four facings), eight furniture variants and four mascot poses. Existing equipment art and simulation rules are retained. CI exports a development executable and 36 runtime captures; release packaging requires an explicit manual launch-only option.
+# v0.9 — Immersive Interaction Edition
 
+New in this version:
+- Shift + click with Velcro / Cable tie to secure adjacent eligible routed leads (2–3). One group band is rendered at the existing guides; it does not physically compress or bind moving rope particles. Release removes the entire group before any member is reconnected.
+- In close view (F), a procedural low-poly glove follows the actual XPBD grab point, and short tool actions show strap / cutter proxies. Not a rigged first-person hand or an imported model.
+- Synthesized friction and click transients, and a fading completion banner.
+- A new interaction regression test is wired into CI; existing eight jobs, physics, art, save and smoke tests remain.
+- Front and rear jobs are still separate; no full port-orientation simulation or cinematic camera yet.
 
-## RC14 Campaign Edition
-- Six standalone, sequentially unlocked campaign chapters, two timed challenges, three disaster scenarios and an endless preset. The existing new-company mode remains the original sandbox.
-- Scheduled fictional incidents, deadlines, progress and one-time rewards use the existing simulation. Scenario state is saved in version 10; older saves load as sandbox. Campaign unlock is stored in settings.
-- AI-era goals use existing compute and cooling research, not a new GPU equipment type. Chapter presets start a new company rather than carrying buildings between chapters.
-- Release packaging remains opt-in only. Development CI retains Windows EXE and screenshot artifacts.
+Run `godot --headless --path . --script res://tests/interaction.gd` with Godot 4.4.1 after importing. Runtime validation is pending.
 
-## RC15 Gameplay & Balance
-- Scenario incident countdowns, immediate failure when the incident target is no longer achievable, retry confirmation, result summaries, automatic result saves and best completion records per difficulty.
-- Lean startup starts with $8,500 at Standard, preserving the difficulty scaling. Old saves remain readable. Release packaging stays opt-in.
+---
 
-- CI exercises all 11 finite scenarios at each of the three difficulties with two fixed seeds (66 routes), including public gameplay actions and save/load during the run. It also checks impossible incident failure and endless mode.
+# Cable Cleanup Simulator — prototype v0.7 Physics Workshop
 
-## RC16 Enterprise Edition
-- Three buildable equipment types (GPU rack, liquid cooling, storage array), seven optional cloud/AI products with price tiers and shared capacity/SLA penalties, and three abstract regional facilities with capacity upgrades, active-active/DR routing and regional incidents.
-- Opt-in workforce policies affect fatigue, morale and costs. Market share uses service volume, reputation and availability; three rival shares are a simplified distribution, not independently simulated companies. Legacy campaign goals and local capacity remain unchanged. Save v11 accepts older saves. Regions are capacity investments, not separate editable construction maps.
+Independent Godot 4.4.1 / GL Compatibility game project. Windows PC and Steam are target platforms, not yet exported or released.
 
-- RC16 CI adds enterprise-specific tests and one additional runtime screenshot (39 capture cases total). Rival weights evolve with simulated market changes; the competitors remain aggregate market actors rather than fully modeled companies.
+## Run locally
+Open `project.godot` in Godot 4.4.1 and press F6 for the main scene or F5 for the project. Choose Play or select Korean from the title screen. The game uses procedural original geometry and synthesized sound effects, with no external asset dependencies. Korean UI requires a suitable installed font (e.g. Malgun Gothic or Noto Sans CJK KR); technical part names and 3D labels remain English.
 
-### RC16 expanded enterprise systems
-- Every purchased region has a separate 8/16/24-slot modular construction floor plan with local power/cooling constraints, equipment sales, and compute/GPU/storage/database capacity. Base facility capacity remains compatible with older saves. Regional grids are simplified modular layouts, not copies of the main isometric campus.
-- Rival firms maintain cash, capacity, price, quality and profit and independently invest or change prices. Employees can be promoted individually at skill levels 2 and 3, increasing payroll and role effectiveness. Regional fire and insider breach may impose losses; Fire suppression/firewall modules reduce duration and expense. Save compatibility retained with optional v11 fields.
+## Play
+Choose one of eight jobs (six PC front/rear jobs, gaming desk, dual monitor desk). Open a closed PC rear panel. Select tools with buttons or number keys 1–6. Left click a cable to disconnect, then drag to the guide using Route. Apply Velcro or a cable tie, optionally remove it before reconnecting using Release tie, and reconnect. Use the power test after all cables are done. Right drag to orbit and mouse wheel to zoom. Before/after toggles the original routing and the completed routing. Main menu returns to the same in-memory job.
 
-- Regional floor-plan dialog adds a 40th runtime screenshot. Fire suppression currently uses the cooling-equipment icon as a placeholder.
+One-time job rewards, best action counts, language and the purchased guide persist in `user://scores.cfg`. The workshop sells a single precision guide for 250 credits; it increases drop tolerance from 27 to 43 screen pixels. No real-money purchases. Job selection is currently unrestricted.
 
-## RC17 Premium UI & Visual
-- Enterprise navigation splits business, regions, market and people; dashboard shows cloud net profit, SLA, share and regional capacity, with per-product daily delivery results and rival market meters.
-- Regional construction uses an interactive depth-sorted isometric tile view, equipment preview, hover states, buy/sell interactions and dedicated suppression art. It remains a regional module grid rather than the full local campus editor (no regional manual cabling).
-- Four-language labels and 41 runtime capture cases. Existing campaign and save version maintained; per-product results are optional fields. Release packaging stays opt-in.
+## Changes since 0.3
+- Two procedural desk scenes with monitor, desktop tower, keyboard, tray and power strip geometry.
+- Six tools, including removing fasteners before reconnection.
+- Damped spring drag response, connector slide tween, synthesized click and completion sounds.
+- Title screen, Korean/English UI switch, workshop upgrade, existing career save compatibility.
+- Expanded smoke test for all eight jobs, six tools, reward idempotency, upgrade and Korean text.
 
-## RC18 Performance & Balance
-- Derived network graph and equipment atlas caching; steady map redraw capped at 30 Hz (zoom remains responsive); unchanged crew controls reused; hidden maps stop processing. No hardware FPS or RAM claim until measured.
-- Enterprise workload cannot exceed available shared capacity; storage/database local power constraints; final outage day preserved for DR; market share requires actual delivered workload. Rival growth bounded and four lifetime enterprise milestones tracked.
-- Save v12 preserves RNG seed/state as strings for exact 64-bit JSON round trips, copies journal entries, and checks staged JSON before replacing a save. Older saves supported. Long-run and regression CI added.
+## Test
+`godot --headless --path . --editor --import --quit`
+`godot --headless --path . --script res://tests/smoke.gd`
 
-## RC19 Fun & Polish
-- Contextual operations status strip, actionable panel shortcuts, equipment guidance, animated build rings and rack activity, rank marks, recovery and achievement sound cues.
-- Optional short customer opportunities in sandbox/endless; accept, maintain capacity and uptime for several days, collect a one-time bonus. Campaign routes remain unaffected. Four-language UI. RNG save precision fix uses exact 32-bit words; legacy string fallback retained. Runtime visual and human playtest verification pending.
+GitHub Actions workflow included; not executed in this environment. The project was inspected and archived, but Godot was not installed and the download endpoint was unreachable. No runtime or visual quality verification yet. Spring response is a visual approximation, not a physical rope, collision or entanglement solver. Routing still uses designated guides. Sound is synthetic, not recorded ASMR. No Steam integration, full inventory or free-placement mode yet.
 
-- Adds optional-opportunity integration tests and 42nd actual runtime capture. New visual feedback is drawn in-engine; not a full art replacement.
+## v0.5 Workshop Edition (changes from v0.4)
+- All eight jobs and existing save format retained. Original procedural meshes now have additional chassis trim, vents, motherboard details, monitor feet, desk mat, mouse, and a physical work surface. Lighting, orbit starting angle, materials and UI styles revised.
+- Cable tube cross-sections now follow the local 3D tangent, with 16 sides, separate mutable materials, varied initial cable depth, rounded route corners and detailed connector meshes.
+- Optional custom routing: while dragging with Route, move to an intermediate position and press **G** to add up to 3 waypoints; **Backspace** removes the last one. Release at the matching clip to commit. An invalid drop resets that cable's route. The final guide is still required. This is not an unrestricted physical rope solver; no collision or cable-length simulation is implemented.
+- Six original SVG tool icons and selected button styles. Before/after comparison also restores unpowered lighting in the before view.
+- Smoke test expanded to check waypoint duplication, undo, persistence, and comparison. Capture script and CI steps added to produce nine actual Godot screenshots (title and four before/after pairs). Run locally with a graphical session: `godot --path . --script res://tests/capture.gd`. Output is in `captures/`.
+- Validation in the authoring environment is static only; Godot unavailable and GitHub download DNS failed. Neither smoke test nor capture script has been executed here. No actual visual quality claims or Steam readiness implied. GitHub repository has not been created/pushed.
 
-## RC19.1 Gameplay Experience QA
-`--capture-playthrough` records the actual game viewport at deterministic scenario checkpoints, sharing the existing successful campaign action routes. Includes every campaign, challenge and disaster scenario, an unprepared blackout failure, endless days 30/100/365 and a separate sandbox build. Each PNG is paired with live model values in `build/playthrough/manifest.json`. Existing showroom screenshots are retained but distinguished from gameplay evidence. No release packaging or fabricated outcome.
+## v0.6 Precision Routing
+- Eight jobs, six tools, bilingual UI and existing save format retained. Added eight routing waypoints (G), undo (Backspace), depth adjustment (Q/E) and cancel (Esc), with a live cable-length percentage. Matching final clips remain mandatory.
+- Routes are subdivided and checked against selected component AABBs. The constraint solver lifts intermediate samples over the component, keeps both ports fixed, checks inflated segment intersections and rejects impossible routes. Both loose and seated plug paths must pass the length/contact checks. Invalid drops and cancel restore the last committed route. Initial messy cable poses remain authored curves; no continuous rope-to-rope contact, knots, self-contact or true slack simulation. Depth controls are for waypoints and the current drag position, not unrestricted 3D physics.
+- Original procedural woven sleeve texture, longitudinal cable UVs, GPU/SSD trim, desk speakers and updated cool blue UI palette. No external purchased or licensed models.
+- New `tests/constraints.gd` plus rollback assertions in `tests/smoke.gd`; CI runs both and captures actual engine screenshots. Run with Godot 4.4.1 using `godot --headless --path . --script res://tests/constraints.gd`. Godot unavailable in the authoring environment; engine tests and captures have not run. No GitHub push or Steam export.
 
-## RC19.2 Campaign Depth
-New campaigns require real operating outcomes: staff, stable days, GPU/liquid/office, paid AI workload, SOC, two equipped regional facilities and consecutive cloud profit. Legacy active campaigns retain revision 1 rules. New saved streaks and goal progress; incident-specific emergency lighting, infected rack particles and traffic pressure rings. Endless QA route uses earned cash for later expansion, workspaces, staffing and regional modules. Actual CI and human playtest still required.
+## v0.7 Physics Workshop
+- Godot 4.4.1 Jolt backend with static collision shapes for components and Jolt ray queries for swept particles.
+- Custom XPBD distance and two-hop bend constraints, Verlet integration at 60 Hz, a free disconnected plug, drag pin with reach limit, approximate particle/segment contact and damping.
+- Fixed routes and existing eight job objectives remain intact. Guide snapping still commits a validated geometric route rather than a fully simulated bundled rope. Waypoints affect committed routes, not persistent physics pins. Cable-cable contacts use previous-tick snapshots; they are not a fully coupled knot solver.
+- Existing procedural visuals are retained; no concept art assets are represented as implemented.
+- New `tests/rope.gd` checks gravity, pins, stretch and component contacts. Existing tests and engine screenshot workflow target Godot 4.4.1. Runtime results are pending.
 
-- Four opt-in sandbox/endless growth milestones reward actual campus staffing, regional modules, AI inference and long-term cloud profit. CI asserts AI and regional outcomes and late-game physical expansion in captured state.
-
-## RC22 World Experience (combined RC20–22)
-- Six campaign-specific presentation palettes and district scenery, three campus growth tiers and localized facility names. These are visual profiles, not different simulation rules or independently playable maps.
-- Live device state lamps, cooling fan motion, emergency generator exhaust, traffic-dependent data packets and staff work particles reuse existing sprites and navigation. Placement ghost uses the actual equipment placement and affordability predicates.
-- HUD metric accents, larger equipment icons, active category indication, district/size in scenario selection, F1–F6 shortcuts (Overview, Goals, SOC, Team, Enterprise, reset camera).
-- Real playthrough capture includes all six campaign exterior completions and three endless exterior checkpoints; metadata records district, tier and camera mode. Existing captures retained. No release packaging.
-- Visual profiles and device state assertions run in the existing polish regression test. Human playtest, visual review, performance benchmark and Windows CI still required. Not a complete new asset suite, day/night cycle, staff schedule system or UI redesign.
-
-## RC25 Business Depth (combined RC23–25, first iteration)
-Optional sandbox/endless premium contracts add real demand, require a refundable bond, fail on any daily SLA/equipment breach, and pay once on success. Five rotating sectors, six persistent career awards, and finite scenario completion medals by difficulty. Existing finite scenario goals, ordinary clients and save version unchanged; old saves default to no bid and no medal. UI shows risk and headroom. New regression test covers live traffic, success/failure, JSON restore and medals. This is not a full financing system, continuous campaign, autonomous rivals or multi-campus map. Windows CI and interactive balance testing pending; release packaging remains launch-only.
-
-## RC27 Immersion & QA
-Original synthesized crisis music layer, power-outage generator ambience, incident-specific warning sounds, save/failure cues and priority protection for alarms. Graphics settings persist low/balanced/high map refresh targets (20/30/60 Hz), simplified particles/shadows in low mode and cached shadow vectors. CI adds audio metadata and settings assertions plus two actual rendering benchmarks at 1440x900 and 1920x1080, with per-quality FPS, p95 frame interval, map redraws and static memory counters and screenshots. CI runner measurements do not establish Windows hardware FPS or RAM guarantees. Existing long-run and campaign tests retained; no launch packaging. Listening tests, interactive playtests and physical PC benchmarks remain pending.
-
-## RC28 Launch Candidate (development)
-- 23 stable local achievement IDs across campaign completions, gold medals, career awards and growth. Not Steam achievements until registered and a Steamworks runtime adapter is implemented.
-- Demo mode (`-- --demo` or a custom Godot export feature named `demo`) restricts normal play to chapter 1 and uses separate settings and save paths. This is not DRM and no public demo depot has been created.
-- New project icon, original draft store capsules in four required dimensions, native 1920×1080 real-game capture route, and CI verification. Store drafts need manual art review; no upload to Steam.
-- See STEAM_LAUNCH.md for cloud root paths, store copy, trailer storyboard and remaining gates. RC27 software-rendered CI observed about 17–23 FPS; no 60 FPS claim. Physical Windows, human playtests, audio/translation review, SDK and Steam account configuration are outstanding. Release packaging is still manual launch-only.
-
-## RC29 Commercial Quality — first iteration
-New 20-device SVG atlas used in the real map, ghost placement and shop; grouped management navigation, larger shop illustrations, overview-first default and scenario debrief overlay. Three opt-in management decisions use daily uptime and infrastructure conditions, with actual cash investment and rewards, persisted separately and disabled in finite campaigns. CI captures the real debrief and decision lifecycle. No release packaging. See QUALITY_GATES.md: not a verified 90/100 score, not a complete overhaul or human playtest.
-
-## RC30 Customer Market — gameplay first
-New sandbox/endless companies activate a competitive market; legacy saves may opt in. Four rotating customer sectors, three price bids, reputation/quality/capacity/competition scoring, sector infrastructure gates, up to three recurring time-limited leases, actual daily demand/revenue/penalties in operating history, two consecutive SLA misses cause churn, and automatic pause for new bids/churn. Local AI lease capacity is reserved before enterprise workload allocation. Finite scenarios unchanged. Adds four real lifecycle captures and regression coverage. RC29 legacy atlas assertion updated. No release packaging. This does not yet implement financing, full autonomous competitor bidding, geographic tariffs or free-form customer renewal; actual balance and human fun testing pending.
-
-## RC31 Market Economy — gameplay first
-Four deterministic seven-day market phases change electricity tariffs and new customer prices; accepted lease prices stay fixed. Two amortizing loans, interest in operating costs and principal separate from profit; early repayment and one loan at a time. Rival firms quote individually, book lost/skipped tenders, reserve actual capacity and earn daily payments or penalties. Rival base operations deduct reserved capacity. New sandbox/endless companies activate the feature; existing saves can opt in; finite campaigns retain their prior balance. Adds four live capture checkpoints, debt accounting tests and a remaining RC29 enterprise-atlas assertion fix. No release packaging; build and player balance testing still required. Market phases are deterministic, not a stochastic macroeconomic simulation; equity financing and renewals are not implemented.
-
-## RC37 Strategic Growth — integrated RC32–37 first iteration
-Spatial layout metrics affect actual heat/power; hot equipment clusters raise load, adjacent coolers reduce it, and local heat map shows cell-level conditions. Four business profiles trade power, compute, GPU, security and research; paid employee role certification takes three days. Three recurring boardroom events have paid/free options, operational effects and real outcomes; launch rental creates actual demand and revenue. Regional capacity and base site costs differ. Four career milestones require stable profit, actual customer wins, certifications, story outcomes, equipped regions and cloud profit. Strategy headquarters, contextual actionable guidance, employee training, regional detail, heat legend, F7 shortcut and scroll reset improve UX. Six 100-day automated strategy routes report wins/losses and financial results; four additional actual gameplay checkpoints. Legacy saves opt in and finite campaigns keep prior rules. No release packaging. Not a full human-balanced campaign rewrite, original animation/architecture overhaul or verified 90-point quality; real playtesting and visual comparison still required.
-
-## RC38 Strategy Balance
-RC37 CI passed and captured 87 runtime images. Six 100-day simulations ended with $672,153–$721,548 cash; four won no customer tenders and five completed no strategic milestones. Rendering benchmark in CI: roughly 16 FPS at 1440x900, 12 FPS with a 1920x1080 window. RC38 addresses those findings: three-day tender deadlines when strategic rules are active, specialization points and product margins, expansion overhead, sector win counters, improved benchmark decision policy, frame-local projection caching and reduced optional low-quality rendering effects. Existing finite campaigns and non-strategic saves retain original balance. CI remeasurement required; no claim of human enjoyment, final balancing, or improved FPS until tested. No release packaging.
-
-## RC39 Customer Growth — customer-led opening
-RC38 CI passed (87 captures); rendering measured 25.15 / 22.22 FPS at 1440x900 low/high and 19.05 / 17.04 FPS at 1920x1080 window low/high. The 100-day routes still had four zero-win routes and no strategic milestones. New sandbox/endless companies now use customer-led growth: starting legacy contracts retained (including the endless preset), new legacy signings blocked, tenders require realistic headroom, cloud demand grows with active and completed competitive leases. First completed lease plus one employee grants a one-time $1800 milestone. Tutorial, missions, champion criteria and contextual bid guidance updated. Existing saves retain previous rules. Revised six-route benchmark uses targeted capacity spending and the new economy, so results are not a controlled like-for-like comparison. Four additional actual runtime checkpoints and focused regression tests. CI and human playtesting pending; no release packaging.
-
-## RC40 Customer Success — reliability and recurring contracts
-RC39 passed, captured 91 actual runtime images and achieved 152 new wins / 86 churn events across six 100-day routes. All six achieved strategic milestones. RC40 adds a paid standby policy ($90/day with active leases, +$450 on eligible incidents), 6 kW emergency power, reduced surge/hardware impacts, one paid service credit per contract term that clears a consecutive-miss streak without erasing SLA history, and explicit renewal in the last three days subject to SLA record and 15% headroom. The next term has a locked 95% market-adjusted price; completed terms and renewals tracked separately. No automatic free recovery; unresolved consecutive failures still cause churn. Existing non-customer-led saves and finite campaigns retain the old rules. Actual first-client capture and benchmark policy now use protection and credits; renewal, costs and save regression tests added. No release packaging. CI remeasurement and real human playtesting pending; benchmark policy changed so results are not controlled comparisons.
-
-## RC41 Visual Operations
-RC40 fix passed all CI checks (91 actual captures); six 100-day routes recorded 49 churn events, 91 completed terms, 25 renewals and 69 credits. RC41 adds original rooftop solar/chiller/backup-service sprites for facility tiers, employee work pulses, live device and incident status accents, contract duration bars with actual fees/SLA/load, cached per-frame telemetry and staff depth buckets, cached overhead cable topology and texture-based soft shadows. Map CPU p95 is now measured separately from end-to-end rendered frame time. Four additional renderer checkpoints use a controlled campus fixture (funded for art inspection and scripted outage), not an organically earned campaign route. No simulation balance changes or release packaging. Performance improvement and visual quality remain unverified until CI and direct visual review.
-
-## RC42 Operations Review and actual gameplay film
-New utility/traffic incidents pause the customer-led simulation and direct players to Overview, just as cyber incidents direct them to SOC. The guidance button explains its target in a tooltip. A QA-only capture mode continuously renders a deterministic startup, first customer payment and outcome, blackout and ransomware campaigns and night campus, including actual employee movement and incident animations. It calls existing model APIs with seed 42; no pre-generated screenshot montage, fabricated balances, or real-time FPS claim. The separate GitHub Actions workflow RC42 Real Gameplay Video records with Godot Movie Maker at fixed 24 fps, encodes H.264 MP4 with FFmpeg, validates duration, dimensions, chapter state and file size, and uploads MP4, poster and chapter manifest. To record locally: create build/video, run godot --path . --resolution 1280x800 --write-movie build/video/gameplay.avi --fixed-fps 24 -- --capture-video; then convert AVI to MP4. No release packaging. Full RC41 rerun and RC42 verification were pending at development time.
-
-## RC43 Industrial Art
-Replaces all 20 equipment cells with a new industrial 256px SVG atlas: detailed server bays, storage drawers, network ports, power enclosures and cooling fans. Replaces floor textures and 36 worker frames with original assets; simplifies insulated metal walls, warning beacons and controls; removes decorative cats from map and advice panel. Does not change simulation or purchasing footprint. The existing 11-chapter automated movie is retained and renamed RC43 for like-for-like inspection. No release packaging. Visual quality and runtime performance require actual rendered review; this remains an isometric 2D game, not a 3D redesign.
-
-### RC43 staff restoration
-At the player’s request, restore the original RC42 worker sprite atlas and exact rendering/animation function. Keep the RC43 equipment, floor, walls, UI and cat removal. Align the legacy simulation art-bound assertion with the active 256px RC43 equipment atlas; continue testing actual texture bounds. No release packaging.
-
-## RC44 Infrastructure Design
-Optional sandbox/endless architecture rules in Strategy. Place 2–6 racks in a straight row, select front direction and WEB/WAS/DB/Storage/AI/DR farm, preview total real purchase cost and front/rear access. Opposing rack fronts and backs classify hot/cold aisles; blocked access raises modeled heat. Existing network uplink and switch devices represent backbone and ToR roles; auto-wire links to up to two switches and uplinks using normal cable APIs. Logical summary counts actual online racks, two distinct ToR paths and uplinks, and direct links. Bounded layout heat/power/throughput modifiers are applied to simulation only when enabled. Power and SLA overlays are global supply and modeled risk, not detailed PDU circuits or per-service SLA. Farm labels are logical assignments, not separate WEB/WAS request processing. Four logical facing arrows are not four distinct art rotations. Old saves and finite campaigns stay unchanged. Real recorded design fixture uses explicitly controlled cash, 14 video chapters and two additional screenshots. New regression tests verify costs, access, graph, isolation, persistence and legacy mode. Existing RC42 employee art and cat removal remain. No release packaging.
-
-## RC45 Grounded Facility
-RC44 rendered the front-bottom vertex of the rack atlas at the tile center, shifting the actual footprint backwards. RC45 uses measured atlas ground-plane centroids (137,204.5 cabinets; 149,201.5 utilities), exact mirrored footprints, tighter contact shadows, mounting plates and bolts. All twenty equipment sprites now have physical steel plinths; tall cabinets have ventilated roof panels. Larger cabinet scale remains inside the tile and uses the same target for placement previews. Cold aisles have inset perforated panels, hot aisles use warm boundary trims. Overhead trays default off to avoid hiding equipment and are toggled via the existing control; supported tray height matches cabinet roof and two colored visual cable bundles are not new power circuits. Logical design remains unchanged. The RC42 staff sprite/animation is untouched. Fixture uses actual purchases, added generation/cooling, staffed SOC and enlarged map view; 15 actual in-engine video chapters, three design screenshots and dedicated geometry tests. Controlled fixture budget is not earned gameplay. No packaging, no claim of matching the generated visual concept exactly.
-
-## RC46 Founder Journey
-Separate guided startup mode on the title screen. Start with no customers or installed equipment, name the company, choose a lease with real deposit and daily rent, install or manually wire starter assets, sign the first paying customer, choose full launch traffic versus paid traffic shaping, hire an operator, compete for a retailer tender with live capacity and price/score/margin tradeoffs and a five-day deadline, then prove three consecutive profitable service days. Paid capacity upgrade is optional; failure loses the launch bonus rather than locking progression. Graduation pays a one-time grant and unlocks the existing customer-driven economy. Advanced modes stay gated during the journey, with existing finite campaigns and sandbox saves unchanged. Tests cover both launch routes, under-provisioning, actual costs, pricing and save/load. Twenty in-engine video chapters include the five new founder stages. The 30-minute engagement target is a design goal, not a measured playtime or proof of fun. No release packaging; RC42 employee art and RC45 rack rendering retained.
-
-## RC47 Main Game Entry
-New Game is the primary founder journey, not a separate tutorial. First launch prepares an empty founder company; New Game starts it from day one with zero assets and clients. Graduation flows into the existing customer-driven business simulation. Sandbox is a separate free-build entry with the original starting facility; scenario/campaign and demo routes remain distinct. Continue resumes the current session or the latest valid save in the selected slot, falling back to the other save type if needed; legacy saves remain supported. Actual menu-button regression tests run in isolated user storage, and the recording enters the founder sequence through the primary title button. No release packaging.
-
-## RC48 Casual Tycoon
-Practical one-line equipment benefits in English, Korean, Japanese and Simplified Chinese, with live price/upkeep/power in shop tooltips and installed device details. Hover previews use the existing build hint. Founder manual placement auto-connects network devices by default; the checkbox allows manual wiring. Existing starter kits and upgrade actions still work. Founder prompts explain the first revenue, launch risk, bid outcome and consecutive profitable days in simpler language. No encyclopedia or release packaging; existing simulation and art retained. The default-entry regression now checks help coverage and wiring on/off. Human playtesting and CI remain necessary.
-
-## RC49 Equipment Evolution
-20 existing equipment types × five levels = 100 distinct stat variants. Buy the base level, select an installed device and pay the price difference to upgrade it in place. Higher levels unlock with founder progress and facility size (L2 after first customer, L3 at 7×7, L4 at 9×9, L5 at 11×11). Physical device counts remain unchanged; upgraded strength affects the real service, utility and security models, with higher operating and power costs. The inspector previews the next level and map badges show upgraded tiers. Existing sprites remain; this is not 100 distinct cabinet models. Save data stores levels by cell and old saves default to L1. Regression covers all variants, cost, network, persistence, move/sale and unlock. No release packaging.
-
-## RC50 Customer First
-Inspired by the garage-to-company progression of Game Dev Tycoon, approachable operational goals of Two Point Hospital, and business investment decisions of Software Inc. Original assets and simulation retained. Default founder HUD emphasizes customer count, service health and a contextual next action. Real customer orders display payment, daily revenue, readiness checklist and launch rewards. Main actions use existing contract/installation functions; optional 12-second founder days pause at decisions. Title options are collapsed by default, while entry modes remain. Localized in four languages; actual-button regression covers order-to-graduation and sandbox isolation. Real video records the customer order. No release packaging or claim of human-tested fun.
-
-## RC51 Living Tycoon
-Larger rounded UI, prominent next-step action, customer portraits and visitor animation using existing character sprites, collapsible technical information, kit and manual placement delivery effects, model-driven milestone celebrations, facility growth feedback, colored tier rack accents, landscaping and a workplace furnishing shortcut into existing room construction. Adds real kit and first contract captures and expands actual-button tests. No new independent furniture catalog, unique sprites for all equipment tiers, or human-validated gameplay balance. No release packaging.
-
-## RC52 Visual Growth
-Fixes RC51's mismatched founder-details identifier. Existing room furniture slots can be customized through six priced furniture choices with actual asset thumbnails, valid-placement feedback and saved selections. Replacement uses existing blocked footprints to preserve employee walkways. Adds a post-founder checklist for facility expansion, market wins and staffing, stronger tier tint with matching inspector preview, localization and customer-first regression coverage. Does not claim a new independent sprite set, free furniture placement, or human-validated fun. No release packaging.
-
-## RC53 Customer Stories
-Graduated founder companies receive optional, lease-specific customer requests for game launches, retail festivals, banking trials and AI premieres. Paid support reduces extra demand and reward; full hosting retains the full load and potential payout. Two days of real service performance determine success; revenue enters daily settlement. Decline, expiry and failure do not invent rewards. Save/load persists choices. Original campaign and sandbox balance remain unchanged. No new random incident generator or art overhaul; human playtest still required.
-
-## RC54 Business Empire
-Five permanent founder company ranks (startup, regional, enterprise, cloud, global). Each promotion is an explicit once-only grant gated by real facility size, market wins, staff, reputation, completed leases, event successes and connected GPU strength. The existing facility-based equipment unlocks remain unchanged. Shows a live checklist and actual rival bid totals. Legacy saves begin with unclaimed ranks. Single-site progression only; no multi-site relocation or additional asset overhaul. No release packaging. Human playtest pending.
-
-## RC55 Premium Edition
-Refines the title, business identity HUD, equipment benefit/price strip, keyboard shortcuts (Space, N, B, G, F8 and F9), framed real milestone celebrations with particles, isometric delivery crates and staff activity indicators. Original layered music and separate contract, promotion and upgrade cues retain existing volume and accessibility settings. Includes regression checks. Existing assets and simulation retained; not a full art replacement, not human playtested, and no release packaging.
-
-## RC56 Quality Assurance
-Nine real founder routes across three difficulties and seeds, through day 180 where solvent, with 30/90/180 checkpoints, JSON roundtrip checks, financial outcomes, service health, ranks, event outcomes and tick timings. Insolvency and blocked routes are reported rather than concealed; invariants fail CI. Render benchmarks cover 1280x800, 1440x900 and 1920x1080. Fixes duplicate daily story processing and misleading launch failure feedback. No human playtest, native Windows performance certification, or release packaging.
+## v0.8 Visual Workshop
+- Original walnut, brushed metal, powder coat, and abstract mountain wallpaper textures (PNG); textured workshop environment with pegboard, shelves, lamp, and storage boxes. New curved fan meshes and RGB ring, board traces and chip details. All eight jobs remain; the scenery is decorative and does not introduce new cable obstacles.
+- F toggles perspective close-work / orthographic overview; middle-mouse drag pans, wheel zooms in both modes; right-drag orbits. These are orbit-based work cameras, **not** a walking first-person controller or hand rig. Existing guide and routing behavior remains unchanged.
+- Warm neutral UI palette, warm key and cool fill lighting; completed desk displays use an original wallpaper and restore the off material in before/after mode. Procedural models remain, not photorealistic imported assets or the concept-art image.
+- Existing Jolt/XPBD scripts unchanged. `tests/visual.gd` checks all eight art layers, camera toggles, zoom and screen materials. `tests/capture.gd` requests 13 real engine screenshots (title and four overview/close/after triples). CI must run before release.
+- Validation: ZIP integrity, resource paths, original physics files and workflow/test presence can be checked statically. Godot is not installed and GitHub DNS resolution is unavailable in the authoring container; no actual engine runs, screenshots, FPS or GitHub PR are claimed. Use `python tools/import_to_github.py` with authenticated Git/gh from a connected machine to prepare a separate replacement branch after confirming the RC76 archive exists.

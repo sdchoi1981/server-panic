@@ -1,0 +1,39 @@
+name: Godot smoke test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.4.1
+        run: |
+          curl --fail --location --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          chmod +x Godot_v4.4.1-stable_linux.x86_64
+      - name: Import project
+        run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --editor --import --quit
+      - name: Check cable contact constraints
+        run: timeout 60 ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/constraints.gd
+      - name: Test XPBD rope
+        run: timeout 60 ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/rope.gd
+      - name: Test workshop and camera
+        run: timeout 60 ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/visual.gd
+      - name: Test interaction and cable bundles
+        run: timeout 120 ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/interaction.gd
+      - name: Test integrated PC service and quality scoring
+        run: timeout 120 ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/alpha.gd
+      - name: Run smoke tests
+        run: timeout 120 ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/smoke.gd
+      - name: Capture actual engine screenshots
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 120 xvfb-run -a ./Godot_v4.4.1-stable_linux.x86_64 --path . --rendering-method gl_compatibility --resolution 1280x800 --script res://tests/capture.gd
+      - name: Upload actual screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: cable-cleanup-engine-screenshots
+          path: captures/*.png
+          if-no-files-found: error
