@@ -87,7 +87,7 @@ func step(wires: Array,dt: float,active: int=-1,particle: int=-1,target: Vector3
 				var wa:=_weight(r,j)
 				var wb:=_weight(r,j+1)
 				if dist>.00001 and wa+wb>0.0:
-					var correction:=d/dist*(dist-r.rest[j])/(wa+wb+.015)
+					var correction: Vector3=d/dist*(dist-float(r.rest[j]))/(wa+wb+.015)
 					r.points[j]+=correction*wa
 					r.points[j+1]-=correction*wb
 			var shape: PackedVector3Array=wires[i].memory
