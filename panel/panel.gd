@@ -1,7 +1,11 @@
 extends Node3D
 const Levels = preload("res://panel/levels.gd")
 const Rope = preload("res://scripts/cable_physics.gd")
+const WorldSolver = preload("res://panel/physics.gd")
 const SAVE = "user://panel_progress.cfg"
+var solver = WorldSolver.new()
+var ticks := 0
+var tidy_score := 0
 var level := 1
 var unlocked := 1
 var moves := 0
@@ -165,7 +169,7 @@ func _build_ui() -> void:
 	col.add_child(status)
 	hint = Label.new()
 	hint.add_theme_color_override("font_color",Color("#58645c"))
-	hint.text = "Drag any tangled cable toward its matching vertical guide. No timer."
+	hint.text = "Drag any part of a cable. Wheel up: take in slack. Wheel down: feed slack. Esc: release."
 	col.add_child(hint)
 func start_level(n: int) -> void:
 	if n<1 or n>unlocked or n>10:
@@ -215,8 +219,13 @@ func start_level(n: int) -> void:
 		board.add_child(m)
 		var path := Levels.messy_path(i,count,level)
 		initial_paths.append(path.duplicate())
-		wires.append({"mesh":m,"path":path,"done":false,"color":c})
-		_draw_wire(i,path)
+		var physical = Rope.new()
+		physical.reset(path,.044)
+		physical.pin(0,physical.points[0])
+		physical.pin(physical.points.size()-1,physical.points[-1])
+		wires.append({"mesh":m,"path":physical.points.duplicate(),"done":false,"color":c,"rope":physical,"memory":solver.remember(physical.points),"max_length":solver.length_of(physical.rest)})
+		initial_paths[i]=physical.points.duplicate()
+		_draw_wire(i,wires[i].path)
 	# Solid bounds and a rigid backing for the existing Jolt ray query.
 	var backing := StaticBody3D.new()
 	backing.collision_layer = 2
@@ -234,13 +243,13 @@ func _draw_wire(i: int,path: PackedVector3Array) -> void:
 	if path.size()<2:
 		return
 	var mesh := ImmediateMesh.new()
-	var radius := .044 if level<7 else .038
+	var radius := .044
 	# Smooth the authored or simulated polyline with a cubic interpolant.
 	var curve := Curve3D.new()
 	for j in range(path.size()):
 		var tangent := (path[mini(j+1,path.size()-1)]-path[maxi(j-1,0)])/6.0
 		curve.add_point(path[j],-tangent,tangent)
-	curve.bake_interval = .065
+	curve.bake_interval = .095
 	var pts := curve.get_baked_points()
 	if pts.size()<2:
 		return
@@ -253,9 +262,9 @@ func _draw_wire(i: int,path: PackedVector3Array) -> void:
 		if u.length_squared()<.00001:
 			u = Vector3.RIGHT
 		var v := t.cross(u).normalized()
-		for k in range(12):
-			var a := float(k)*TAU/12.0
-			var b := float(k+1)*TAU/12.0
+		for k in range(8):
+			var a := float(k)*TAU/8.0
+			var b := float(k+1)*TAU/8.0
 			var na := u*cos(a)+v*sin(a)
 			var nb := u*cos(b)+v*sin(b)
 			for item in [[pts[j]+radius*na,na],[pts[j+1]+radius*na,na],[pts[j+1]+radius*nb,nb],[pts[j]+radius*na,na],[pts[j+1]+radius*nb,nb],[pts[j]+radius*nb,nb]]:
@@ -268,12 +277,12 @@ func _refresh() -> void:
 	for w in wires:
 		if w.done:
 			done += 1
-	hud.text = "CABLE CLEANUP  /  %02d     %d / %d   ·   %d moves" % [level,done,wires.size(),moves]
+	hud.text = "CABLE CLEANUP  /  %02d     %d / %d   ·   %d%% tidy" % [level,done,wires.size(),tidy_score]
 	for i in range(10):
 		level_select.set_item_disabled(i,i+1>unlocked)
 	level_select.select(level-1)
 	next_button.disabled = not complete or level>=10
-	status.text = ("Perfectly tidy!  ·  Level complete" if complete else "Arrange the cables inside the panel") if active<0 else "Move cable toward its guide, then release"
+	status.text = ("Perfectly tidy!  ·  Level complete" if complete else "Arrange the cables inside the panel") if active<0 else "Shape the cable · wheel adjusts slack"
 func _mouse_world(p: Vector2,z: float) -> Vector3:
 	var origin := cam.project_ray_origin(p)
 	var direction := cam.project_ray_normal(p)
@@ -282,8 +291,6 @@ func _pick(p: Vector2) -> int:
 	var best := 22.0
 	var result := -1
 	for i in range(wires.size()):
-		if wires[i].done:
-			continue
 		var path: PackedVector3Array = wires[i].path
 		for j in range(path.size()-1):
 			var a := cam.unproject_position(path[j])
@@ -294,72 +301,96 @@ func _pick(p: Vector2) -> int:
 				result=i
 	return result
 func begin_drag(index: int,p: Vector3) -> bool:
-	if index<0 or index>=wires.size() or wires[index].done or comparison or active>=0:
+	if index<0 or index>=wires.size() or complete or comparison or active>=0:
 		return false
 	active=index
-	rope=Rope.new()
-	rope.reset(wires[index].path,.044)
-	rope.pin(0,rope.points[0])
-	rope.pin(rope.points.size()-1,rope.points[-1])
+	rope=wires[index].rope
 	particle=rope.closest_index(p)
-	target=p
+	target=rope.points[particle]
 	_refresh()
 	return true
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			var index := _pick(event.position)
-			if index>=0:
-				begin_drag(index,_mouse_world(event.position,.60))
-		elif active>=0:
-			end_drag(_mouse_world(event.position,.45))
-	elif event is InputEventMouseMotion and active>=0:
-		target=_mouse_world(event.position,.62)
-	elif event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and active>=0:
-		_draw_wire(active,wires[active].path)
-		active=-1
-		rope=null
-		_refresh()
-func _physics_process(delta: float) -> void:
-	if active<0 or rope==null:
+func adjust_slack(amount: float) -> void:
+	if active<0:
 		return
-	target.x=clampf(target.x,-2.95,2.95)
-	target.y=clampf(target.y,-1.35,1.35)
-	rope.pin(particle,target)
-	var neighbors: Array = []
+	var minimum: float = rope.points[0].distance_to(rope.points[-1])*1.012
+	var total: float = clampf(solver.length_of(rope.rest)+amount,minimum,wires[active].max_length)
+	for j in range(rope.rest.size()):
+		rope.rest[j]=total/float(rope.rest.size())
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				var index := _pick(event.position)
+				if index>=0:
+					begin_drag(index,_mouse_world(event.position,.55))
+			elif active>=0:
+				end_drag(_mouse_world(event.position,.45))
+		elif event.pressed and active>=0:
+			if event.button_index==MOUSE_BUTTON_WHEEL_UP:
+				adjust_slack(-.28)
+			elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
+				adjust_slack(.28)
+	elif event is InputEventMouseMotion and active>=0:
+		target=_mouse_world(event.position,.45)
+	elif event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and active>=0:
+		end_drag(target)
+func _physics_process(delta: float) -> void:
+	if complete or comparison or wires.is_empty():
+		return
+	if active>=0:
+		target.x=clampf(target.x,-2.95,2.95)
+		target.y=clampf(target.y,-1.32,1.32)
+		target.z=clampf(target.z,.20,1.15)
+		# Mouse is a compliant pull, not a hard teleporting pin.
+	solver.step(wires,delta,active,particle,target,get_world_3d().direct_space_state)
+	ticks+=1
 	for i in range(wires.size()):
-		if i!=active:
-			neighbors.append({"points":wires[i].path,"radius":.044})
-	rope.step(delta,solids,neighbors,get_world_3d().direct_space_state)
-	_draw_wire(active,rope.points)
-func end_drag(p: Vector3) -> bool:
+		wires[i].path=wires[i].rope.points.duplicate()
+		if ticks%2==0:
+			_draw_wire(i,wires[i].path)
+	if ticks%8==0 and active<0:
+		_evaluate()
+func end_drag(_p: Vector3) -> bool:
 	if active<0:
 		return false
-	var i := active
-	var lane := Levels.lane(i,wires.size())
-	var tolerance := maxf(.18, .37-float(level)*.012)
-	var ok := absf(p.x-lane)<=tolerance and absf(p.y)<1.30
+	# Store the actual shape at release; never replace it by a clean path.
+	wires[active].memory=solver.remember(rope.points)
+	wires[active].path=rope.points.duplicate()
 	active=-1
 	rope=null
 	moves+=1
-	if ok:
-		wires[i].path=Levels.clean_path(i,wires.size())
-		wires[i].done=true
-	_draw_wire(i,wires[i].path)
-	complete=true
-	for w in wires:
-		if not w.done:
-			complete=false
-	if complete:
+	_evaluate()
+	return true
+func _evaluate() -> void:
+	var sum := 0.0
+	var all_done := true
+	for i in range(wires.size()):
+		var path: PackedVector3Array=wires[i].rope.points
+		var x := Levels.lane(i,wires.size())
+		var mean := 0.0
+		var peak := 0.0
+		for p in path:
+			var d := absf(p.x-x)+maxf(0.0,p.z-.48)
+			mean+=d
+			peak=maxf(peak,d)
+		mean/=float(path.size())
+		var quality := clampf(1.0-mean/.75,0.0,1.0)
+		sum+=quality
+		var tolerance := lerpf(.23,.15,float(level-1)/9.0)
+		wires[i].done=mean<tolerance and peak<tolerance*2.0
+		if not wires[i].done:
+			all_done=false
+	tidy_score=roundi(sum/float(wires.size())*100.0)
+	if all_done and active<0:
+		complete=true
 		unlocked=maxi(unlocked,mini(10,level+1))
 		if not test_mode:
 			var cfg := ConfigFile.new()
 			cfg.set_value("progress","unlocked",unlocked)
 			cfg.save(SAVE)
+		for i in range(wires.size()):
+			_draw_wire(i,wires[i].path)
 	_refresh()
-	if not ok:
-		status.text="Try the matching numbered guide."
-	return ok
 func toggle_comparison() -> void:
 	if not complete or active>=0:
 		return
