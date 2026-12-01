@@ -1,0 +1,38 @@
+name: Panel puzzle validation
+on: [pull_request, push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  panel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        run: |
+          curl --fail --location --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          chmod +x Godot_v4.4.1-stable_linux.x86_64
+      - name: Import and test
+        run: |
+          set -euo pipefail
+          ./Godot_v4.4.1-stable_linux.x86_64 --headless --editor --import --quit 2>&1 | tee /tmp/panel-import.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:' /tmp/panel-import.log
+          timeout 180 ./Godot_v4.4.1-stable_linux.x86_64 --headless --script res://panel/test.gd 2>&1 | tee /tmp/panel-test.log
+          grep -q 'PASS: ten panel levels' /tmp/panel-test.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:' /tmp/panel-test.log
+      - name: Capture real screenshots
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          mkdir -p captures
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a ./Godot_v4.4.1-stable_linux.x86_64 --resolution 1280x800 --script res://panel/capture.gd 2>&1 | tee /tmp/panel-capture.log
+          grep -q 'PASS: 8 engine screenshots' /tmp/panel-capture.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:' /tmp/panel-capture.log
+          test "$(find captures -name 'panel_*.png' | wc -l)" -eq 8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panel-engine-screenshots
+          path: captures/panel_*.png
+          if-no-files-found: error

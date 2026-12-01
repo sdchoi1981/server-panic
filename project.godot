@@ -3,8 +3,8 @@ config_version=5
 
 [application]
 config/name="Cable Cleanup Simulator"
-config/version="1.0-alpha"
-run/main_scene="res://scenes/main.tscn"
+config/version="1.1-panel-demo"
+run/main_scene="res://panel/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 
 [display]
